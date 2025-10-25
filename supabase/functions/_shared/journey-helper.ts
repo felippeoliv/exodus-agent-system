@@ -1,0 +1,261 @@
+// =============================================================================
+// JOURNEY HELPER - Utilitários para sistema de journeys
+// =============================================================================
+
+import type { JourneyVariableContext } from './types.ts';
+
+/**
+ * Resolve variáveis dinâmicas em um template string
+ * Sintaxe: {{path.to.value}}
+ *
+ * Exemplos:
+ * - "{{contact.name}}" → "João Silva"
+ * - "{{deal.metadata.budget}}" → "50000"
+ * - "{{env.TWILIO_TOKEN}}" → "abc123xyz"
+ *
+ * @param template String com variáveis {{...}}
+ * @param context Objeto com dados disponíveis (contact, agent, deal, etc)
+ * @returns String com variáveis substituídas
+ */
+export function resolveVariables(
+  template: string,
+  context: JourneyVariableContext
+): string {
+  return template.replace(/\{\{([^}]+)\}\}/g, (match, path) => {
+    const value = path
+      .trim()
+      .split('.')
+      .reduce((obj: any, key: string) => {
+        return obj?.[key];
+      }, context);
+
+    // Se valor não encontrado, mantém a variável original
+    return value !== undefined && value !== null ? String(value) : match;
+  });
+}
+
+/**
+ * Resolve variáveis em um objeto JSON profundamente
+ * Usado para processar action_config antes de chamar tools
+ *
+ * @param obj Objeto com possíveis variáveis {{...}}
+ * @param context Contexto de variáveis
+ * @returns Objeto com variáveis resolvidas
+ */
+export function resolveObjectVariables(
+  obj: Record<string, any>,
+  context: JourneyVariableContext
+): Record<string, any> {
+  const resolved: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(obj)) {
+    if (typeof value === 'string') {
+      resolved[key] = resolveVariables(value, context);
+    } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      resolved[key] = resolveObjectVariables(value, context);
+    } else if (Array.isArray(value)) {
+      resolved[key] = value.map(item =>
+        typeof item === 'string'
+          ? resolveVariables(item, context)
+          : typeof item === 'object' && item !== null
+          ? resolveObjectVariables(item, context)
+          : item
+      );
+    } else {
+      resolved[key] = value;
+    }
+  }
+
+  return resolved;
+}
+
+/**
+ * Constrói contexto de variáveis a partir de entidades do banco
+ *
+ * @param params Entidades do banco (contact, agent, etc)
+ * @returns Contexto formatado para resolveVariables()
+ */
+export function buildVariableContext(params: {
+  contact: {
+    id: string;
+    name?: string;
+    phone: string;
+    email?: string;
+    metadata?: Record<string, any>;
+  };
+  agent: {
+    id: string;
+    name: string;
+  };
+  business: {
+    id: string;
+    name: string;
+  };
+  deal?: {
+    id: string;
+    title?: string;
+    value?: number;
+    status: string;
+    metadata?: Record<string, any>;
+  } | null;
+  session?: {
+    id: string;
+    metadata?: Record<string, any>;
+  } | null;
+  journey?: {
+    id: string;
+    name: string;
+  } | null;
+  envWhitelist?: Record<string, string>;
+}): JourneyVariableContext {
+  return {
+    contact: {
+      id: params.contact.id,
+      name: params.contact.name,
+      phone: params.contact.phone,
+      email: params.contact.email,
+      metadata: params.contact.metadata || {},
+    },
+    agent: {
+      id: params.agent.id,
+      name: params.agent.name,
+    },
+    business: {
+      id: params.business.id,
+      name: params.business.name,
+    },
+    deal: params.deal ? {
+      id: params.deal.id,
+      title: params.deal.title,
+      value: params.deal.value,
+      status: params.deal.status,
+      metadata: params.deal.metadata || {},
+    } : undefined,
+    session: params.session ? {
+      id: params.session.id,
+      metadata: params.session.metadata || {},
+    } : undefined,
+    journey: params.journey ? {
+      id: params.journey.id,
+      name: params.journey.name,
+    } : undefined,
+    env: params.envWhitelist || {},
+  };
+}
+
+/**
+ * Calcula timestamp UTC para agendamento de ação
+ *
+ * @param day Dias após início da journey (0 = hoje)
+ * @param time Horário desejado (ex: "08:00:00")
+ * @param timezone IANA timezone (ex: "America/Sao_Paulo")
+ * @param baseDate Data/hora de referência (default: now)
+ * @returns ISO string UTC
+ */
+export function calculateScheduledTime(
+  day: number,
+  time: string,
+  timezone: string,
+  baseDate?: Date
+): string {
+  const base = baseDate || new Date();
+
+  // Adiciona dias
+  const targetDate = new Date(base);
+  targetDate.setDate(targetDate.getDate() + day);
+
+  // Parse time (HH:MM:SS)
+  const [hours, minutes, seconds = 0] = time.split(':').map(Number);
+
+  // Construir data/hora local no timezone especificado
+  // Formato: YYYY-MM-DDTHH:mm:ss
+  const localDateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+  // Converter para UTC usando Intl API
+  try {
+    const localDate = new Date(localDateStr);
+
+    // Criar formatter para o timezone
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+
+    // Obter offset do timezone
+    const parts = formatter.formatToParts(localDate);
+    const dateObj: Record<string, string> = {};
+    parts.forEach(part => {
+      if (part.type !== 'literal') {
+        dateObj[part.type] = part.value;
+      }
+    });
+
+    // Construir Date UTC
+    const utcDate = new Date(
+      `${dateObj.year}-${dateObj.month}-${dateObj.day}T${dateObj.hour}:${dateObj.minute}:${dateObj.second}Z`
+    );
+
+    return utcDate.toISOString();
+  } catch (error) {
+    // Fallback: assume UTC se timezone inválido
+    console.error(`Invalid timezone ${timezone}, falling back to UTC`, error);
+    const fallbackDate = new Date(base);
+    fallbackDate.setDate(fallbackDate.getDate() + day);
+    fallbackDate.setHours(hours, minutes, seconds, 0);
+    return fallbackDate.toISOString();
+  }
+}
+
+/**
+ * Valida se action_config tem todas as variáveis necessárias
+ * Retorna array de variáveis faltantes
+ *
+ * @param config Objeto action_config
+ * @param context Contexto de variáveis disponíveis
+ * @returns Array de variáveis não resolvidas (ex: ["deal.value", "contact.email"])
+ */
+export function validateVariables(
+  config: Record<string, any>,
+  context: JourneyVariableContext
+): string[] {
+  const missingVars: Set<string> = new Set();
+
+  function checkValue(value: any) {
+    if (typeof value === 'string') {
+      const matches = value.matchAll(/\{\{([^}]+)\}\}/g);
+      for (const match of matches) {
+        const path = match[1].trim();
+        const resolved = path.split('.').reduce((obj: any, key: string) => obj?.[key], context);
+        if (resolved === undefined || resolved === null) {
+          missingVars.add(path);
+        }
+      }
+    } else if (typeof value === 'object' && value !== null) {
+      if (Array.isArray(value)) {
+        value.forEach(checkValue);
+      } else {
+        Object.values(value).forEach(checkValue);
+      }
+    }
+  }
+
+  checkValue(config);
+  return Array.from(missingVars);
+}
+
+/**
+ * Extrai todas as variáveis usadas em um template
+ *
+ * @param template String com variáveis {{...}}
+ * @returns Array de paths de variáveis (ex: ["contact.name", "deal.value"])
+ */
+export function extractVariables(template: string): string[] {
+  const matches = template.matchAll(/\{\{([^}]+)\}\}/g);
+  return Array.from(matches).map(match => match[1].trim());
+}

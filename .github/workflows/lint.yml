@@ -1,0 +1,30 @@
+name: Lint & Format Check
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    name: Deno Lint & Format
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v1
+        with:
+          deno-version: v2.x
+
+      - name: Run Deno fmt check
+        run: deno task fmt:check
+
+      - name: Run Deno lint
+        run: deno task lint
+
+      - name: Run type check
+        run: deno check supabase/functions/**/*.ts
