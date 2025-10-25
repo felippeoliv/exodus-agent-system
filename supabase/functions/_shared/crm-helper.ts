@@ -2,8 +2,8 @@
 // CRM HELPER - Funções para gerenciar deals com agent_pipelines
 // =============================================================================
 
-import { supabase } from './supabase.ts';
-import type { Deal } from './types.ts';
+import { supabase } from "./supabase.ts";
+import type { Deal } from "./types.ts";
 
 /**
  * Busca o pipeline default ativo do agent
@@ -11,7 +11,7 @@ import type { Deal } from './types.ts';
  */
 export async function getAgentDefaultPipeline(agentId: string) {
   const { data: agentPipeline, error } = await supabase
-    .from('agent_pipelines')
+    .from("agent_pipelines")
     .select(`
       pipeline_id,
       pipelines!inner(
@@ -24,9 +24,9 @@ export async function getAgentDefaultPipeline(agentId: string) {
         )
       )
     `)
-    .eq('agent_id', agentId)
-    .eq('is_active', true)
-    .eq('is_default', true)
+    .eq("agent_id", agentId)
+    .eq("is_active", true)
+    .eq("is_default", true)
     .single();
 
   if (error || !agentPipeline) {
@@ -50,24 +50,24 @@ export async function getAgentDefaultPipeline(agentId: string) {
 export async function getOrCreateDeal(
   contactId: string,
   agentId: string,
-  businessId: string
+  businessId: string,
 ): Promise<Deal | null> {
   // 1. Buscar deal existente aberto
   const { data: existingDeal } = await supabase
-    .from('deals')
-    .select('*')
-    .eq('contact_id', contactId)
-    .eq('agent_id', agentId)
-    .eq('status', 'open')
+    .from("deals")
+    .select("*")
+    .eq("contact_id", contactId)
+    .eq("agent_id", agentId)
+    .eq("status", "open")
     .single();
 
   if (existingDeal) {
     // Deal já existe, apenas atualiza last_activity_at
     // (trigger automático do banco já faz isso, mas mantemos redundância)
     await supabase
-      .from('deals')
+      .from("deals")
       .update({ last_activity_at: new Date().toISOString() })
-      .eq('id', existingDeal.id);
+      .eq("id", existingDeal.id);
 
     return existingDeal;
   }
@@ -90,15 +90,15 @@ export async function getOrCreateDeal(
 
   // 4. Criar novo deal
   const { data: newDeal, error } = await supabase
-    .from('deals')
+    .from("deals")
     .insert({
       business_id: businessId,
       contact_id: contactId,
       agent_id: agentId,
       pipeline_id: defaultPipeline.id,
       stage_id: firstStage.id,
-      status: 'open',
-      last_activity_at: new Date().toISOString()
+      status: "open",
+      last_activity_at: new Date().toISOString(),
     })
     .select()
     .single();
@@ -116,13 +116,13 @@ export async function getOrCreateDeal(
  */
 export async function moveDealToStage(dealId: string, stageId: string) {
   const { data, error } = await supabase
-    .from('deals')
+    .from("deals")
     .update({
       stage_id: stageId,
       last_activity_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     })
-    .eq('id', dealId)
+    .eq("id", dealId)
     .select()
     .single();
 
@@ -137,17 +137,17 @@ export async function moveDealToStage(dealId: string, stageId: string) {
 export async function moveDealToPipeline(
   dealId: string,
   pipelineId: string,
-  stageId?: string
+  stageId?: string,
 ) {
   // Se não passou stage_id, usa o primeiro stage do novo pipeline
   let targetStageId = stageId;
 
   if (!targetStageId) {
     const { data: firstStage } = await supabase
-      .from('stages')
-      .select('id')
-      .eq('pipeline_id', pipelineId)
-      .order('sort_order', { ascending: true })
+      .from("stages")
+      .select("id")
+      .eq("pipeline_id", pipelineId)
+      .order("sort_order", { ascending: true })
       .limit(1)
       .single();
 
@@ -159,14 +159,14 @@ export async function moveDealToPipeline(
   }
 
   const { data, error } = await supabase
-    .from('deals')
+    .from("deals")
     .update({
       pipeline_id: pipelineId,
       stage_id: targetStageId,
       last_activity_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     })
-    .eq('id', dealId)
+    .eq("id", dealId)
     .select()
     .single();
 
@@ -179,13 +179,13 @@ export async function moveDealToPipeline(
  */
 export async function closeDeal(
   dealId: string,
-  status: 'won' | 'lost',
-  reason?: string
+  status: "won" | "lost",
+  reason?: string,
 ) {
   const updates: any = {
     status,
     last_activity_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
   };
 
   if (reason) {
@@ -193,9 +193,9 @@ export async function closeDeal(
   }
 
   const { data, error } = await supabase
-    .from('deals')
+    .from("deals")
     .update(updates)
-    .eq('id', dealId)
+    .eq("id", dealId)
     .select()
     .single();
 

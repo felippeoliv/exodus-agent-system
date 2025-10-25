@@ -7,7 +7,10 @@
 // - Service role key para operações privilegiadas
 // =============================================================================
 
-import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  createClient,
+  SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 
 /**
  * Singleton do Supabase Client
@@ -17,7 +20,7 @@ let supabaseClient: SupabaseClient | null = null;
 
 /**
  * Retorna instância do Supabase Client (cria se não existir)
- * 
+ *
  * @example
  * const supabase = getSupabase();
  * const { data } = await supabase.from('contacts').select('*');
@@ -27,19 +30,21 @@ export function getSupabase(): SupabaseClient {
     return supabaseClient;
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
   if (!supabaseUrl || !supabaseKey) {
-    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables');
+    throw new Error(
+      "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables",
+    );
   }
 
   supabaseClient = createClient(supabaseUrl, supabaseKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
-      detectSessionInUrl: false
-    }
+      detectSessionInUrl: false,
+    },
   });
 
   return supabaseClient;

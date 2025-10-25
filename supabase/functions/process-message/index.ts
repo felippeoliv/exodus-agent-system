@@ -13,41 +13,52 @@
 // =============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { Redis } from 'https://esm.sh/@upstash/redis@1.31.6';
-import { logger } from '../_shared/logger.ts';
-import { supabase } from '../_shared/supabase.ts';
-import type { BrainRequestContext, MessageContext, MessageInsert } from '../_shared/types.ts';
+import { Redis } from "https://esm.sh/@upstash/redis@1.31.6";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+import type {
+  BrainRequestContext,
+  MessageContext,
+  MessageInsert,
+} from "../_shared/types.ts";
 
 // ==================== DOWNLOAD DE MÍDIA UAZAPI ====================
-async function downloadMediaFromUAZApi(messageId: string, integrationHash: string, logCtx: any) {
+async function downloadMediaFromUAZApi(
+  messageId: string,
+  integrationHash: string,
+  logCtx: any,
+) {
   try {
-    logger.info('Downloading UAZApi media', { ...logCtx, data: { messageId } });
+    logger.info("Downloading UAZApi media", { ...logCtx, data: { messageId } });
 
     const { data: integration } = await supabase
-      .from('integrations')
-      .select('credentials')
-      .eq('hash', integrationHash)
-      .eq('provider_type', 'whatsapp')
-      .eq('status', 'active')
+      .from("integrations")
+      .select("credentials")
+      .eq("hash", integrationHash)
+      .eq("provider_type", "whatsapp")
+      .eq("status", "active")
       .single();
 
     if (!integration?.credentials?.url || !integration?.credentials?.token) {
-      throw new Error('UAZApi credentials not found');
+      throw new Error("UAZApi credentials not found");
     }
 
-    const response = await fetch(`${integration.credentials.url}/message/download`, {
-      method: 'POST',
-      headers: {
-        'token': integration.credentials.token,
-        'Content-Type': 'application/json'
+    const response = await fetch(
+      `${integration.credentials.url}/message/download`,
+      {
+        method: "POST",
+        headers: {
+          "token": integration.credentials.token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: messageId,
+          return_base64: false,
+          return_link: true,
+          transcribe: false,
+        }),
       },
-      body: JSON.stringify({
-        id: messageId,
-        return_base64: false,
-        return_link: true,
-        transcribe: false
-      })
-    });
+    );
 
     if (!response.ok) {
       throw new Error(`UAZApi download failed: ${response.status}`);
@@ -55,23 +66,30 @@ async function downloadMediaFromUAZApi(messageId: string, integrationHash: strin
 
     const result = await response.json();
 
-    logger.success('Media downloaded', { ...logCtx, data: { url: result.fileURL } });
+    logger.success("Media downloaded", {
+      ...logCtx,
+      data: { url: result.fileURL },
+    });
 
     return {
       fileURL: result.fileURL,
       mimetype: result.mimetype,
-      fileSize: result.fileSize
+      fileSize: result.fileSize,
     };
   } catch (error) {
-    logger.error('Media download failed', { ...logCtx, error });
+    logger.error("Media download failed", { ...logCtx, error });
     return null;
   }
 }
 
 // ==================== TRANSCRIÇÃO DE ÁUDIO ====================
-async function transcribeAudio(audioUrl: string, openaiKey: string, logCtx: any): Promise<string> {
+async function transcribeAudio(
+  audioUrl: string,
+  openaiKey: string,
+  logCtx: any,
+): Promise<string> {
   try {
-    logger.info('Transcribing audio', logCtx);
+    logger.info("Transcribing audio", logCtx);
 
     const audioResponse = await fetch(audioUrl);
     if (!audioResponse.ok) {
@@ -79,31 +97,35 @@ async function transcribeAudio(audioUrl: string, openaiKey: string, logCtx: any)
     }
 
     const audioBlob = await audioResponse.blob();
-    const contentType = audioResponse.headers.get('content-type') || 'audio/ogg';
+    const contentType = audioResponse.headers.get("content-type") ||
+      "audio/ogg";
 
     const extensionMap: Record<string, string> = {
-      'audio/ogg': 'audio.ogg',
-      'audio/mpeg': 'audio.mp3',
-      'audio/mp3': 'audio.mp3',
-      'audio/mp4': 'audio.mp4',
-      'audio/wav': 'audio.wav',
-      'audio/webm': 'audio.webm',
-      'audio/x-m4a': 'audio.m4a'
+      "audio/ogg": "audio.ogg",
+      "audio/mpeg": "audio.mp3",
+      "audio/mp3": "audio.mp3",
+      "audio/mp4": "audio.mp4",
+      "audio/wav": "audio.wav",
+      "audio/webm": "audio.webm",
+      "audio/x-m4a": "audio.m4a",
     };
 
-    const filename = extensionMap[contentType] || 'audio.ogg';
+    const filename = extensionMap[contentType] || "audio.ogg";
 
     const formData = new FormData();
-    formData.append('file', audioBlob, filename);
-    formData.append('model', 'whisper-1');
-    formData.append('language', 'pt');
-    formData.append('response_format', 'json');
+    formData.append("file", audioBlob, filename);
+    formData.append("model", "whisper-1");
+    formData.append("language", "pt");
+    formData.append("response_format", "json");
 
-    const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${openaiKey}` },
-      body: formData
-    });
+    const response = await fetch(
+      "https://api.openai.com/v1/audio/transcriptions",
+      {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${openaiKey}` },
+        body: formData,
+      },
+    );
 
     if (!response.ok) {
       throw new Error(`Whisper API failed: ${response.status}`);
@@ -111,19 +133,27 @@ async function transcribeAudio(audioUrl: string, openaiKey: string, logCtx: any)
 
     const result = await response.json();
 
-    logger.success('Audio transcribed', { ...logCtx, data: { chars: result.text?.length } });
+    logger.success("Audio transcribed", {
+      ...logCtx,
+      data: { chars: result.text?.length },
+    });
 
-    return result.text || '';
+    return result.text || "";
   } catch (error) {
-    logger.error('Audio transcription failed', { ...logCtx, error });
-    return '[Áudio não pôde ser transcrito]';
+    logger.error("Audio transcription failed", { ...logCtx, error });
+    return "[Áudio não pôde ser transcrito]";
   }
 }
 
 // ==================== ANÁLISE DE IMAGEM ====================
-async function analyzeImage(imageUrl: string, prompt: string, openaiKey: string, logCtx: any): Promise<string> {
+async function analyzeImage(
+  imageUrl: string,
+  prompt: string,
+  openaiKey: string,
+  logCtx: any,
+): Promise<string> {
   try {
-    logger.info('Analyzing image', logCtx);
+    logger.info("Analyzing image", logCtx);
 
     const imageResponse = await fetch(imageUrl);
     if (!imageResponse.ok) {
@@ -131,40 +161,43 @@ async function analyzeImage(imageUrl: string, prompt: string, openaiKey: string,
     }
 
     const imageBuffer = await imageResponse.arrayBuffer();
-    const mimeType = imageResponse.headers.get('content-type') || 'image/jpeg';
+    const mimeType = imageResponse.headers.get("content-type") || "image/jpeg";
     const uint8Array = new Uint8Array(imageBuffer);
 
     // Converte para base64 em chunks
-    let binaryString = '';
+    let binaryString = "";
     for (let i = 0; i < uint8Array.length; i += 8192) {
-      binaryString += String.fromCharCode.apply(null, Array.from(uint8Array.slice(i, i + 8192)));
+      binaryString += String.fromCharCode.apply(
+        null,
+        Array.from(uint8Array.slice(i, i + 8192)),
+      );
     }
     const base64 = btoa(binaryString);
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
       headers: {
-        'Authorization': `Bearer ${openaiKey}`,
-        'Content-Type': 'application/json'
+        "Authorization": `Bearer ${openaiKey}`,
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: "gpt-4o",
         messages: [{
-          role: 'user',
+          role: "user",
           content: [
-            { type: 'text', text: prompt },
+            { type: "text", text: prompt },
             {
-              type: 'image_url',
+              type: "image_url",
               image_url: {
                 url: `data:${mimeType};base64,${base64}`,
-                detail: 'high'
-              }
-            }
-          ]
+                detail: "high",
+              },
+            },
+          ],
         }],
         max_tokens: 1000,
-        temperature: 0.7
-      })
+        temperature: 0.7,
+      }),
     });
 
     if (!response.ok) {
@@ -173,19 +206,25 @@ async function analyzeImage(imageUrl: string, prompt: string, openaiKey: string,
 
     const result = await response.json();
 
-    logger.success('Image analyzed', logCtx);
+    logger.success("Image analyzed", logCtx);
 
-    return result.choices[0]?.message?.content || '[Imagem não pôde ser analisada]';
+    return result.choices[0]?.message?.content ||
+      "[Imagem não pôde ser analisada]";
   } catch (error) {
-    logger.error('Image analysis failed', { ...logCtx, error });
-    return '[Imagem não pôde ser analisada]';
+    logger.error("Image analysis failed", { ...logCtx, error });
+    return "[Imagem não pôde ser analisada]";
   }
 }
 
 // ==================== UPLOAD E INTERPRETAÇÃO GEMINI ====================
-async function uploadToGemini(fileUrl: string, mimeType: string, geminiKey: string, logCtx: any) {
+async function uploadToGemini(
+  fileUrl: string,
+  mimeType: string,
+  geminiKey: string,
+  logCtx: any,
+) {
   try {
-    logger.info('Uploading to Gemini', { ...logCtx, data: { mimeType } });
+    logger.info("Uploading to Gemini", { ...logCtx, data: { mimeType } });
 
     const fileResponse = await fetch(fileUrl);
     if (!fileResponse.ok) {
@@ -196,35 +235,38 @@ async function uploadToGemini(fileUrl: string, mimeType: string, geminiKey: stri
     const fileBuffer = await fileBlob.arrayBuffer();
     const numBytes = fileBuffer.byteLength;
 
-    const initResponse = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${geminiKey}`, {
-      method: 'POST',
-      headers: {
-        'X-Goog-Upload-Protocol': 'resumable',
-        'X-Goog-Upload-Command': 'start',
-        'X-Goog-Upload-Header-Content-Length': numBytes.toString(),
-        'X-Goog-Upload-Header-Content-Type': mimeType,
-        'Content-Type': 'application/json'
+    const initResponse = await fetch(
+      `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${geminiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "X-Goog-Upload-Protocol": "resumable",
+          "X-Goog-Upload-Command": "start",
+          "X-Goog-Upload-Header-Content-Length": numBytes.toString(),
+          "X-Goog-Upload-Header-Content-Type": mimeType,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          file: { display_name: `media_${Date.now()}` },
+        }),
       },
-      body: JSON.stringify({
-        file: { display_name: `media_${Date.now()}` }
-      })
-    });
+    );
 
     if (!initResponse.ok) {
       throw new Error(`Failed to start upload: ${initResponse.status}`);
     }
 
-    const uploadUrl = initResponse.headers.get('X-Goog-Upload-URL');
-    if (!uploadUrl) throw new Error('No upload URL received');
+    const uploadUrl = initResponse.headers.get("X-Goog-Upload-URL");
+    if (!uploadUrl) throw new Error("No upload URL received");
 
     const uploadResponse = await fetch(uploadUrl, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Length': numBytes.toString(),
-        'X-Goog-Upload-Offset': '0',
-        'X-Goog-Upload-Command': 'upload, finalize'
+        "Content-Length": numBytes.toString(),
+        "X-Goog-Upload-Offset": "0",
+        "X-Goog-Upload-Command": "upload, finalize",
       },
-      body: fileBuffer
+      body: fileBuffer,
     });
 
     if (!uploadResponse.ok) {
@@ -233,29 +275,35 @@ async function uploadToGemini(fileUrl: string, mimeType: string, geminiKey: stri
 
     const uploadResult = await uploadResponse.json();
 
-    logger.success('File uploaded to Gemini', logCtx);
+    logger.success("File uploaded to Gemini", logCtx);
 
     return uploadResult;
   } catch (error) {
-    logger.error('Gemini upload failed', { ...logCtx, error });
+    logger.error("Gemini upload failed", { ...logCtx, error });
     throw error;
   }
 }
 
-async function waitForFileProcessing(fileName: string, geminiKey: string, maxWaitTime = 300000) {
+async function waitForFileProcessing(
+  fileName: string,
+  geminiKey: string,
+  maxWaitTime = 300000,
+) {
   const startTime = Date.now();
-  
+
   while (Date.now() - startTime < maxWaitTime) {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}?key=${geminiKey}`);
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/${fileName}?key=${geminiKey}`,
+    );
     const fileInfo = await response.json();
-    
-    if (fileInfo.state === 'ACTIVE') return fileInfo;
-    if (fileInfo.state === 'FAILED') throw new Error('File processing failed');
-    
-    await new Promise(r => setTimeout(r, 3000));
+
+    if (fileInfo.state === "ACTIVE") return fileInfo;
+    if (fileInfo.state === "FAILED") throw new Error("File processing failed");
+
+    await new Promise((r) => setTimeout(r, 3000));
   }
-  
-  throw new Error('File processing timeout');
+
+  throw new Error("File processing timeout");
 }
 
 async function interpretFile(
@@ -264,32 +312,35 @@ async function interpretFile(
   prompt: string,
   geminiKey: string,
   fileName: string,
-  logCtx: any
+  logCtx: any,
 ): Promise<string> {
   try {
-    if (mimeType.startsWith('video/')) {
+    if (mimeType.startsWith("video/")) {
       await waitForFileProcessing(fileName, geminiKey);
     }
 
-    const model = 'gemini-2.0-flash-exp';
+    const model = "gemini-2.0-flash-exp";
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          role: 'user',
-          parts: [
-            { fileData: { fileUri, mimeType } },
-            { text: prompt }
-          ]
-        }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 8192
-        }
-      })
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { fileData: { fileUri, mimeType } },
+              { text: prompt },
+            ],
+          }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 8192,
+          },
+        }),
+      },
+    );
 
     if (!response.ok) {
       throw new Error(`Gemini API failed: ${response.status}`);
@@ -297,45 +348,54 @@ async function interpretFile(
 
     const result = await response.json();
 
-    logger.success('File interpreted', logCtx);
+    logger.success("File interpreted", logCtx);
 
-    return result.candidates?.[0]?.content?.parts?.[0]?.text || '[Arquivo não pôde ser interpretado]';
+    return result.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "[Arquivo não pôde ser interpretado]";
   } catch (error) {
-    logger.error('File interpretation failed', { ...logCtx, error });
-    return '[Arquivo não pôde ser interpretado]';
+    logger.error("File interpretation failed", { ...logCtx, error });
+    return "[Arquivo não pôde ser interpretado]";
   }
 }
 
 // ==================== HELPERS ====================
 function formatMessageContext(type: string, message: string): string {
   const contexts: Record<string, string> = {
-    'audio': `Você recebeu um áudio que foi transcrito. O conteúdo transcrito é: "${message}"`,
-    'image': `Você recebeu uma imagem que foi analisada. O conteúdo extraído/descrito é: "${message}"`,
-    'video': `Você recebeu um vídeo que foi processado. O conteúdo extraído é: "${message}"`,
-    'document': `Você recebeu um arquivo que foi processado. O conteúdo extraído é: "${message}"`,
-    'sticker': `Você recebeu um sticker que foi analisado. O conteúdo é: "${message}"`,
-    'text': `"${message}"`
+    "audio":
+      `Você recebeu um áudio que foi transcrito. O conteúdo transcrito é: "${message}"`,
+    "image":
+      `Você recebeu uma imagem que foi analisada. O conteúdo extraído/descrito é: "${message}"`,
+    "video":
+      `Você recebeu um vídeo que foi processado. O conteúdo extraído é: "${message}"`,
+    "document":
+      `Você recebeu um arquivo que foi processado. O conteúdo extraído é: "${message}"`,
+    "sticker":
+      `Você recebeu um sticker que foi analisado. O conteúdo é: "${message}"`,
+    "text": `"${message}"`,
   };
-  
+
   return contexts[type] || `Conteúdo recebido (${type}): "${message}"`;
 }
 
 function postToN8NFireAndForget(url: string, payload: any, logCtx: any) {
   // Fire-and-forget: dispara sem aguardar resposta
   fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   })
-    .then(res => {
+    .then((res) => {
       if (res.ok) {
-        logger.success('Brain webhook called successfully', logCtx);
+        logger.success("Brain webhook called successfully", logCtx);
       } else {
-        logger.warn('Brain webhook returned non-OK status', { ...logCtx, data: { status: res.status } });
+        logger.warn("Brain webhook returned non-OK status", {
+          ...logCtx,
+          data: { status: res.status },
+        });
       }
     })
-    .catch(err => {
-      logger.error('Brain webhook failed', { ...logCtx, error: err });
+    .catch((err) => {
+      logger.error("Brain webhook failed", { ...logCtx, error: err });
     });
 }
 
@@ -345,7 +405,7 @@ async function processWithBuffer(
   sessionId: string,
   messageBlock: any,
   bufferTime: number,
-  logCtx: any
+  logCtx: any,
 ) {
   const lockKey = `${sessionId}:lock`;
   const timerKey = `${sessionId}:timer`;
@@ -355,17 +415,17 @@ async function processWithBuffer(
   await redis.rpush(queueKey, JSON.stringify(messageBlock));
 
   // Tenta adquirir lock
-  const lockAcquired = await redis.set(lockKey, '1', {
+  const lockAcquired = await redis.set(lockKey, "1", {
     nx: true,
-    ex: bufferTime + 10
+    ex: bufferTime + 10,
   });
 
   if (!lockAcquired) {
     // Outra execução já tem o lock
     const timerTimestamp = Date.now() + bufferTime * 1000;
     await redis.set(timerKey, timerTimestamp, { ex: bufferTime + 5 });
-    
-    logger.debug('Message queued in buffer', logCtx);
+
+    logger.debug("Message queued in buffer", logCtx);
     return null;
   }
 
@@ -376,11 +436,11 @@ async function processWithBuffer(
   // Aguarda buffer time
   let iterations = 0;
   while (iterations < 60) {
-    await new Promise(r => setTimeout(r, bufferTime * 1000));
-    
+    await new Promise((r) => setTimeout(r, bufferTime * 1000));
+
     const currentTimer = await redis.get(timerKey);
     if (!currentTimer || parseInt(currentTimer as string) <= Date.now()) break;
-    
+
     iterations++;
   }
 
@@ -396,18 +456,18 @@ async function processWithBuffer(
 // ==================== BUSCAR INTEGRAÇÕES DE IA ====================
 async function getAIIntegrations(businessId: string) {
   const { data: integrations } = await supabase
-    .from('integrations')
-    .select('*')
-    .eq('business_id', businessId)
-    .eq('provider_type', 'ai_model')
-    .eq('status', 'active');
+    .from("integrations")
+    .select("*")
+    .eq("business_id", businessId)
+    .eq("provider_type", "ai_model")
+    .eq("status", "active");
 
-  const openai = integrations?.find(i => i.service === 'openai');
-  const gemini = integrations?.find(i => i.service === 'google');
+  const openai = integrations?.find((i) => i.service === "openai");
+  const gemini = integrations?.find((i) => i.service === "google");
 
   return {
     openaiKey: openai?.credentials?.api_key,
-    geminiKey: gemini?.credentials?.api_key
+    geminiKey: gemini?.credentials?.api_key,
   };
 }
 
@@ -417,13 +477,14 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-        }
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
+        },
       });
     }
 
@@ -433,99 +494,123 @@ serve(async (req) => {
       businessId: context.contact.business_id,
       sessionId: context.session.id,
       contactPhone: context.contact.phone,
-      platform: context.platform.service || context.platform
+      platform: context.platform.service || context.platform,
     };
 
-    logger.info('Processing message', {
+    logger.info("Processing message", {
       ...logCtx,
       data: {
         type: context.message.type,
-        hasUrl: !!context.message.url
-      }
+        hasUrl: !!context.message.url,
+      },
     });
 
     // Busca integração completa (incluindo credentials para repassar)
     const { data: integration } = await supabase
-      .from('integrations')
-      .select('*')
-      .eq('hash', context.integration_hash)
+      .from("integrations")
+      .select("*")
+      .eq("hash", context.integration_hash)
       .single();
 
     if (!integration) {
-      throw new Error('Integration not found');
+      throw new Error("Integration not found");
     }
 
     // Busca integrações de IA
-    const { openaiKey, geminiKey } = await getAIIntegrations(integration.business_id);
+    const { openaiKey, geminiKey } = await getAIIntegrations(
+      integration.business_id,
+    );
 
-    logger.debug('AI keys loaded', {
+    logger.debug("AI keys loaded", {
       ...logCtx,
-      data: { openai: !!openaiKey, gemini: !!geminiKey }
+      data: { openai: !!openaiKey, gemini: !!geminiKey },
     });
 
     // Processa mídia
-    let processedMessage = context.message.text || '';
+    let processedMessage = context.message.text || "";
     let mediaUrl = context.message.url;
 
     // Baixa mídia APENAS se for UAZApi e não tiver URL
-    if (context.message.type !== 'text' && !mediaUrl && context.platform.service === 'uazapi' && context.messageId) {
-      const mediaData = await downloadMediaFromUAZApi(context.messageId, context.integration_hash, logCtx);
-      
+    if (
+      context.message.type !== "text" && !mediaUrl &&
+      context.platform.service === "uazapi" && context.messageId
+    ) {
+      const mediaData = await downloadMediaFromUAZApi(
+        context.messageId,
+        context.integration_hash,
+        logCtx,
+      );
+
       if (mediaData?.fileURL) {
         mediaUrl = mediaData.fileURL;
       }
     }
 
     // Transcreve/analisa mídia
-    if (context.message.type !== 'text' && mediaUrl) {
+    if (context.message.type !== "text" && mediaUrl) {
       switch (context.message.type) {
-        case 'audio':
+        case "audio":
           processedMessage = openaiKey
             ? await transcribeAudio(mediaUrl, openaiKey, logCtx)
-            : '[Áudio não pôde ser transcrito - chave OpenAI ausente]';
+            : "[Áudio não pôde ser transcrito - chave OpenAI ausente]";
           break;
 
-        case 'image':
-        case 'sticker':
+        case "image":
+        case "sticker":
           if (openaiKey) {
-            processedMessage = await analyzeImage(mediaUrl, 'Descreva esta imagem em detalhes', openaiKey, logCtx);
-          }
-          break;
-
-        case 'video':
-          if (geminiKey) {
-            const uploadResult = await uploadToGemini(mediaUrl, 'video/mp4', geminiKey, logCtx);
-            processedMessage = await interpretFile(
-              uploadResult.file.uri,
-              uploadResult.file.mimeType,
-              'Descreva o que acontece neste vídeo',
-              geminiKey,
-              uploadResult.file.name,
-              logCtx
+            processedMessage = await analyzeImage(
+              mediaUrl,
+              "Descreva esta imagem em detalhes",
+              openaiKey,
+              logCtx,
             );
           }
           break;
 
-        case 'document':
+        case "video":
           if (geminiKey) {
-            const mimeType = context.message.mimetype || 'application/pdf';
-            const uploadResult = await uploadToGemini(mediaUrl, mimeType, geminiKey, logCtx);
+            const uploadResult = await uploadToGemini(
+              mediaUrl,
+              "video/mp4",
+              geminiKey,
+              logCtx,
+            );
             processedMessage = await interpretFile(
               uploadResult.file.uri,
               uploadResult.file.mimeType,
-              'Extraia e resuma o conteúdo deste documento',
+              "Descreva o que acontece neste vídeo",
               geminiKey,
               uploadResult.file.name,
-              logCtx
+              logCtx,
+            );
+          }
+          break;
+
+        case "document":
+          if (geminiKey) {
+            const mimeType = context.message.mimetype || "application/pdf";
+            const uploadResult = await uploadToGemini(
+              mediaUrl,
+              mimeType,
+              geminiKey,
+              logCtx,
+            );
+            processedMessage = await interpretFile(
+              uploadResult.file.uri,
+              uploadResult.file.mimeType,
+              "Extraia e resuma o conteúdo deste documento",
+              geminiKey,
+              uploadResult.file.name,
+              logCtx,
             );
           }
           break;
       }
     }
 
-    logger.success('Message processed', {
+    logger.success("Message processed", {
       ...logCtx,
-      data: { processedLength: processedMessage.length }
+      data: { processedLength: processedMessage.length },
     });
 
     // ✅ Salvar mensagem INCOMING no banco
@@ -535,43 +620,46 @@ serve(async (req) => {
       contact_id: context.contact.id,
       agent_id: context.agent.id,
       integration_id: integration.id,
-      
-      direction: 'incoming',
+
+      direction: "incoming",
       type: context.message.type,
       content: processedMessage,
-      original_content: context.message.text || '',
-      
+      original_content: context.message.text || "",
+
       media_url: mediaUrl || null,
       media_type: context.message.mimetype || null,
       media_size: context.message.fileSize || null,
-      
+
       platform: context.platform.service,
       platform_message_id: context.messageId,
-      
-      was_transcribed: context.message.type === 'audio' && !!processedMessage && !processedMessage.includes('não pôde'),
-      was_analyzed: ['image', 'video', 'document', 'sticker'].includes(context.message.type) && !!processedMessage && !processedMessage.includes('não pôde'),
+
+      was_transcribed: context.message.type === "audio" && !!processedMessage &&
+        !processedMessage.includes("não pôde"),
+      was_analyzed: ["image", "video", "document", "sticker"].includes(
+        context.message.type,
+      ) && !!processedMessage && !processedMessage.includes("não pôde"),
       audio_generated: false,
-      
+
       is_split: false,
       split_index: null,
       total_parts: null,
       split_group_id: null,
-      
+
       metadata: {
         quoted_message_id: context.quotedMessageId,
         chat_id: context.chatId,
-        has_caption: !!(context.message.caption)
-      }
+        has_caption: !!(context.message.caption),
+      },
     };
 
     // Insert assíncrono - não bloqueia
-    supabase.from('messages')
+    supabase.from("messages")
       .insert(messageInsert)
       .then(({ error }) => {
         if (error) {
-          logger.error('Failed to save incoming message', { ...logCtx, error });
+          logger.error("Failed to save incoming message", { ...logCtx, error });
         } else {
-          logger.success('Incoming message saved', logCtx);
+          logger.success("Incoming message saved", logCtx);
         }
       });
 
@@ -579,13 +667,13 @@ serve(async (req) => {
     const bufferTime = context.agent.buffer_time || 0;
     const sessionId = context.session.id;
 
-    logger.debug('Starting buffer logic', { ...logCtx, data: { bufferTime } });
+    logger.debug("Starting buffer logic", { ...logCtx, data: { bufferTime } });
 
-    const redisUrl = Deno.env.get('UPSTASH_REDIS_URL');
-    const redisToken = Deno.env.get('UPSTASH_REDIS_TOKEN');
-      
+    const redisUrl = Deno.env.get("UPSTASH_REDIS_URL");
+    const redisToken = Deno.env.get("UPSTASH_REDIS_TOKEN");
+
     if (!redisUrl || !redisToken) {
-      throw new Error('Missing Redis credentials');
+      throw new Error("Missing Redis credentials");
     }
 
     const redis = new Redis({ url: redisUrl, token: redisToken });
@@ -594,35 +682,46 @@ serve(async (req) => {
       message: processedMessage,
       type: context.message.type,
       timestamp: new Date().toISOString(),
-      id: sessionId
+      id: sessionId,
     };
 
-    const messages = await processWithBuffer(redis, sessionId, messageBlock, bufferTime, logCtx);
+    const messages = await processWithBuffer(
+      redis,
+      sessionId,
+      messageBlock,
+      bufferTime,
+      logCtx,
+    );
 
     if (messages === null) {
-      logger.info('Message queued', logCtx);
-      
-      return new Response(JSON.stringify({
-        success: true,
-        queued: true,
-        session_id: sessionId
-      }), {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      logger.info("Message queued", logCtx);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          queued: true,
+          session_id: sessionId,
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }
 
     // Agrega mensagens
-    const parsedMessages = messages.map(m => typeof m === 'string' ? JSON.parse(m) : m);
+    const parsedMessages = messages.map((m) =>
+      typeof m === "string" ? JSON.parse(m) : m
+    );
     const aggregatedText = parsedMessages
-      .map(m => formatMessageContext(m.type, m.message))
-      .join('\n\n');
+      .map((m) => formatMessageContext(m.type, m.message))
+      .join("\n\n");
 
-    logger.info('Messages aggregated', {
+    logger.info("Messages aggregated", {
       ...logCtx,
       data: {
         count: parsedMessages.length,
-        totalChars: aggregatedText.length
-      }
+        totalChars: aggregatedText.length,
+      },
     });
 
     // Prepara payload para n8n (BrainRequestContext com platform como objeto)
@@ -632,7 +731,7 @@ serve(async (req) => {
         text: aggregatedText,
         originalText: context.message.text,
         messagesCount: parsedMessages.length,
-        url: mediaUrl
+        url: mediaUrl,
       },
       contact: context.contact,
       agent: context.agent,
@@ -643,56 +742,65 @@ serve(async (req) => {
       metadata: {
         processedAt: new Date().toISOString(),
         bufferTime,
-        mediaProcessed: context.message.type !== 'text'
-      }
+        mediaProcessed: context.message.type !== "text",
+      },
     };
 
-    const n8nWebhookUrl = context.agent.brain_webhook_url || context.agent.webhook_url;
+    const n8nWebhookUrl = context.agent.brain_webhook_url ||
+      context.agent.webhook_url;
 
     if (!n8nWebhookUrl) {
-      logger.warn('No webhook configured', logCtx);
-      
-      return new Response(JSON.stringify({
-        success: true,
-        session_id: sessionId,
-        messages_processed: parsedMessages.length,
-        skipped_reason: 'no_webhook_configured'
-      }), {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      logger.warn("No webhook configured", logCtx);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          session_id: sessionId,
+          messages_processed: parsedMessages.length,
+          skipped_reason: "no_webhook_configured",
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }
 
-    logger.info('Sending to n8n brain (fire-and-forget)', logCtx);
+    logger.info("Sending to n8n brain (fire-and-forget)", logCtx);
 
     postToN8NFireAndForget(n8nWebhookUrl, n8nPayload, logCtx);
 
     const elapsed = Math.round(performance.now() - start);
 
-    logger.success('Processing completed', {
+    logger.success("Processing completed", {
       ...logCtx,
       durationMs: elapsed,
-      data: { messagesProcessed: parsedMessages.length }
+      data: { messagesProcessed: parsedMessages.length },
     });
 
-    return new Response(JSON.stringify({
-      success: true,
-      session_id: sessionId,
-      messages_processed: parsedMessages.length,
-      elapsed_ms: elapsed
-    }), {
-      headers: { 'Content-Type': 'application/json' }
-    });
-
+    return new Response(
+      JSON.stringify({
+        success: true,
+        session_id: sessionId,
+        messages_processed: parsedMessages.length,
+        elapsed_ms: elapsed,
+      }),
+      {
+        headers: { "Content-Type": "application/json" },
+      },
+    );
   } catch (error) {
-    logger.error('Processing failed', { error });
+    logger.error("Processing failed", { error });
 
-    return new Response(JSON.stringify({
-      success: false,
-      error: 'PROCESSING_ERROR',
-      message: error.message
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: "PROCESSING_ERROR",
+        message: error.message,
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
   }
 });

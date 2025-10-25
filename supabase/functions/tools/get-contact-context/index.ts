@@ -3,9 +3,9 @@
 // =============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { logger } from '../../_shared/logger.ts';
-import { supabase } from '../../_shared/supabase.ts';
-import { getContactTags } from '../../_shared/tags-helper.ts';
+import { logger } from "../../_shared/logger.ts";
+import { supabase } from "../../_shared/supabase.ts";
+import { getContactTags } from "../../_shared/tags-helper.ts";
 
 interface GetContactContextRequest {
   contact_id: string;
@@ -18,13 +18,14 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-        }
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
+        },
       });
     }
 
@@ -32,37 +33,43 @@ serve(async (req) => {
 
     // Validações
     if (!body.contact_id) {
-      return new Response(JSON.stringify({
-        success: false,
-        error: 'Missing required field: contact_id'
-      }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Missing required field: contact_id",
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }
 
     const logCtx = {
       contactId: body.contact_id,
-      agentId: body.agent_id
+      agentId: body.agent_id,
     };
 
-    logger.info('Fetching contact context', logCtx);
+    logger.info("Fetching contact context", logCtx);
 
     // 1. Contact base
     const { data: contact, error: contactError } = await supabase
-      .from('contacts')
-      .select('*')
-      .eq('id', body.contact_id)
+      .from("contacts")
+      .select("*")
+      .eq("id", body.contact_id)
       .single();
 
     if (contactError || !contact) {
-      return new Response(JSON.stringify({
-        success: false,
-        error: 'Contact not found'
-      }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Contact not found",
+        }),
+        {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }
 
     // 2. Tags
@@ -72,11 +79,11 @@ serve(async (req) => {
     let contactData = [];
     if (body.agent_id) {
       const { data } = await supabase
-        .from('contact_data')
-        .select('data_type, data, created_at')
-        .eq('contact_id', body.contact_id)
-        .eq('agent_id', body.agent_id)
-        .order('created_at', { ascending: false })
+        .from("contact_data")
+        .select("data_type, data, created_at")
+        .eq("contact_id", body.contact_id)
+        .eq("agent_id", body.agent_id)
+        .order("created_at", { ascending: false })
         .limit(5);
 
       contactData = data || [];
@@ -84,65 +91,76 @@ serve(async (req) => {
 
     // 4. Deal aberto (se houver)
     const { data: deal } = await supabase
-      .from('deals')
-      .select('*, pipelines(name), stages(name, sort_order)')
-      .eq('contact_id', body.contact_id)
-      .eq('status', 'open')
+      .from("deals")
+      .select("*, pipelines(name), stages(name, sort_order)")
+      .eq("contact_id", body.contact_id)
+      .eq("status", "open")
       .single();
 
     // 5. Histórico recente (se solicitado)
     let recentMessages = [];
     if (body.include_history) {
       const { data } = await supabase
-        .from('messages')
-        .select('direction, message, created_at')
-        .eq('contact_id', body.contact_id)
-        .order('created_at', { ascending: false })
+        .from("messages")
+        .select("direction, message, created_at")
+        .eq("contact_id", body.contact_id)
+        .order("created_at", { ascending: false })
         .limit(10);
 
       recentMessages = data || [];
     }
 
-    logger.success('Contact context retrieved', logCtx);
+    logger.success("Contact context retrieved", logCtx);
 
     const elapsed = Math.round(performance.now() - start);
 
-    return new Response(JSON.stringify({
-      success: true,
-      contact: {
-        id: contact.id,
-        name: contact.name,
-        phone: contact.phone,
-        email: contact.email,
-        metadata: contact.metadata
+    return new Response(
+      JSON.stringify({
+        success: true,
+        contact: {
+          id: contact.id,
+          name: contact.name,
+          phone: contact.phone,
+          email: contact.email,
+          metadata: contact.metadata,
+        },
+        tags: tags.map((t) => ({
+          name: t.name,
+          color: t.color,
+          category: t.category,
+        })),
+        contact_data: contactData,
+        deal: deal
+          ? {
+            id: deal.id,
+            pipeline: deal.pipelines?.name,
+            stage: deal.stages?.name,
+            stage_order: deal.stages?.sort_order,
+            status: deal.status,
+            metadata: deal.metadata,
+          }
+          : null,
+        recent_messages: recentMessages,
+        elapsed_ms: elapsed,
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
       },
-      tags: tags.map(t => ({ name: t.name, color: t.color, category: t.category })),
-      contact_data: contactData,
-      deal: deal ? {
-        id: deal.id,
-        pipeline: deal.pipelines?.name,
-        stage: deal.stages?.name,
-        stage_order: deal.stages?.sort_order,
-        status: deal.status,
-        metadata: deal.metadata
-      } : null,
-      recent_messages: recentMessages,
-      elapsed_ms: elapsed
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
-
+    );
   } catch (error) {
-    logger.error('Failed to get contact context', { error });
+    logger.error("Failed to get contact context", { error });
 
-    return new Response(JSON.stringify({
-      success: false,
-      error: error.message,
-      stack: error.stack
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: error.message,
+        stack: error.stack,
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
   }
 });
