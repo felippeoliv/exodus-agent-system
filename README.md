@@ -2,11 +2,20 @@
 
 Sistema completo de agentes de IA para WhatsApp com suporte a journeys, pipelines e integrações multi-plataforma.
 
-## Estrutura do Projeto
+## 📚 Documentação
+
+- **[Setup Guide](docs/SETUP.md)** - Como configurar o ambiente de desenvolvimento
+- **[Architecture](docs/ARCHITECTURE.md)** - Arquitetura completa do sistema
+
+## 🏗️ Estrutura do Projeto
 
 ```
-exodus-dev/
-├── supabase/
+exodus-agent-system/
+├── .github/workflows/        # CI/CD com GitHub Actions
+├── docs/                     # Documentação
+│   ├── ARCHITECTURE.md       # Arquitetura completa
+│   └── SETUP.md             # Guia de setup
+├── supabase/                # Backend & Edge Functions
 │   ├── functions/
 │   │   ├── receive-message/      # Webhook receiver para WhatsApp
 │   │   ├── process-message/      # Processamento e buffer de mensagens
@@ -14,12 +23,11 @@ exodus-dev/
 │   │   ├── send-message/         # Envio para WhatsApp
 │   │   ├── transfer-agent/       # Transferência entre agentes
 │   │   ├── process-scheduled-actions/  # Motor de journeys
-│   │   └── _shared/              # Utilitários compartilhados
-│   │       ├── logger.ts         # Sistema de logs
-│   │       ├── supabase.ts       # Cliente Supabase
-│   │       ├── crm-helper.ts     # Helpers de CRM
-│   │       └── journey-helper.ts # Helpers de Journeys
-│   └── config.toml               # Configuração local
+│   │   ├── tools/               # Funções auxiliares (tags, CRM, journeys)
+│   │   └── _shared/             # Utilitários compartilhados
+│   └── config.toml              # Configuração local
+├── frontend/                # Dashboard Web (futuro)
+├── agents/                  # Sistema de agents standalone (futuro)
 └── README.md
 ```
 
@@ -113,7 +121,9 @@ npx supabase functions deploy receive-message
 npx supabase functions deploy
 ```
 
-## Arquitetura
+## 🔄 Arquitetura
+
+Para detalhes completos sobre a arquitetura, consulte [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Fluxo de Mensagens
 
@@ -126,13 +136,6 @@ WhatsApp → receive-message → process-message → Brain (n8n) → prepare-mes
 ```
 Trigger → scheduled_actions (DB) → process-scheduled-actions (Cron) → Tools → send-message → WhatsApp
 ```
-
-### Shared Modules
-
-- **logger.ts**: Sistema de logs com emojis, mascaramento de PII e contexto
-- **supabase.ts**: Cliente Supabase singleton otimizado
-- **crm-helper.ts**: Funções para gerenciar deals e pipelines
-- **journey-helper.ts**: Resolução de variáveis e cálculo de agendamentos
 
 ## Desenvolvimento
 
