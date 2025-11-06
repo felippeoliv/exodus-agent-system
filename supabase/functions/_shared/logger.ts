@@ -8,8 +8,8 @@ export interface LogContext {
   contactPhone?: string;
   agentId?: string;
   platform?: string;
-  data?: Record<string, any>;
-  error?: any;
+  data?: Record<string, unknown>;
+  error?: unknown;
   durationMs?: number;
 }
 

@@ -4,14 +4,17 @@
 // Executado via Supabase Cron Job a cada 1 minuto
 // Busca scheduled_actions prontas para executar e chama as tools correspondentes
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import {
   buildVariableContext,
   resolveObjectVariables,
 } from "../_shared/journey-helper.ts";
-import type { JourneyActionType, ScheduledAction } from "../_shared/types.ts";
+import type {
+  JourneyActionType as _JourneyActionType,
+  ScheduledAction as _ScheduledAction,
+} from "@/types";
 
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;
@@ -94,7 +97,8 @@ serve(async (req) => {
             { id: action.contact_id, phone: "", metadata: {} },
           agent: action.agents || { id: action.agent_id, name: "Unknown" },
           business: {
-            id: (action.contacts as any)?.business_id || "",
+            id: (action.contacts as { business_id?: string } | null)
+              ?.business_id || "",
             name: "",
           },
           deal: action.deals || null,
@@ -114,14 +118,15 @@ serve(async (req) => {
 
         // Chamar tool correspondente
         const toolResponse = await supabase.functions.invoke(
-          `tools/${action.action_type}`,
+          action.action_type,
           {
             body: {
               ...resolvedConfig,
               // Garantir campos essenciais
               contact_id: action.contact_id,
               agent_id: action.agent_id,
-              business_id: (action.contacts as any)?.business_id,
+              business_id: (action.contacts as { business_id?: string } | null)
+                ?.business_id,
               integration_id: action.integration_id,
             },
           },

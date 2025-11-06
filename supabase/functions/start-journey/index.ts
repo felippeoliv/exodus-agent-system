@@ -2,7 +2,7 @@
 // TOOL: start-journey - Coloca contato em uma journey e agenda todos os steps
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../../_shared/logger.ts";
 import { supabase } from "../../_shared/supabase.ts";
 import { calculateScheduledTime } from "../../_shared/journey-helper.ts";

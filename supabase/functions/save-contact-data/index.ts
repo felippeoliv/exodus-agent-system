@@ -2,7 +2,7 @@
 // TOOL: save-contact-data - Salva dados estruturados no contact_data
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../../_shared/logger.ts";
 import { supabase } from "../../_shared/supabase.ts";
 
@@ -10,7 +10,7 @@ interface SaveContactDataRequest {
   contact_id: string;
   agent_id: string;
   data_type: string; // 'consultation', 'ticket', 'survey', etc
-  data: Record<string, any>;
+  data: Record<string, unknown>;
 }
 
 serve(async (req) => {

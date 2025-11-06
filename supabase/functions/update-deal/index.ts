@@ -2,7 +2,7 @@
 // TOOL: update-deal - Atualiza informações de um deal (tool única e flexível)
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../../_shared/logger.ts";
 import { supabase } from "../../_shared/supabase.ts";
 
@@ -23,7 +23,7 @@ interface UpdateDealRequest {
   qualification_summary?: string;
 
   // Campos personalizados (salvos em metadata)
-  custom_fields?: Record<string, any>;
+  custom_fields?: Record<string, unknown>;
 
   // Informações do negócio
   title?: string;
@@ -95,7 +95,7 @@ serve(async (req) => {
     }
 
     // 2. Preparar update data (apenas campos presentes)
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       last_activity_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -147,7 +147,7 @@ serve(async (req) => {
     }
 
     // 4. Merge metadata (preserva dados existentes + adiciona novos)
-    const newMetadata: any = {};
+    const newMetadata: Record<string, unknown> = {};
     if (body.status_reason) newMetadata.status_reason = body.status_reason;
     if (body.status === "won" || body.status === "lost") {
       newMetadata.closed_at = new Date().toISOString();

@@ -12,21 +12,30 @@
 // 8. Retorna resposta
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { Redis } from "https://esm.sh/@upstash/redis@1.31.6";
+import { serve } from "std/http/server.ts";
+import { Redis } from "@upstash/redis";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import type {
   BrainRequestContext,
+  LogContext,
   MessageContext,
   MessageInsert,
-} from "../_shared/types.ts";
+  MessageType,
+} from "@/types";
+
+interface MessageBlock {
+  message: string;
+  type: MessageType;
+  timestamp: string;
+  id: string;
+}
 
 // ==================== DOWNLOAD DE MÍDIA UAZAPI ====================
 async function downloadMediaFromUAZApi(
   messageId: string,
   integrationHash: string,
-  logCtx: any,
+  logCtx: LogContext,
 ) {
   try {
     logger.info("Downloading UAZApi media", { ...logCtx, data: { messageId } });
@@ -86,7 +95,7 @@ async function downloadMediaFromUAZApi(
 async function transcribeAudio(
   audioUrl: string,
   openaiKey: string,
-  logCtx: any,
+  logCtx: LogContext,
 ): Promise<string> {
   try {
     logger.info("Transcribing audio", logCtx);
@@ -150,7 +159,7 @@ async function analyzeImage(
   imageUrl: string,
   prompt: string,
   openaiKey: string,
-  logCtx: any,
+  logCtx: LogContext,
 ): Promise<string> {
   try {
     logger.info("Analyzing image", logCtx);
@@ -221,7 +230,7 @@ async function uploadToGemini(
   fileUrl: string,
   mimeType: string,
   geminiKey: string,
-  logCtx: any,
+  logCtx: LogContext,
 ) {
   try {
     logger.info("Uploading to Gemini", { ...logCtx, data: { mimeType } });
@@ -312,7 +321,7 @@ async function interpretFile(
   prompt: string,
   geminiKey: string,
   fileName: string,
-  logCtx: any,
+  logCtx: LogContext,
 ): Promise<string> {
   try {
     if (mimeType.startsWith("video/")) {
@@ -377,7 +386,11 @@ function formatMessageContext(type: string, message: string): string {
   return contexts[type] || `Conteúdo recebido (${type}): "${message}"`;
 }
 
-function postToN8NFireAndForget(url: string, payload: any, logCtx: any) {
+function postToN8NFireAndForget(
+  url: string,
+  payload: Record<string, unknown>,
+  logCtx: LogContext,
+) {
   // Fire-and-forget: dispara sem aguardar resposta
   fetch(url, {
     method: "POST",
@@ -403,9 +416,9 @@ function postToN8NFireAndForget(url: string, payload: any, logCtx: any) {
 async function processWithBuffer(
   redis: Redis,
   sessionId: string,
-  messageBlock: any,
+  messageBlock: MessageBlock,
   bufferTime: number,
-  logCtx: any,
+  logCtx: LogContext,
 ) {
   const lockKey = `${sessionId}:lock`;
   const timerKey = `${sessionId}:timer`;
@@ -725,7 +738,7 @@ serve(async (req) => {
     });
 
     // Prepara payload para n8n (BrainRequestContext com platform como objeto)
-    const n8nPayload: any = {
+    const n8nPayload: BrainRequestContext = {
       message: {
         ...context.message,
         text: aggregatedText,

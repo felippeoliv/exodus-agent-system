@@ -41,6 +41,20 @@ export interface Message {
 
 // ==================== CONTACT ====================
 
+export interface ContactMetadata {
+  tags?: string[];
+  last_interaction?: string;
+  notes?: string;
+  custom_fields?: Record<string, string | number | boolean>;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | string[]
+    | Record<string, string | number | boolean>
+    | undefined;
+}
+
 export interface Contact {
   id: string;
   business_id: string;
@@ -49,7 +63,7 @@ export interface Contact {
   email?: string;
   instagram?: string;
   status: string;
-  metadata: Record<string, any>;
+  metadata: ContactMetadata;
   created_at: string;
   updated_at: string;
   sessionID?: string; // Adicionado dinamicamente pelo receive-message
@@ -83,6 +97,14 @@ export interface Agent {
 
 // ==================== SESSION ====================
 
+export interface SessionMetadata {
+  transfer_count?: number;
+  transferred_from?: string;
+  transfer_reason?: string;
+  ended_reason?: string;
+  [key: string]: string | number | undefined;
+}
+
 export interface Session {
   id: string;
   business_id: string;
@@ -92,13 +114,19 @@ export interface Session {
   status: string;
   started_at: string;
   ended_at?: string;
-  metadata: Record<string, any>;
+  metadata: SessionMetadata;
   agents?: Agent; // Join opcional
 }
 
 // ==================== INTEGRATION ====================
 
-export type IntegrationCredentials = Record<string, any>;
+export interface IntegrationCredentials {
+  token?: string;
+  api_key?: string;
+  instance?: string;
+  webhook_token?: string;
+  [key: string]: string | undefined;
+}
 
 export interface Integration {
   id: string;
@@ -179,7 +207,19 @@ export interface Deal {
   created_at: string;
   updated_at: string;
   last_activity_at?: string;
-  metadata: Record<string, any>;
+  metadata: DealMetadata;
+}
+
+export interface DealMetadata {
+  status_reason?: string;
+  closed_at?: string;
+  custom_fields?: Record<string, string | number | boolean>;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | Record<string, string | number | boolean>
+    | undefined;
 }
 
 // ==================== TAGS ====================
@@ -217,12 +257,17 @@ export interface ContactTag {
  * Use esta tabela para armazenar grandes volumes de dados agent-specific
  * ao invés de contact.metadata (ex: consultas médicas, tickets, transações)
  */
+export interface ContactDataPayload {
+  // Estrutura flexível para diferentes tipos de dados
+  [key: string]: string | number | boolean | string[] | null | undefined;
+}
+
 export interface ContactData {
   id: string;
   contact_id: string;
   agent_id: string;
   data_type: string; // 'consultation', 'exam', 'ticket', 'transaction', etc
-  data: Record<string, any>;
+  data: ContactDataPayload;
   created_at: string;
 }
 
@@ -230,7 +275,7 @@ export interface ContactData {
 
 /**
  * JourneyActionType: Tipos de ações que podem ser executadas em journeys
- * Cada action_type mapeia para uma Edge Function em supabase/functions/tools/
+ * Cada action_type mapeia para uma Edge Function em supabase/functions/
  */
 export type JourneyActionType =
   // Comunicação
@@ -249,6 +294,16 @@ export type JourneyActionType =
   | "get-journey-status";
 
 /**
+ * JourneyTriggerConfig: Configuração de triggers de journey
+ */
+export interface JourneyTriggerConfig {
+  tag_name?: string; // Para trigger_type = 'tag_added'
+  stage_id?: string; // Para trigger_type = 'deal_stage_changed'
+  qualification_status?: string; // Para trigger_type = 'qualification_status'
+  [key: string]: string | undefined;
+}
+
+/**
  * AgentJourney: Sequência automatizada de ações (ex: "Onboarding 5 dias", "Follow-up Vendas")
  * Pode ser disparada manualmente ou por eventos (tag adicionada, stage mudado, etc)
  */
@@ -262,7 +317,7 @@ export interface AgentJourney {
     | "tag_added"
     | "deal_stage_changed"
     | "qualification_status";
-  trigger_config?: Record<string, any>;
+  trigger_config?: JourneyTriggerConfig;
   behavior_config: {
     pause_on_reply?: boolean;
     cancel_on_keyword?: string | null;
@@ -288,7 +343,7 @@ export interface AgentJourneyStep {
 
   // Ação = Tool a executar
   action_type: JourneyActionType;
-  action_config: Record<string, any>; // JSONB - configuração específica da tool
+  action_config: JourneyActionConfig; // JSONB - configuração específica da tool
 
   // Metadados
   integration_id?: string; // WhatsApp integration (usado em send-message)
@@ -296,9 +351,55 @@ export interface AgentJourneyStep {
 }
 
 /**
+ * JourneyActionConfig: Configuração flexível para diferentes tipos de ações
+ */
+export interface JourneyActionConfig {
+  // send-message
+  message?: string;
+  message_type?: string;
+
+  // http-request
+  url?: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: Record<string, string | number | boolean>;
+
+  // add-contact-tag
+  tag_name?: string;
+
+  // update-deal
+  status?: string;
+  stage_name?: string;
+  qualification_status?: string;
+
+  // save-contact-data
+  data_type?: string;
+  data?: Record<string, string | number | boolean>;
+
+  // start-journey / cancel-journey
+  journey_id?: string;
+
+  // Campos genéricos para extensibilidade
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | Record<string, string | number | boolean>
+    | Record<string, string>
+    | undefined;
+}
+
+/**
  * ContactJourney: Tracking de qual contato está em qual journey
  * Controla status (ativo, pausado, completado, cancelado) e step atual
  */
+export interface ContactJourneyMetadata {
+  paused_by_reply?: boolean;
+  cancelled_reason?: string;
+  completed_steps?: number;
+  [key: string]: boolean | string | number | undefined;
+}
+
 export interface ContactJourney {
   id: string;
   contact_id: string;
@@ -310,7 +411,7 @@ export interface ContactJourney {
   completed_at?: string;
   paused_at?: string;
   cancelled_at?: string;
-  metadata: Record<string, any>;
+  metadata: ContactJourneyMetadata;
   created_at: string;
   updated_at: string;
 }
@@ -330,7 +431,7 @@ export interface ScheduledAction {
   contact_journey_id?: string;
   type: "journey" | "one_off";
   action_type: JourneyActionType;
-  action_config: Record<string, any>;
+  action_config: JourneyActionConfig;
   status: "waiting" | "sent" | "failed" | "cancelled";
   scheduled_for: string; // UTC timestamp
   sent_at?: string;
@@ -367,7 +468,7 @@ export interface JourneyVariableContext {
     name?: string;
     phone: string;
     email?: string;
-    metadata: Record<string, any>;
+    metadata: ContactMetadata;
   };
   agent: {
     id: string;
@@ -378,11 +479,11 @@ export interface JourneyVariableContext {
     title?: string;
     value?: number;
     status: string;
-    metadata: Record<string, any>;
+    metadata: DealMetadata;
   };
   session?: {
     id: string;
-    metadata: Record<string, any>;
+    metadata: SessionMetadata;
   };
   business: {
     id: string;
@@ -399,6 +500,16 @@ export interface JourneyVariableContext {
 // ==================== CONTEXT TYPES ====================
 
 /**
+ * ConversationHistoryItem: Item individual do histórico de conversa
+ */
+export interface ConversationHistoryItem {
+  role: "assistant" | "user" | "system";
+  content: string;
+  timestamp?: string;
+  message_id?: string;
+}
+
+/**
  * Contexto que o process-message ENVIA para o brain (n8n)
  */
 export interface BrainRequestContext {
@@ -408,7 +519,7 @@ export interface BrainRequestContext {
   session: Session;
   deal?: Deal | null;
   platform: Integration; // ✅ Objeto completo da integration com credentials
-  conversationHistory: any[];
+  conversationHistory: ConversationHistoryItem[];
   metadata: {
     processedAt: string;
     bufferTime: number;
@@ -439,7 +550,7 @@ export interface PrepareMessagePayload {
   session: Session;
   deal?: Deal | null;
   platform: Integration; // ✅ Objeto completo da integration (mudado de string)
-  conversationHistory: any[];
+  conversationHistory: ConversationHistoryItem[];
   metadata: {
     processedAt: string;
     bufferTime: number;
@@ -454,6 +565,13 @@ export interface PrepareMessagePayload {
  * ✅ Context que circula INTERNAMENTE entre as Edge Functions
  * (usado pelo receive-message e process-message)
  */
+export interface MessageContextMetadata {
+  processedAt?: string;
+  bufferTime?: number;
+  mediaProcessed?: boolean;
+  [key: string]: string | number | boolean | undefined;
+}
+
 export interface MessageContext {
   message: Message;
   contact: Contact;
@@ -471,10 +589,10 @@ export interface MessageContext {
   messageId: string;
   chatId: string;
   quotedMessageId?: string;
-  rawPayload?: any;
+  rawPayload?: Record<string, unknown>;
   allIntegrations?: Integration[];
-  conversationHistory?: any[];
-  metadata?: Record<string, any>;
+  conversationHistory?: ConversationHistoryItem[];
+  metadata?: MessageContextMetadata;
 }
 
 // ==================== DATABASE TYPES ====================
@@ -511,12 +629,12 @@ export interface MessageInsert {
   total_parts?: number | null;
   split_group_id?: string | null;
 
-  metadata?: Record<string, any>;
+  metadata?: MessageContextMetadata;
 }
 
 // ==================== HELPER TYPES ====================
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
@@ -570,4 +688,108 @@ export interface ChatAssignment {
   transfer_reason?: string | null;
   context_summary?: string | null;
   transferred_at: string;
+}
+
+// ==================== WEBHOOK PAYLOADS ====================
+
+/**
+ * Mensagem normalizada após processamento do webhook
+ * Usado em receive-message após normalizar payloads de diferentes plataformas
+ */
+export interface NormalizedWebhookMessage {
+  messageId: string;
+  platform: Platform;
+  timestamp: number;
+  phone: string;
+  name: string;
+  email?: string;
+  message: Message;
+  chatId: string;
+  isGroup: boolean;
+  isFromMe: boolean;
+  quotedMessageId?: string;
+  credentialsHash: string;
+  rawPayload: Record<string, unknown>;
+}
+
+/**
+ * Payload genérico de webhook (antes de normalização)
+ * Cada plataforma tem estrutura diferente
+ */
+export interface WebhookPayload {
+  [key: string]: unknown;
+}
+
+/**
+ * Updates para contato existente
+ */
+export interface ContactUpdates {
+  updated_at: string;
+  name?: string;
+  email?: string;
+  [key: string]: string | undefined;
+}
+
+// ==================== SEND MESSAGE TYPES ====================
+
+/**
+ * Log context genérico usado em todo o sistema
+ */
+export interface LogContext {
+  businessId?: string;
+  contactId?: string;
+  agentId?: string;
+  sessionId?: string;
+  platform?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+/**
+ * Body genérico para requisições de API (UAZApi, Z-API, Evolution)
+ */
+export interface ApiRequestBody {
+  number?: string;
+  phone?: string;
+  text?: string;
+  message?: string;
+  type?: string;
+  file?: string;
+  url?: string;
+  image?: string;
+  video?: string;
+  audio?: string;
+  document?: string;
+  caption?: string;
+  fileName?: string;
+  docName?: string;
+  mediaUrl?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+/**
+ * Payload para send-message (simplificado do MessageContext)
+ */
+export interface SendMessagePayload {
+  message: Message;
+  platform: {
+    service: Platform;
+    credentials: IntegrationCredentials;
+  };
+  contact: {
+    id: string;
+    phone: string;
+    sessionID?: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  agent: {
+    id: string;
+    fullResponse?: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  session: {
+    id: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  metadata?: MessageContextMetadata;
+  [key: string]: unknown;
 }

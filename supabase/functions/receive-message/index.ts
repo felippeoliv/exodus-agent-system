@@ -12,17 +12,20 @@
 // 8. Retorna 200 imediatamente
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { getOrCreateDeal } from "../_shared/crm-helper.ts";
 import type {
   Agent,
   Contact,
-  Deal,
+  ContactUpdates,
+  Deal as _Deal,
   MessageContext,
+  NormalizedWebhookMessage,
   Session,
-} from "../_shared/types.ts";
+  WebhookPayload,
+} from "@/types";
 
 // ==================== HASH HELPER ====================
 async function createHash(input: string): Promise<string> {
@@ -35,7 +38,7 @@ async function createHash(input: string): Promise<string> {
 
 // ==================== PLATFORM DETECTION ====================
 function detectPlatform(
-  body: any,
+  body: WebhookPayload,
   headers: Record<string, string>,
 ): string | null {
   // UAZApi: User-Agent específico
@@ -59,7 +62,9 @@ function detectPlatform(
 }
 
 // ==================== NORMALIZATION - UAZAPI ====================
-async function normalizeUAZApi(body: any) {
+async function normalizeUAZApi(
+  body: WebhookPayload,
+): Promise<NormalizedWebhookMessage | null> {
   try {
     const message = body.message;
     const chat = body.chat;
@@ -209,7 +214,10 @@ async function normalizeUAZApi(body: any) {
 }
 
 // ==================== NORMALIZATION - Z-API ====================
-async function normalizeZApi(body: any, token: string) {
+async function normalizeZApi(
+  body: WebhookPayload,
+  token: string,
+): Promise<NormalizedWebhookMessage | null> {
   try {
     if (body.type !== "ReceivedCallback" || body.fromMe === true) {
       return null;
@@ -292,7 +300,9 @@ async function normalizeZApi(body: any, token: string) {
 }
 
 // ==================== NORMALIZATION - EVOLUTION ====================
-async function normalizeEvolution(body: any) {
+async function normalizeEvolution(
+  body: WebhookPayload,
+): Promise<NormalizedWebhookMessage | null> {
   try {
     const data = body.data;
     const key = data.key;
@@ -393,16 +403,17 @@ async function normalizeEvolution(body: any) {
 
 // ==================== MAIN NORMALIZER ====================
 async function normalizeMessage(
-  body: any,
+  body: WebhookPayload,
   platform: string,
   headers: Record<string, string>,
-) {
+): Promise<NormalizedWebhookMessage | null> {
   switch (platform) {
     case "uazapi":
       return await normalizeUAZApi(body);
-    case "z-api":
+    case "z-api": {
       const token = headers["z-api-token"] || headers["Z-Api-Token"] || "";
       return await normalizeZApi(body, token);
+    }
     case "evolution":
       return await normalizeEvolution(body);
     default:
@@ -411,7 +422,7 @@ async function normalizeMessage(
 }
 
 // ==================== VALIDATION ====================
-function validateNormalizedMessage(msg: any): boolean {
+function validateNormalizedMessage(msg: NormalizedWebhookMessage): boolean {
   if (!msg.messageId || !msg.phone || !msg.chatId) {
     return false;
   }
@@ -429,7 +440,7 @@ function validateNormalizedMessage(msg: any): boolean {
 
 // ==================== DATABASE HELPERS ====================
 async function getOrCreateContact(
-  normalized: any,
+  normalized: NormalizedWebhookMessage,
   businessId: string,
 ): Promise<Contact> {
   const { data: existingContact } = await supabase
@@ -440,7 +451,7 @@ async function getOrCreateContact(
     .single();
 
   if (existingContact) {
-    const updates: any = { updated_at: new Date().toISOString() };
+    const updates: ContactUpdates = { updated_at: new Date().toISOString() };
 
     if (existingContact.name !== normalized.name) {
       updates.name = normalized.name;

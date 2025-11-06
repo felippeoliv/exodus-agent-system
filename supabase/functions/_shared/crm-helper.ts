@@ -3,7 +3,7 @@
 // =============================================================================
 
 import { supabase } from "./supabase.ts";
-import type { Deal } from "./types.ts";
+import type { Deal } from "@/types";
 
 /**
  * Busca o pipeline default ativo do agent
@@ -182,7 +182,7 @@ export async function closeDeal(
   status: "won" | "lost",
   reason?: string,
 ) {
-  const updates: any = {
+  const updates: Record<string, unknown> = {
     status,
     last_activity_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

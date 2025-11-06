@@ -9,18 +9,25 @@
 // 5. Retorna resultado
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import type { MessageInsert } from "../_shared/types.ts";
+import type {
+  ApiRequestBody,
+  IntegrationCredentials,
+  LogContext,
+  Message,
+  MessageInsert,
+  SendMessagePayload,
+} from "@/types";
 
 // ==================== UAZAPI HELPERS ====================
 async function sendUazapiRequest(
   endpoint: string,
-  body: any,
-  credentials: any,
-  logCtx: any,
-) {
+  body: ApiRequestBody,
+  credentials: IntegrationCredentials,
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   const baseUrl = credentials.url || "https://free.uazapi.com";
   const url = `${baseUrl}${endpoint}`;
 
@@ -51,11 +58,11 @@ async function sendUazapiRequest(
 }
 
 async function sendUazapiText(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
   text: string,
-  logCtx: any,
-) {
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info("Sending text message", {
     ...logCtx,
     data: { chars: text.length },
@@ -70,17 +77,17 @@ async function sendUazapiText(
 }
 
 async function sendUazapiMedia(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
-  message: any,
-  logCtx: any,
-) {
+  message: Message,
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info(`Sending ${message.type} message`, {
     ...logCtx,
     data: { hasCaption: !!message.text },
   });
 
-  const body: any = {
+  const body: ApiRequestBody = {
     number: phone,
     type: message.type,
     file: message.url,
@@ -102,10 +109,10 @@ async function sendUazapiMedia(
 // ==================== Z-API HELPERS ====================
 async function sendZApiRequest(
   endpoint: string,
-  body: any,
-  credentials: any,
-  logCtx: any,
-) {
+  body: ApiRequestBody,
+  credentials: IntegrationCredentials,
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   const baseUrl = credentials.url || credentials.instanceUrl;
   const url = `${baseUrl}${endpoint}`;
 
@@ -130,11 +137,11 @@ async function sendZApiRequest(
 }
 
 async function sendZApiText(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
   text: string,
-  logCtx: any,
-) {
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info("Sending Z-API text", {
     ...logCtx,
     data: { chars: text.length },
@@ -149,15 +156,15 @@ async function sendZApiText(
 }
 
 async function sendZApiMedia(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
-  message: any,
-  logCtx: any,
-) {
+  message: Message,
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info(`Sending Z-API ${message.type}`, logCtx);
 
   let endpoint = "";
-  const body: any = { phone };
+  const body: ApiRequestBody = { phone };
 
   switch (message.type) {
     case "image":
@@ -190,10 +197,10 @@ async function sendZApiMedia(
 // ==================== EVOLUTION HELPERS ====================
 async function sendEvolutionRequest(
   endpoint: string,
-  body: any,
-  credentials: any,
-  logCtx: any,
-) {
+  body: ApiRequestBody,
+  credentials: IntegrationCredentials,
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   const baseUrl = credentials.url || credentials.baseUrl;
   const url = `${baseUrl}${endpoint}`;
 
@@ -217,12 +224,12 @@ async function sendEvolutionRequest(
 }
 
 async function sendEvolutionText(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
   text: string,
   instanceName: string,
-  logCtx: any,
-) {
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info("Sending Evolution text", {
     ...logCtx,
     data: { chars: text.length },
@@ -240,15 +247,15 @@ async function sendEvolutionText(
 }
 
 async function sendEvolutionMedia(
-  credentials: any,
+  credentials: IntegrationCredentials,
   phone: string,
-  message: any,
+  message: Message,
   instanceName: string,
-  logCtx: any,
-) {
+  logCtx: LogContext,
+): Promise<Record<string, unknown>> {
   logger.info(`Sending Evolution ${message.type}`, logCtx);
 
-  const body: any = {
+  const body: ApiRequestBody = {
     number: phone,
     mediaUrl: message.url,
   };
@@ -282,7 +289,12 @@ async function sendEvolutionMedia(
 }
 
 // ==================== MESSAGE PROCESSOR ====================
-async function processMessage(payload: any, logCtx: any) {
+async function processMessage(
+  payload: SendMessagePayload,
+  logCtx: LogContext,
+): Promise<
+  { success: boolean; error?: string; result?: Record<string, unknown> }
+> {
   const { message, platform, contact } = payload;
   const { text, url, type, outputType } = message;
 
@@ -366,7 +378,7 @@ async function processMessage(payload: any, logCtx: any) {
         }
         break;
 
-      case "evolution":
+      case "evolution": {
         const instanceName = credentials.instanceName || credentials.instance;
         if (!instanceName) throw new Error("Evolution instance name not found");
 
@@ -393,6 +405,7 @@ async function processMessage(payload: any, logCtx: any) {
           throw new Error("No valid content");
         }
         break;
+      }
 
       default:
         throw new Error(`Unsupported platform: ${platformService}`);
@@ -419,11 +432,11 @@ async function processMessage(payload: any, logCtx: any) {
 
 // ==================== SAVE TO DATABASE ====================
 async function saveOutgoingMessage(
-  payload: any,
-  whatsappResult: any,
+  payload: SendMessagePayload,
+  whatsappResult: Record<string, unknown>,
   platformService: string,
-  logCtx: any,
-) {
+  logCtx: LogContext,
+): Promise<void> {
   try {
     const saveStart = performance.now();
 

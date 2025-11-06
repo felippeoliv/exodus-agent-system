@@ -9,10 +9,10 @@
 // 5. Dispara send-message para cada parte
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import type { PrepareMessagePayload } from "../_shared/types.ts";
+import type { LogContext, PrepareMessagePayload } from "@/types";
 
 // ==================== CONFIG ====================
 const MESSAGE_SPLIT_DELAY_MS = 1000; // Delay entre mensagens splitadas
@@ -61,7 +61,7 @@ function determineSplitMessage(
 async function generateAudioWithElevenLabs(
   text: string,
   payload: PrepareMessagePayload,
-  logCtx: any,
+  logCtx: LogContext,
 ): Promise<string | null> {
   try {
     logger.info("Generating audio with ElevenLabs", logCtx);
@@ -166,7 +166,7 @@ async function generateAudioWithElevenLabs(
 // ==================== MAIN HANDLER ====================
 serve(async (req) => {
   const start = performance.now();
-  const requestId = crypto.randomUUID();
+  const _requestId = crypto.randomUUID();
 
   try {
     // CORS

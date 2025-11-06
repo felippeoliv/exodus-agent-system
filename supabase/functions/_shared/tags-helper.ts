@@ -3,7 +3,7 @@
 // =============================================================================
 
 import { supabase } from "./supabase.ts";
-import type { ContactTag, Tag } from "./types.ts";
+import type { ContactTag, Tag } from "@/types";
 
 /**
  * Busca ou cria tag pelo nome

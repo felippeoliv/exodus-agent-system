@@ -10,8 +10,7 @@
       "include": ["supabase/functions/"]
     },
     "rules": {
-      "tags": ["recommended"],
-      "exclude": ["no-explicit-any"]
+      "tags": ["recommended"]
     }
   },
   "fmt": {
@@ -30,5 +29,6 @@
   "compilerOptions": {
     "lib": ["deno.ns", "dom"],
     "strict": true
-  }
+  },
+  "importMap": "./supabase/import_map.json"
 }

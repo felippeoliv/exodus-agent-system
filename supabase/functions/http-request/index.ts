@@ -2,14 +2,14 @@
 // TOOL: http-request - Faz requisições HTTP para APIs externas
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { logger } from "../../_shared/logger.ts";
 
 interface HttpRequestPayload {
   url: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   headers?: Record<string, string>;
-  body?: Record<string, any> | string;
+  body?: Record<string, unknown> | string;
   timeout?: number; // ms, default 30000
 }
 

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__notion-pessoal__notion-search",
+      "mcp__notion-pessoal__notion-fetch",
+      "Bash(supabase --version:*)",
+      "Bash(deno fmt:*)",
+      "Bash(deno lint:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

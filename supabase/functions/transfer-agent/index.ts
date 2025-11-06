@@ -10,13 +10,13 @@
 // 4. Brain responde com mensagem de boas-vindas do novo agente
 // =============================================================================
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "std/http/server.ts";
 import { supabase } from "../_shared/supabase.ts";
-import { type LogContext, logger } from "../_shared/logger.ts";
+import { type LogContext as _LogContext, logger } from "../_shared/logger.ts";
 import type {
-  BrainRequestContext,
+  BrainRequestContext as _BrainRequestContext,
   TransferAgentPayload,
-} from "../_shared/types.ts";
+} from "@/types";
 
 serve(async (req) => {
   const start = performance.now();

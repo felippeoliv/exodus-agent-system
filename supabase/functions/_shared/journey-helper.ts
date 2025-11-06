@@ -2,7 +2,12 @@
 // JOURNEY HELPER - Utilitários para sistema de journeys
 // =============================================================================
 
-import type { JourneyVariableContext } from "./types.ts";
+import type {
+  ContactMetadata,
+  DealMetadata,
+  JourneyVariableContext,
+  SessionMetadata,
+} from "@/types";
 
 /**
  * Resolve variáveis dinâmicas em um template string
@@ -25,9 +30,12 @@ export function resolveVariables(
     const value = path
       .trim()
       .split(".")
-      .reduce((obj: any, key: string) => {
-        return obj?.[key];
-      }, context);
+      .reduce((obj: JourneyVariableContext | unknown, key: string): unknown => {
+        if (obj && typeof obj === "object" && key in obj) {
+          return (obj as Record<string, unknown>)[key];
+        }
+        return undefined;
+      }, context as JourneyVariableContext | unknown);
 
     // Se valor não encontrado, mantém a variável original
     return value !== undefined && value !== null ? String(value) : match;
@@ -43,10 +51,10 @@ export function resolveVariables(
  * @returns Objeto com variáveis resolvidas
  */
 export function resolveObjectVariables(
-  obj: Record<string, any>,
+  obj: Record<string, unknown>,
   context: JourneyVariableContext,
-): Record<string, any> {
-  const resolved: Record<string, any> = {};
+): Record<string, unknown> {
+  const resolved: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === "string") {
@@ -83,7 +91,7 @@ export function buildVariableContext(params: {
     name?: string;
     phone: string;
     email?: string;
-    metadata?: Record<string, any>;
+    metadata?: ContactMetadata;
   };
   agent: {
     id: string;
@@ -98,11 +106,11 @@ export function buildVariableContext(params: {
     title?: string;
     value?: number;
     status: string;
-    metadata?: Record<string, any>;
+    metadata?: DealMetadata;
   } | null;
   session?: {
     id: string;
-    metadata?: Record<string, any>;
+    metadata?: SessionMetadata;
   } | null;
   journey?: {
     id: string;
@@ -116,7 +124,7 @@ export function buildVariableContext(params: {
       name: params.contact.name,
       phone: params.contact.phone,
       email: params.contact.email,
-      metadata: params.contact.metadata || {},
+      metadata: params.contact.metadata || ({} as ContactMetadata),
     },
     agent: {
       id: params.agent.id,
@@ -233,19 +241,22 @@ export function calculateScheduledTime(
  * @returns Array de variáveis não resolvidas (ex: ["deal.value", "contact.email"])
  */
 export function validateVariables(
-  config: Record<string, any>,
+  config: Record<string, unknown>,
   context: JourneyVariableContext,
 ): string[] {
   const missingVars: Set<string> = new Set();
 
-  function checkValue(value: any) {
+  function checkValue(value: unknown): void {
     if (typeof value === "string") {
       const matches = value.matchAll(/\{\{([^}]+)\}\}/g);
       for (const match of matches) {
         const path = match[1].trim();
         const resolved = path.split(".").reduce(
-          (obj: any, key: string) => obj?.[key],
-          context,
+          (obj: JourneyVariableContext | unknown, key: string): unknown =>
+            obj && typeof obj === "object" && key in obj
+              ? (obj as Record<string, unknown>)[key]
+              : undefined,
+          context as JourneyVariableContext | unknown,
         );
         if (resolved === undefined || resolved === null) {
           missingVars.add(path);
@@ -255,7 +266,7 @@ export function validateVariables(
       if (Array.isArray(value)) {
         value.forEach(checkValue);
       } else {
-        Object.values(value).forEach(checkValue);
+        Object.values(value as Record<string, unknown>).forEach(checkValue);
       }
     }
   }

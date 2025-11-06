@@ -329,12 +329,11 @@ deno_version = 2
 
 # Cron jobs for background tasks
 # NOTE: Cron support requires Supabase CLI v2.51.0+
-# Uncomment after upgrading CLI:
-# [[edge_runtime.cron]]
-# # Process scheduled actions every minute
-# name = "process-scheduled-actions"
-# schedule = "*/1 * * * *"
-# function = "process-scheduled-actions"
+[[edge_runtime.cron]]
+# Process scheduled actions every minute
+name = "process-scheduled-actions"
+schedule = "*/1 * * * *"
+function = "process-scheduled-actions"
 
 [analytics]
 enabled = true
