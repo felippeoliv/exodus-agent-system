@@ -329,11 +329,12 @@ deno_version = 2
 
 # Cron jobs for background tasks
 # NOTE: Cron support requires Supabase CLI v2.51.0+
-[[cron]]
-# Process scheduled actions every minute
-name = "process-scheduled-actions"
-schedule = "*/1 * * * *"
-function = "process-scheduled-actions"
+# TEMPORARILY DISABLED - Deploy failing with "invalid keys: cron" error
+# [[cron]]
+# # Process scheduled actions every minute
+# name = "process-scheduled-actions"
+# schedule = "*/1 * * * *"
+# function = "process-scheduled-actions"
 
 [analytics]
 enabled = true
