@@ -30,5 +30,5 @@
     "lib": ["deno.ns", "dom"],
     "strict": true
   },
-  "importMap": "./supabase/import_map.json"
+  "importMap": "./supabase/functions/import_map.json"
 }
