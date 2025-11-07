@@ -73,7 +73,7 @@ async function generateAudioWithElevenLabs(
 
     // Busca integração ElevenLabs
     const elevenLabsIntegration = payload.allIntegrations?.find(
-      (integration) =>
+      (integration: { service: string; provider_type: string }) =>
         integration.service === "elevenlabs" &&
         integration.provider_type === "tts",
     );
@@ -371,7 +371,7 @@ serve(async (req) => {
       Array.isArray(payload.response.splitResponse) &&
       payload.response.splitResponse.length > 1
     ) {
-      const validParts = payload.response.splitResponse.filter((part) =>
+      const validParts = payload.response.splitResponse.filter((part: string) =>
         part && part.trim().length > 0
       );
       const splitGroupId = crypto.randomUUID();
