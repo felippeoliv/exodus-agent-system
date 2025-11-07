@@ -7,6 +7,7 @@ Esta pasta conterá o novo sistema de agents standalone, migrando a lógica atua
 ## 🎯 Motivação
 
 ### Problemas do n8n como brain:
+
 - ❌ Prompts não versionados
 - ❌ Difícil de testar automaticamente
 - ❌ Coupling com UI visual
@@ -14,6 +15,7 @@ Esta pasta conterá o novo sistema de agents standalone, migrando a lógica atua
 - ❌ Sem type safety nos tools
 
 ### Benefícios da migração:
+
 - ✅ Prompts em código (versionamento Git)
 - ✅ Testing automatizado (unit + integration)
 - ✅ Type-safe tools e schemas
@@ -50,16 +52,19 @@ agents/
 ## 🔄 Migração
 
 ### Fase 1 - Coexistência
+
 - Manter n8n funcionando
 - Criar novo sistema em paralelo
 - Agents podem escolher qual brain usar
 
 ### Fase 2 - Migração Gradual
+
 - Migrar agent por agent
 - Comparar resultados (n8n vs code)
 - Ajustar prompts e tools
 
 ### Fase 3 - Deprecação
+
 - n8n apenas para casos especiais
 - Sistema de code como padrão
 
@@ -73,6 +78,7 @@ agents/
 ## 📊 Integração
 
 ### Com Edge Functions
+
 ```typescript
 // Exemplo de integração
 import { orchestrator } from '../agents/core/orchestrator.ts';
@@ -83,17 +89,18 @@ const response = await orchestrator.run({
   context: {
     contact,
     session,
-    messages: previousMessages
+    messages: previousMessages,
   },
-  input: normalizedMessage
+  input: normalizedMessage,
 });
 ```
 
 ### Com Database
+
 - Mesmas tabelas Supabase
 - Mesmos helpers (`_shared/`)
 - Zero breaking changes
 
 ---
 
-*Sprint 2 - Em planejamento. Contribuições bem-vindas após kickoff.*
+_Sprint 2 - Em planejamento. Contribuições bem-vindas após kickoff._

@@ -27,6 +27,7 @@ Funcionalidades prioritárias:
 ## 🛠️ Stack (A definir)
 
 Opções sendo consideradas:
+
 - React + Vite + TypeScript
 - Next.js 14 (App Router)
 - Svelte/SvelteKit
@@ -40,4 +41,4 @@ Opções sendo consideradas:
 
 ---
 
-*Para contribuir, aguarde definição final da stack e estrutura.*
+_Para contribuir, aguarde definição final da stack e estrutura._

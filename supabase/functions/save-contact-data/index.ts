@@ -3,8 +3,8 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../../_shared/logger.ts";
-import { supabase } from "../../_shared/supabase.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
 
 interface SaveContactDataRequest {
   contact_id: string;
@@ -49,7 +49,9 @@ serve(async (req) => {
     const logCtx = {
       contactId: body.contact_id,
       agentId: body.agent_id,
-      dataType: body.data_type,
+      data: {
+        dataType: body.data_type,
+      },
     };
 
     logger.info("Saving contact data", logCtx);
@@ -68,7 +70,13 @@ serve(async (req) => {
 
     if (error) throw error;
 
-    logger.success("Contact data saved", { ...logCtx, recordId: data.id });
+    logger.success("Contact data saved", {
+      ...logCtx,
+      data: {
+        ...logCtx.data,
+        recordId: data.id,
+      },
+    });
 
     const elapsed = Math.round(performance.now() - start);
 
@@ -87,13 +95,15 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    logger.error("Failed to save contact data", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    logger.error("Failed to save contact data", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
       }),
       {
         status: 500,

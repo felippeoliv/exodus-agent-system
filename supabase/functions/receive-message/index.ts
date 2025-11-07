@@ -19,13 +19,192 @@ import { getOrCreateDeal } from "../_shared/crm-helper.ts";
 import type {
   Agent,
   Contact,
-  ContactUpdates,
   Deal as _Deal,
+  Message,
   MessageContext,
-  NormalizedWebhookMessage,
+  MessageType,
   Session,
-  WebhookPayload,
 } from "@/types";
+
+// Local types for receive-message
+interface ContactUpdates {
+  updated_at: string;
+  name?: string;
+  email?: string;
+  [key: string]: string | undefined;
+}
+
+interface NormalizedWebhookMessage {
+  messageId: string;
+  platform: "uazapi" | "z-api" | "evolution";
+  timestamp: number;
+  phone: string;
+  name: string;
+  email?: string;
+  message: Message;
+  chatId: string;
+  isGroup: boolean;
+  isFromMe: boolean;
+  quotedMessageId?: string;
+  credentialsHash: string;
+  rawPayload: Record<string, unknown>;
+}
+
+interface WebhookPayload {
+  [key: string]: unknown;
+}
+
+// Platform-specific payload types
+interface UAZApiPayload extends WebhookPayload {
+  message?: {
+    messageid?: string;
+    id?: string;
+    key?: {
+      id?: string;
+      remoteJid?: string;
+    };
+    messageType?: string;
+    messageTimestamp?: number;
+    text?: string;
+    content?: string | { displayName?: string };
+    fromMe?: boolean;
+    sender_pn?: string;
+    chatid?: string;
+    sender?: string;
+    senderName?: string;
+    pushName?: string;
+    isGroup?: boolean;
+    quotedMessageId?: string;
+    contextInfo?: { stanzaId?: string };
+    fileURL?: string;
+    mediaUrl?: string;
+    url?: string;
+    caption?: string;
+    mimetype?: string;
+    fileLength?: number;
+    size?: number;
+    fileName?: string;
+    vcard?: string;
+    latitude?: number;
+    longitude?: number;
+    degreesLatitude?: number;
+    degreesLongitude?: number;
+    name?: string;
+    address?: string;
+  };
+  chat?: {
+    phone?: string;
+    wa_chatid?: string;
+    chatid?: string;
+    name?: string;
+    wa_name?: string;
+    wa_contactName?: string;
+    wa_isGroup?: boolean;
+    lead_fullName?: string;
+    lead_name?: string;
+    lead_email?: string;
+  };
+  location?: {
+    url?: string;
+  };
+  token?: string;
+}
+
+interface ZApiPayload extends WebhookPayload {
+  type?: string;
+  fromMe?: boolean;
+  phone?: string;
+  messageId?: string;
+  timestamp?: number;
+  senderName?: string;
+  chatName?: string;
+  chatId?: string;
+  isGroup?: boolean;
+  text?: {
+    message?: string;
+  };
+  audio?: {
+    audioUrl?: string;
+    mimetype?: string;
+  };
+  image?: {
+    imageUrl?: string;
+    mimetype?: string;
+    caption?: string;
+  };
+  video?: {
+    videoUrl?: string;
+    mimetype?: string;
+    caption?: string;
+  };
+  document?: {
+    documentUrl?: string;
+    mimetype?: string;
+    fileName?: string;
+  };
+  sticker?: {
+    stickerUrl?: string;
+  };
+  location?: {
+    url?: string;
+    latitude?: number;
+    longitude?: number;
+    name?: string;
+    address?: string;
+  };
+}
+
+interface EvolutionPayload extends WebhookPayload {
+  event?: string;
+  instance?: string;
+  data?: {
+    key?: {
+      id?: string;
+      remoteJid?: string;
+      fromMe?: boolean;
+    };
+    messageTimestamp?: number;
+    pushName?: string;
+    message?: {
+      conversation?: string;
+      extendedTextMessage?: {
+        text?: string;
+      };
+      imageMessage?: {
+        url?: string;
+        mimetype?: string;
+        fileLength?: number;
+        caption?: string;
+      };
+      videoMessage?: {
+        url?: string;
+        mimetype?: string;
+        fileLength?: number;
+        caption?: string;
+      };
+      audioMessage?: {
+        url?: string;
+        mimetype?: string;
+        fileLength?: number;
+      };
+      documentMessage?: {
+        url?: string;
+        mimetype?: string;
+        fileLength?: number;
+        fileName?: string;
+      };
+      stickerMessage?: {
+        url?: string;
+      };
+      locationMessage?: {
+        degreesLatitude?: number;
+        degreesLongitude?: number;
+        name?: string;
+        address?: string;
+      };
+    };
+  };
+}
 
 // ==================== HASH HELPER ====================
 async function createHash(input: string): Promise<string> {
@@ -54,7 +233,11 @@ function detectPlatform(
   }
 
   // Evolution API: estrutura específica
-  if (body?.event && body?.instance && body?.data?.key?.remoteJid) {
+  const evolutionPayload = body as EvolutionPayload;
+  if (
+    evolutionPayload.event && evolutionPayload.instance &&
+    evolutionPayload.data?.key?.remoteJid
+  ) {
     return "evolution";
   }
 
@@ -66,14 +249,15 @@ async function normalizeUAZApi(
   body: WebhookPayload,
 ): Promise<NormalizedWebhookMessage | null> {
   try {
-    const message = body.message;
-    const chat = body.chat;
+    const payload = body as UAZApiPayload;
+    const message = payload.message;
+    const chat = payload.chat;
 
     if (!message || message.fromMe === true) {
       return null;
     }
 
-    let messageType = "text";
+    let messageType: MessageType = "text";
     let text = null;
     let mimetype = null;
     let fileSize = null;
@@ -135,7 +319,9 @@ async function normalizeUAZApi(
 
       case "ContactMessage":
         messageType = "contact";
-        text = message.text || message.content?.displayName || message.vcard ||
+        text = message.text ||
+          (typeof message.content === "object" && message.content?.displayName) ||
+          message.vcard ||
           null;
         break;
 
@@ -147,7 +333,7 @@ async function normalizeUAZApi(
           name: message.name,
           address: message.address,
         });
-        mediaUrl = body.location?.url || null;
+        mediaUrl = payload.location?.url || null;
         break;
 
       default:
@@ -179,7 +365,7 @@ async function normalizeUAZApi(
     const isGroup = message.isGroup || chat?.wa_isGroup ||
       chatId.includes("@g.us") || false;
 
-    const credentialsHash = await createHash(body.token || "");
+    const credentialsHash = await createHash(payload.token || "");
 
     return {
       messageId: message.messageid || message.id || message.key?.id ||
@@ -193,7 +379,7 @@ async function normalizeUAZApi(
       email,
       message: {
         type: messageType,
-        text: text || "",
+        text: typeof text === "string" ? text : "",
         url: mediaUrl || undefined,
         caption,
         mimetype: mimetype || undefined,
@@ -219,66 +405,67 @@ async function normalizeZApi(
   token: string,
 ): Promise<NormalizedWebhookMessage | null> {
   try {
-    if (body.type !== "ReceivedCallback" || body.fromMe === true) {
+    const payload = body as ZApiPayload;
+    if (payload.type !== "ReceivedCallback" || payload.fromMe === true) {
       return null;
     }
 
-    let phone = body.phone || "";
+    let phone = payload.phone || "";
     if (!phone.startsWith("+")) {
       phone = "+" + phone;
     }
 
-    let messageType = "text";
+    let messageType: MessageType = "text";
     let url;
-    let text = body.text?.message || "";
+    let text = payload.text?.message || "";
     let mimetype;
     let fileSize;
     let caption = "";
 
-    if (body.audio) {
+    if (payload.audio) {
       messageType = "audio";
-      url = body.audio.audioUrl;
-      mimetype = body.audio.mimetype || "audio/ogg";
+      url = payload.audio.audioUrl;
+      mimetype = payload.audio.mimetype || "audio/ogg";
       text = "";
-    } else if (body.image) {
+    } else if (payload.image) {
       messageType = "image";
-      url = body.image.imageUrl;
-      mimetype = body.image.mimetype || "image/jpeg";
-      caption = body.image.caption || text;
-    } else if (body.video) {
+      url = payload.image.imageUrl;
+      mimetype = payload.image.mimetype || "image/jpeg";
+      caption = payload.image.caption || text;
+    } else if (payload.video) {
       messageType = "video";
-      url = body.video.videoUrl;
-      mimetype = body.video.mimetype || "video/mp4";
-      caption = body.video.caption || text;
-    } else if (body.document) {
+      url = payload.video.videoUrl;
+      mimetype = payload.video.mimetype || "video/mp4";
+      caption = payload.video.caption || text;
+    } else if (payload.document) {
       messageType = "document";
-      url = body.document.documentUrl;
-      mimetype = body.document.mimetype;
-      caption = body.document.fileName || text;
-    } else if (body.sticker) {
+      url = payload.document.documentUrl;
+      mimetype = payload.document.mimetype;
+      caption = payload.document.fileName || text;
+    } else if (payload.sticker) {
       messageType = "sticker";
-      url = body.sticker.stickerUrl;
+      url = payload.sticker.stickerUrl;
       mimetype = "image/webp";
       text = "";
-    } else if (body.location) {
+    } else if (payload.location) {
       messageType = "location";
-      url = body.location.url;
+      url = payload.location.url;
       text = JSON.stringify({
-        latitude: body.location.latitude,
-        longitude: body.location.longitude,
-        name: body.location.name,
-        address: body.location.address,
+        latitude: payload.location.latitude,
+        longitude: payload.location.longitude,
+        name: payload.location.name,
+        address: payload.location.address,
       });
     }
 
     const credentialsHash = await createHash(token);
 
     return {
-      messageId: body.messageId || crypto.randomUUID(),
+      messageId: payload.messageId || crypto.randomUUID(),
       platform: "z-api",
-      timestamp: body.timestamp || Date.now(),
+      timestamp: payload.timestamp || Date.now(),
       phone,
-      name: body.senderName || body.chatName || phone,
+      name: payload.senderName || payload.chatName || phone,
       message: {
         type: messageType,
         text,
@@ -287,8 +474,8 @@ async function normalizeZApi(
         mimetype,
         fileSize,
       },
-      chatId: body.chatId || phone,
-      isGroup: body.isGroup || false,
+      chatId: payload.chatId || phone,
+      isGroup: payload.isGroup || false,
       isFromMe: false,
       credentialsHash,
       rawPayload: body,
@@ -304,11 +491,14 @@ async function normalizeEvolution(
   body: WebhookPayload,
 ): Promise<NormalizedWebhookMessage | null> {
   try {
-    const data = body.data;
+    const payload = body as EvolutionPayload;
+    const data = payload.data;
+    if (!data) return null;
+
     const key = data.key;
     const message = data.message;
 
-    if (!key || !message || key.fromMe === true) {
+    if (!key || !key.remoteJid || !message || key.fromMe === true) {
       return null;
     }
 
@@ -322,7 +512,7 @@ async function normalizeEvolution(
 
     const name = data.pushName || phone;
 
-    let messageType = "text";
+    let messageType: MessageType = "text";
     let text = "";
     let url;
     let mimetype;
@@ -332,7 +522,7 @@ async function normalizeEvolution(
     if (message.conversation) {
       text = message.conversation;
     } else if (message.extendedTextMessage) {
-      text = message.extendedTextMessage.text;
+      text = message.extendedTextMessage.text || "";
     } else if (message.imageMessage) {
       messageType = "image";
       caption = message.imageMessage.caption || "";
@@ -373,12 +563,12 @@ async function normalizeEvolution(
       });
     }
 
-    const credentialsHash = await createHash(body.instance);
+    const credentialsHash = await createHash(payload.instance || "");
 
     return {
-      messageId: key.id,
+      messageId: key.id || crypto.randomUUID(),
       platform: "evolution",
-      timestamp: data.messageTimestamp * 1000,
+      timestamp: (data.messageTimestamp || 0) * 1000,
       phone,
       name,
       message: {
@@ -597,7 +787,10 @@ serve(async (req) => {
     }
 
     const body = await req.json();
-    const headers = Object.fromEntries(req.headers.entries());
+    const headers: Record<string, string> = {};
+    req.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
 
     logger.info("Webhook received");
 
@@ -656,7 +849,7 @@ serve(async (req) => {
       normalized.credentialsHash,
     );
 
-    const logCtx = {
+    const logCtx: Record<string, string> = {
       businessId: integration.business_id,
       platform: platform,
       contactPhone: normalized.phone,
@@ -699,9 +892,12 @@ serve(async (req) => {
       });
     } else {
       // Detecta novo agente
-      agent = await detectAgent(integration.id, normalized.message.text);
+      const detectedAgent = await detectAgent(
+        integration.id,
+        normalized.message.text,
+      );
 
-      if (!agent) {
+      if (!detectedAgent) {
         logger.info("No agent triggered");
         return new Response(
           JSON.stringify({
@@ -715,6 +911,8 @@ serve(async (req) => {
           },
         );
       }
+
+      agent = detectedAgent;
 
       logger.success("Agent detected", {
         ...logCtx,
@@ -808,8 +1006,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
       }),
       {
         status: 500,

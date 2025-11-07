@@ -83,9 +83,11 @@ serve(async (req) => {
     for (const action of actions) {
       const actionStart = performance.now();
       const logCtx = {
-        actionId: action.id,
-        actionType: action.action_type,
         contactId: action.contact_id,
+        data: {
+          actionId: action.id,
+          actionType: action.action_type,
+        },
       };
 
       try {
@@ -114,7 +116,13 @@ serve(async (req) => {
           context,
         );
 
-        logger.info("Calling tool", { ...logCtx, tool: action.action_type });
+        logger.info("Calling tool", {
+          ...logCtx,
+          data: {
+            ...logCtx.data,
+            tool: action.action_type,
+          },
+        });
 
         // Chamar tool correspondente
         const toolResponse = await supabase.functions.invoke(
@@ -165,14 +173,26 @@ serve(async (req) => {
         }
 
         const elapsed = Math.round(performance.now() - actionStart);
-        logger.success("Action executed successfully", { ...logCtx, elapsed });
+        logger.success("Action executed successfully", {
+          ...logCtx,
+          data: {
+            ...logCtx.data,
+            elapsed,
+          },
+        });
         results.success++;
       } catch (error) {
         const elapsed = Math.round(performance.now() - actionStart);
+        const errorMessage = error instanceof Error
+          ? error.message
+          : String(error);
         logger.error("Action execution failed", {
           ...logCtx,
-          error: error.message,
-          elapsed,
+          error: errorMessage,
+          data: {
+            ...logCtx.data,
+            elapsed,
+          },
         });
 
         // Lógica de retry
@@ -189,15 +209,18 @@ serve(async (req) => {
             .update({
               retry_count: currentRetry + 1,
               scheduled_for: nextRetryTime,
-              error_message: error.message,
+              error_message: errorMessage,
               updated_at: new Date().toISOString(),
             })
             .eq("id", action.id);
 
           logger.info("Action scheduled for retry", {
             ...logCtx,
-            retry: currentRetry + 1,
-            nextRetry: nextRetryTime,
+            data: {
+              ...logCtx.data,
+              retry: currentRetry + 1,
+              nextRetry: nextRetryTime,
+            },
           });
           results.retrying++;
         } else {
@@ -206,14 +229,17 @@ serve(async (req) => {
             .from("scheduled_actions")
             .update({
               status: "failed",
-              error_message: `Max retries exceeded: ${error.message}`,
+              error_message: `Max retries exceeded: ${errorMessage}`,
               updated_at: new Date().toISOString(),
             })
             .eq("id", action.id);
 
           logger.error("Action failed permanently", {
             ...logCtx,
-            retries: MAX_RETRIES,
+            data: {
+              ...logCtx.data,
+              retries: MAX_RETRIES,
+            },
           });
           results.failed++;
         }
@@ -223,9 +249,11 @@ serve(async (req) => {
     const totalElapsed = Math.round(performance.now() - startTime);
 
     logger.success("Scheduled actions processing complete", {
-      ...results,
-      total: actions.length,
-      elapsed: totalElapsed,
+      data: {
+        ...results,
+        total: actions.length,
+        elapsed: totalElapsed,
+      },
     });
 
     return new Response(
@@ -242,16 +270,20 @@ serve(async (req) => {
     );
   } catch (error) {
     const elapsed = Math.round(performance.now() - startTime);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
     logger.error("Scheduled actions processor failed", {
-      error: error.message,
-      elapsed,
+      error: errorMessage,
+      data: {
+        elapsed,
+      },
     });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
         elapsed_ms: elapsed,
       }),
       {

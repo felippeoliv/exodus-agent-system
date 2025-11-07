@@ -12,7 +12,7 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import type { LogContext, PrepareMessagePayload } from "@/types";
+import type { PrepareMessagePayload } from "@/types";
 
 // ==================== CONFIG ====================
 const MESSAGE_SPLIT_DELAY_MS = 1000; // Delay entre mensagens splitadas
@@ -61,7 +61,12 @@ function determineSplitMessage(
 async function generateAudioWithElevenLabs(
   text: string,
   payload: PrepareMessagePayload,
-  logCtx: LogContext,
+  logCtx: {
+    businessId?: string;
+    sessionId?: string;
+    platform?: string;
+    data?: Record<string, unknown>;
+  },
 ): Promise<string | null> {
   try {
     logger.info("Generating audio with ElevenLabs", logCtx);
@@ -93,14 +98,16 @@ async function generateAudioWithElevenLabs(
     });
 
     // Chama API ElevenLabs
+    const elevenLabsHeaders: HeadersInit = {
+      "xi-api-key": String(apiKey),
+      "Content-Type": "application/json",
+    };
+
     const response = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
       {
         method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-          "Content-Type": "application/json",
-        },
+        headers: elevenLabsHeaders,
         body: JSON.stringify({
           text: text,
           model_id: "eleven_multilingual_v2",
@@ -220,13 +227,16 @@ serve(async (req) => {
       }
       payload = JSON.parse(text);
     } catch (parseError) {
-      logger.error("JSON parse failed", { error: parseError });
+      const errorMessage = parseError instanceof Error
+        ? parseError.message
+        : String(parseError);
+      logger.error("JSON parse failed", { error: errorMessage });
 
       return new Response(
         JSON.stringify({
           success: false,
           error: "INVALID_JSON",
-          message: `Failed to parse JSON: ${parseError.message}`,
+          message: `Failed to parse JSON: ${errorMessage}`,
         }),
         {
           status: 400,
@@ -238,13 +248,16 @@ serve(async (req) => {
     const logCtx = {
       businessId: payload.contact?.business_id,
       sessionId: payload.session?.id,
-      contactPhone: payload.contact?.phone,
-      platform: payload.platform,
+      platform: payload.platform?.provider_type || "unknown",
+      data: {
+        contactPhone: payload.contact?.phone,
+      },
     };
 
     logger.info("Preparing message from brain response", {
       ...logCtx,
       data: {
+        ...logCtx.data,
         responseMode: payload.response?.responseMode,
         splitResponseLength: payload.response?.splitResponse?.length,
         agentMessageStyle: payload.agent?.message_style,
@@ -267,7 +280,10 @@ serve(async (req) => {
 
     logger.debug("Integrations loaded", {
       ...logCtx,
-      data: { count: allIntegrations?.length || 0 },
+      data: {
+        ...logCtx.data,
+        count: allIntegrations?.length || 0,
+      },
     });
 
     // STEP 1: Determinar outputType
@@ -281,6 +297,7 @@ serve(async (req) => {
     logger.info("Output type determined", {
       ...logCtx,
       data: {
+        ...logCtx.data,
         original: currentOutputType,
         responseMode: payload.response.responseMode,
         final: finalOutputType,
@@ -305,12 +322,13 @@ serve(async (req) => {
     // STEP 3: Determinar splitMessage
     const splitMessageType = determineSplitMessage(
       payload.agent?.message_style,
-      payload.response.splitResponse,
+      payload.response.splitResponse || [],
     );
 
     logger.info("Split message type determined", {
       ...logCtx,
       data: {
+        ...logCtx.data,
         type: splitMessageType,
         parts: payload.response.splitResponse?.length || 1,
       },
@@ -361,7 +379,11 @@ serve(async (req) => {
 
       logger.info("Sending split messages (fire-and-forget)", {
         ...logCtx,
-        data: { totalParts: validParts.length, splitGroupId },
+        data: {
+          ...logCtx.data,
+          totalParts: validParts.length,
+          splitGroupId,
+        },
       });
 
       // Dispara todas as partes em sequência com delay (mas sem aguardar o resultado)
@@ -450,8 +472,9 @@ serve(async (req) => {
 
     logger.success("Prepare-message completed", {
       ...logCtx,
-      durationMs: elapsed,
       data: {
+        ...logCtx.data,
+        durationMs: elapsed,
         messagesToSend,
       },
     });
@@ -475,13 +498,14 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    logger.error("Prepare-message failed", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Prepare-message failed", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
         error: "PREPARE_MESSAGE_ERROR",
-        message: error.message,
+        message: errorMessage,
       }),
       {
         status: 500,

@@ -12,14 +12,88 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import type {
-  ApiRequestBody,
-  IntegrationCredentials,
-  LogContext,
-  Message,
-  MessageInsert,
-  SendMessagePayload,
-} from "@/types";
+import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
+
+// Local types for send-message
+interface WhatsAppResult {
+  key?: {
+    id?: string;
+  };
+  id?: string;
+  messageId?: string;
+  [key: string]: unknown;
+}
+
+interface ApiRequestBody {
+  number?: string;
+  phone?: string;
+  text?: string;
+  message?: string;
+  type?: string;
+  file?: string;
+  url?: string;
+  image?: string;
+  video?: string;
+  audio?: string;
+  document?: string;
+  caption?: string;
+  fileName?: string;
+  docName?: string;
+  mediaUrl?: string;
+  mediatype?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+interface LogContext {
+  businessId?: string;
+  contactId?: string;
+  agentId?: string;
+  sessionId?: string;
+  platform?: string;
+  contactPhone?: string;
+  data?: Record<string, unknown>;
+  durationMs?: number;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | Record<string, unknown>
+    | undefined;
+}
+
+interface SendMessagePayload {
+  message: Message;
+  platform: {
+    service: string;
+    credentials: IntegrationCredentials;
+  };
+  contact: {
+    id: string;
+    phone: string;
+    business_id?: string;
+    sessionID?: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  agent: {
+    id: string;
+    fullResponse?: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  session: {
+    id: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  metadata?: {
+    isSplit?: boolean;
+    splitIndex?: number;
+    totalParts?: number;
+    splitGroupId?: string;
+    iaResponse?: string;
+    preparedAt?: string;
+    [key: string]: string | number | boolean | undefined;
+  };
+  [key: string]: unknown;
+}
 
 // ==================== UAZAPI HELPERS ====================
 async function sendUazapiRequest(
@@ -37,7 +111,7 @@ async function sendUazapiRequest(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      token: credentials.token,
+      token: credentials.token as string,
     },
     body: JSON.stringify(body),
   });
@@ -122,7 +196,7 @@ async function sendZApiRequest(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Client-Token": credentials.clientToken,
+      "Client-Token": credentials.clientToken as string,
       "Authorization": `Bearer ${credentials.token}`,
     },
     body: JSON.stringify(body),
@@ -178,7 +252,6 @@ async function sendZApiMedia(
       if (message.text) body.caption = message.text;
       break;
     case "audio":
-    case "ptt":
       endpoint = "/send-audio";
       body.audio = message.url;
       break;
@@ -210,7 +283,7 @@ async function sendEvolutionRequest(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "apikey": credentials.apikey,
+      "apikey": credentials.apikey as string,
     },
     body: JSON.stringify(body),
   });
@@ -274,7 +347,6 @@ async function sendEvolutionMedia(
       body.mediatype = "video";
       break;
     case "audio":
-    case "ptt":
       endpoint = `/message/sendWhatsAppAudio/${instanceName}`;
       break;
     case "document":
@@ -379,12 +451,13 @@ async function processMessage(
         break;
 
       case "evolution": {
-        const instanceName = credentials.instanceName || credentials.instance;
+        const instanceName =
+          (credentials.instanceName || credentials.instance) as string;
         if (!instanceName) throw new Error("Evolution instance name not found");
 
         if (
           url?.trim() &&
-          ["image", "video", "document", "audio", "ptt"].includes(type)
+          ["image", "video", "document", "audio"].includes(type)
         ) {
           result = await sendEvolutionMedia(
             credentials,
@@ -418,7 +491,6 @@ async function processMessage(
 
     return {
       success: true,
-      type: outputType || type,
       result,
     };
   } catch (err) {
@@ -433,7 +505,7 @@ async function processMessage(
 // ==================== SAVE TO DATABASE ====================
 async function saveOutgoingMessage(
   payload: SendMessagePayload,
-  whatsappResult: Record<string, unknown>,
+  whatsappResult: WhatsAppResult,
   platformService: string,
   logCtx: LogContext,
 ): Promise<void> {
@@ -475,8 +547,9 @@ async function saveOutgoingMessage(
       media_size: null,
 
       platform: platformService,
-      platform_message_id: whatsappResult?.key?.id || whatsappResult?.id ||
-        whatsappResult?.messageId || null,
+      platform_message_id: whatsappResult.key?.id ||
+        whatsappResult.id ||
+        whatsappResult.messageId || null,
 
       was_transcribed: false,
       was_analyzed: false,
@@ -491,8 +564,9 @@ async function saveOutgoingMessage(
       metadata: {
         ia_response: payload.metadata?.iaResponse || null,
         prepared_at: payload.metadata?.preparedAt || null,
-        wa_msg_id: whatsappResult?.key?.id || whatsappResult?.id ||
-          whatsappResult?.messageId,
+        wa_msg_id: whatsappResult.key?.id ||
+          whatsappResult.id ||
+          whatsappResult.messageId,
       },
     };
 
@@ -579,7 +653,11 @@ serve(async (req) => {
         JSON.stringify({
           success: false,
           error: "INVALID_JSON",
-          message: `Failed to parse JSON: ${parseError.message}`,
+          message: `Failed to parse JSON: ${
+            parseError instanceof Error
+              ? parseError.message
+              : String(parseError)
+          }`,
         }),
         {
           status: 400,
@@ -662,7 +740,7 @@ serve(async (req) => {
       JSON.stringify({
         success: false,
         error: "SEND_MESSAGE_ERROR",
-        message: error.message,
+        message: error instanceof Error ? error.message : String(error),
       }),
       {
         status: 500,

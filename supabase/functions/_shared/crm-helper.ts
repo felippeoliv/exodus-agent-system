@@ -5,6 +5,23 @@
 import { supabase } from "./supabase.ts";
 import type { Deal } from "@/types";
 
+interface PipelineStage {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+
+interface PipelineData {
+  id: string;
+  name: string;
+  stages: PipelineStage[];
+}
+
+interface AgentPipelineResult {
+  pipeline_id: string;
+  pipelines: PipelineData;
+}
+
 /**
  * Busca o pipeline default ativo do agent
  * Retorna null se agent não tiver pipelines (não usa CRM)
@@ -33,8 +50,11 @@ export async function getAgentDefaultPipeline(agentId: string) {
     return null;
   }
 
+  // Cast para o tipo correto - Supabase retorna array mesmo com inner join
+  const result = agentPipeline as unknown as AgentPipelineResult;
+  const pipeline = result.pipelines;
+
   // Ordenar stages por sort_order
-  const pipeline = agentPipeline.pipelines;
   if (pipeline.stages && pipeline.stages.length > 0) {
     pipeline.stages.sort((a, b) => a.sort_order - b.sort_order);
   }

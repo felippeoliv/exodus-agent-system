@@ -18,11 +18,30 @@ import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import type {
   BrainRequestContext,
-  LogContext,
   MessageContext,
   MessageInsert,
   MessageType,
 } from "@/types";
+
+// Local LogContext type for process-message
+interface LogContext {
+  businessId?: string;
+  contactId?: string;
+  agentId?: string;
+  sessionId?: string;
+  contactPhone?: string;
+  platform?: string;
+  data?: Record<string, unknown>;
+  durationMs?: number;
+  error?: unknown;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | Record<string, unknown>
+    | unknown
+    | undefined;
+}
 
 interface MessageBlock {
   message: string;
@@ -388,7 +407,7 @@ function formatMessageContext(type: string, message: string): string {
 
 function postToN8NFireAndForget(
   url: string,
-  payload: Record<string, unknown>,
+  payload: BrainRequestContext,
   logCtx: LogContext,
 ) {
   // Fire-and-forget: dispara sem aguardar resposta
@@ -503,11 +522,13 @@ serve(async (req) => {
 
     const context: MessageContext = await req.json();
 
-    const logCtx = {
+    const logCtx: LogContext = {
       businessId: context.contact.business_id,
       sessionId: context.session.id,
       contactPhone: context.contact.phone,
-      platform: context.platform.service || context.platform,
+      platform: typeof context.platform === "string"
+        ? context.platform
+        : context.platform.service,
     };
 
     logger.info("Processing message", {
@@ -808,7 +829,7 @@ serve(async (req) => {
       JSON.stringify({
         success: false,
         error: "PROCESSING_ERROR",
-        message: error.message,
+        message: error instanceof Error ? error.message : String(error),
       }),
       {
         status: 500,

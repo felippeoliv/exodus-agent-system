@@ -34,6 +34,7 @@ exodus-agent-system/
 ## Edge Functions
 
 ### 1. receive-message
+
 - **Descrição**: Recebe webhooks das plataformas WhatsApp (UAZApi, Z-API, Evolution)
 - **Fluxo**:
   1. Detecta plataforma
@@ -44,6 +45,7 @@ exodus-agent-system/
   6. Invoca process-message assincronamente
 
 ### 2. process-message
+
 - **Descrição**: Processa mensagens com buffer logic e transcrição/análise de mídia
 - **Features**:
   - Download de mídia (UAZApi)
@@ -53,6 +55,7 @@ exodus-agent-system/
   - Envia para brain (n8n)
 
 ### 3. prepare-message
+
 - **Descrição**: Prepara resposta do brain para envio
 - **Features**:
   - Geração de áudio (ElevenLabs)
@@ -61,6 +64,7 @@ exodus-agent-system/
   - Fire-and-forget para send-message
 
 ### 4. send-message
+
 - **Descrição**: Envia mensagens para WhatsApp
 - **Suporta**:
   - UAZApi
@@ -69,6 +73,7 @@ exodus-agent-system/
   - Texto, imagem, vídeo, áudio, documento
 
 ### 5. transfer-agent
+
 - **Descrição**: Transfere atendimento entre agentes
 - **Fluxo**:
   1. Atualiza session.agent_id
@@ -76,6 +81,7 @@ exodus-agent-system/
   3. Chama brain do novo agente
 
 ### 6. process-scheduled-actions
+
 - **Descrição**: Motor do sistema de journeys
 - **Features**:
   - Executado via Cron Job (1 minuto)

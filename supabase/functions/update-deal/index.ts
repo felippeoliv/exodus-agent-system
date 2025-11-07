@@ -3,8 +3,8 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../../_shared/logger.ts";
-import { supabase } from "../../_shared/supabase.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
 
 interface UpdateDealRequest {
   deal_id: string;
@@ -141,8 +141,10 @@ serve(async (req) => {
       updateData.stage_id = stageId;
       logger.info("Stage resolved", {
         ...logCtx,
-        stageName: body.stage_name,
-        stageId,
+        data: {
+          stageName: body.stage_name,
+          stageId,
+        },
       });
     }
 
@@ -206,13 +208,15 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    logger.error("Failed to update deal", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    logger.error("Failed to update deal", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
       }),
       {
         status: 500,

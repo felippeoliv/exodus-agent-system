@@ -133,8 +133,11 @@ export async function getContactTags(contactId: string): Promise<Tag[]> {
 
   if (error) throw error;
 
-  // Flatten resultado (contact_tags retorna array de objetos com {tags: {...}})
-  return data?.map((item) => item.tags).filter(Boolean) as Tag[] || [];
+  // Flatten resultado (contact_tags retorna array de objetos com {tags: Tag[]})
+  // Supabase pode retornar tags como array quando há múltiplas relações
+  return (data?.flatMap((item: { tags: Tag | Tag[] }) =>
+    Array.isArray(item.tags) ? item.tags : [item.tags]
+  ).filter(Boolean) as Tag[]) || [];
 }
 
 /**
@@ -185,7 +188,7 @@ export async function findContactsByTags(
       return await findContactsByTagsFallback(tagIds, limit);
     }
 
-    return result?.map((r) => r.contact_id) || [];
+    return result?.map((r: { contact_id: string }) => r.contact_id) || [];
   }
 }
 

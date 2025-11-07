@@ -3,7 +3,7 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../../_shared/logger.ts";
+import { logger } from "../_shared/logger.ts";
 
 interface HttpRequestPayload {
   url: string;
@@ -49,19 +49,23 @@ serve(async (req) => {
     const timeout = payload.timeout || 30000;
 
     const logCtx = {
-      url: payload.url,
-      method,
+      data: {
+        url: payload.url,
+        method,
+      },
     };
 
     logger.info("Making HTTP request", logCtx);
 
     // Preparar request
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+      ...payload.headers,
+    };
+
     const requestOptions: RequestInit = {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        ...payload.headers,
-      },
+      headers,
       signal: AbortSignal.timeout(timeout),
     };
 
@@ -88,15 +92,19 @@ serve(async (req) => {
 
     if (response.ok) {
       logger.success("HTTP request successful", {
-        ...logCtx,
-        statusCode: response.status,
-        elapsed,
+        data: {
+          ...logCtx.data,
+          statusCode: response.status,
+          elapsed,
+        },
       });
     } else {
       logger.warn("HTTP request returned error status", {
-        ...logCtx,
-        statusCode: response.status,
-        elapsed,
+        data: {
+          ...logCtx.data,
+          statusCode: response.status,
+          elapsed,
+        },
       });
     }
 
@@ -117,10 +125,16 @@ serve(async (req) => {
     );
   } catch (error) {
     const elapsed = Math.round(performance.now() - start);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorName = error instanceof Error ? error.name : "Unknown";
+    const errorStack = error instanceof Error ? error.stack : undefined;
 
     // Timeout error
-    if (error.name === "TimeoutError" || error.name === "AbortError") {
-      logger.error("HTTP request timeout", { error: error.message, elapsed });
+    if (errorName === "TimeoutError" || errorName === "AbortError") {
+      logger.error("HTTP request timeout", {
+        error: errorMessage,
+        data: { elapsed },
+      });
       return new Response(
         JSON.stringify({
           success: false,
@@ -136,13 +150,16 @@ serve(async (req) => {
     }
 
     // Outros erros
-    logger.error("HTTP request failed", { error: error.message, elapsed });
+    logger.error("HTTP request failed", {
+      error: errorMessage,
+      data: { elapsed },
+    });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
         elapsed_ms: elapsed,
       }),
       {

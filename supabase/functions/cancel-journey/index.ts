@@ -3,8 +3,8 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../../_shared/logger.ts";
-import { supabase } from "../../_shared/supabase.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
 
 interface CancelJourneyRequest {
   contact_journey_id: string;
@@ -44,8 +44,10 @@ serve(async (req) => {
     }
 
     const logCtx = {
-      contactJourneyId: body.contact_journey_id,
-      reason: body.reason,
+      data: {
+        contactJourneyId: body.contact_journey_id,
+        reason: body.reason,
+      },
     };
 
     logger.info("Cancelling journey", logCtx);
@@ -135,7 +137,10 @@ serve(async (req) => {
 
     logger.success("Journey cancelled successfully", {
       ...logCtx,
-      cancelledActionsCount: cancelledCount,
+      data: {
+        ...logCtx.data,
+        cancelledActionsCount: cancelledCount,
+      },
     });
 
     const elapsed = Math.round(performance.now() - start);
@@ -156,13 +161,15 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    logger.error("Failed to cancel journey", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    logger.error("Failed to cancel journey", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
       }),
       {
         status: 500,

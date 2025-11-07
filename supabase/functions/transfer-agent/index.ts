@@ -13,10 +13,7 @@
 import { serve } from "std/http/server.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { type LogContext as _LogContext, logger } from "../_shared/logger.ts";
-import type {
-  BrainRequestContext as _BrainRequestContext,
-  TransferAgentPayload,
-} from "@/types";
+import type { BrainRequestContext, TransferAgentPayload } from "@/types";
 
 serve(async (req) => {
   const start = performance.now();
@@ -247,12 +244,13 @@ serve(async (req) => {
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   } catch (error) {
-    logger.error("Transfer failed", { error: error.message });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Transfer failed", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
+        error: errorMessage,
       }),
       { status: 500, headers: { "Content-Type": "application/json" } },
     );

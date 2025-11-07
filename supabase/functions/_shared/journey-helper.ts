@@ -2,12 +2,12 @@
 // JOURNEY HELPER - Utilitários para sistema de journeys
 // =============================================================================
 
-import type {
-  ContactMetadata,
-  DealMetadata,
-  JourneyVariableContext,
-  SessionMetadata,
-} from "@/types";
+import type { JourneyVariableContext } from "@/types";
+
+// Tipos locais para metadata (evita dependências circulares)
+type ContactMetadata = Record<string, unknown>;
+type DealMetadata = Record<string, unknown>;
+type SessionMetadata = Record<string, unknown>;
 
 /**
  * Resolve variáveis dinâmicas em um template string
@@ -62,13 +62,16 @@ export function resolveObjectVariables(
     } else if (
       typeof value === "object" && value !== null && !Array.isArray(value)
     ) {
-      resolved[key] = resolveObjectVariables(value, context);
+      resolved[key] = resolveObjectVariables(
+        value as Record<string, unknown>,
+        context,
+      );
     } else if (Array.isArray(value)) {
       resolved[key] = value.map((item) =>
         typeof item === "string"
           ? resolveVariables(item, context)
           : typeof item === "object" && item !== null
-          ? resolveObjectVariables(item, context)
+          ? resolveObjectVariables(item as Record<string, unknown>, context)
           : item
       );
     } else {

@@ -5,7 +5,8 @@
       "mcp__notion-pessoal__notion-fetch",
       "Bash(supabase --version:*)",
       "Bash(deno fmt:*)",
-      "Bash(deno lint:*)"
+      "Bash(deno lint:*)",
+      "Bash(deno check:*)"
     ],
     "deny": [],
     "ask": []

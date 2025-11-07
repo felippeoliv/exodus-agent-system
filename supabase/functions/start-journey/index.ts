@@ -3,15 +3,26 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../../_shared/logger.ts";
-import { supabase } from "../../_shared/supabase.ts";
-import { calculateScheduledTime } from "../../_shared/journey-helper.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+import { calculateScheduledTime } from "../_shared/journey-helper.ts";
 
 interface StartJourneyRequest {
   contact_id: string;
   journey_id: string;
   agent_id: string;
   business_id: string;
+}
+
+interface JourneyStep {
+  id: string;
+  step: number;
+  action_type: string;
+  action_config: Record<string, unknown>;
+  day: number;
+  time: string;
+  timezone: string;
+  integration_id?: string;
 }
 
 serve(async (req) => {
@@ -122,9 +133,11 @@ serve(async (req) => {
       .eq("journey_id", body.journey_id)
       .order("step", { ascending: true });
 
+    const typedSteps = steps as JourneyStep[] | null;
+
     if (stepsError) throw stepsError;
 
-    if (!steps || steps.length === 0) {
+    if (!typedSteps || typedSteps.length === 0) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -139,7 +152,7 @@ serve(async (req) => {
 
     logger.info("Journey steps loaded", {
       ...logCtx,
-      stepsCount: steps.length,
+      data: { stepsCount: steps.length },
     });
 
     // 4. Buscar deal do contato (se houver)
@@ -169,12 +182,12 @@ serve(async (req) => {
 
     logger.info("Contact journey created", {
       ...logCtx,
-      contactJourneyId: contactJourney.id,
+      data: { contactJourneyId: contactJourney.id },
     });
 
     // 6. Criar scheduled_actions para cada step
     const now = new Date();
-    const scheduledActions = steps.map((step) => {
+    const scheduledActions = typedSteps.map((step: JourneyStep) => {
       const scheduledFor = calculateScheduledTime(
         step.day,
         step.time,
@@ -208,13 +221,13 @@ serve(async (req) => {
 
     logger.success("Scheduled actions created", {
       ...logCtx,
-      actionsCount: insertedActions.length,
+      data: { actionsCount: insertedActions.length },
     });
 
     const elapsed = Math.round(performance.now() - start);
 
     // Formatar resposta com resumo dos steps agendados
-    const stepsSummary = steps.map((step, index) => ({
+    const stepsSummary = typedSteps.map((step: JourneyStep, index: number) => ({
       step: step.step,
       action_type: step.action_type,
       scheduled_for: scheduledActions[index].scheduled_for,
@@ -239,13 +252,15 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    logger.error("Failed to start journey", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    logger.error("Failed to start journey", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message,
-        stack: error.stack,
+        error: errorMessage,
+        stack: errorStack,
       }),
       {
         status: 500,
