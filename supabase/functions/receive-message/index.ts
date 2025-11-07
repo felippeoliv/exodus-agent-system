@@ -320,7 +320,8 @@ async function normalizeUAZApi(
       case "ContactMessage":
         messageType = "contact";
         text = message.text ||
-          (typeof message.content === "object" && message.content?.displayName) ||
+          (typeof message.content === "object" &&
+            message.content?.displayName) ||
           message.vcard ||
           null;
         break;
