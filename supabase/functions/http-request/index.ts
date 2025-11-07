@@ -1,6 +1,7 @@
 // =============================================================================
 // TOOL: http-request - Faz requisições HTTP para APIs externas
 // =============================================================================
+// Deploy: 2025-11-07
 
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
