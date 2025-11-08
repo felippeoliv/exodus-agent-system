@@ -388,6 +388,8 @@ async function processMessage(
   }
 
   // Validação específica de credenciais por plataforma
+  // IMPORTANTE: Cada plataforma tem suas próprias credenciais obrigatórias
+  // UAZApi: token, Z-API: token + clientToken, Evolution: apikey + instanceName
   if (platformService === "uazapi" && !credentials.token) {
     logger.error("UAZApi token missing", {
       ...logCtx,
