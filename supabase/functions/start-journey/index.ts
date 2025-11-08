@@ -12,6 +12,7 @@ interface StartJourneyRequest {
   journey_id: string;
   agent_id: string;
   business_id: string;
+  scheduled_start_date?: string; // ISO timestamp para agendar início
 }
 
 interface JourneyStep {
@@ -103,13 +104,13 @@ serve(async (req) => {
       );
     }
 
-    // 2. Verificar se contato já está em journey ativa
+    // 2. Verificar se contato já está em journey ativa/agendada
     const { data: existingJourney } = await supabase
       .from("contact_journeys")
       .select("id, status")
       .eq("contact_id", body.contact_id)
       .eq("journey_id", body.journey_id)
-      .in("status", ["active", "paused"])
+      .in("status", ["scheduled", "active", "paused"])
       .single();
 
     if (existingJourney) {
@@ -163,16 +164,20 @@ serve(async (req) => {
       .eq("status", "open")
       .single();
 
-    // 5. Criar contact_journey
+    // 5. Criar contact_journey (agendada ou ativa)
+    const isScheduled = !!body.scheduled_start_date;
+    const now = new Date().toISOString();
+
     const { data: contactJourney, error: contactJourneyError } = await supabase
       .from("contact_journeys")
       .insert({
         contact_id: body.contact_id,
         agent_id: body.agent_id,
         journey_id: body.journey_id,
-        status: "active",
+        status: isScheduled ? "scheduled" : "active",
         current_step: 0,
-        started_at: new Date().toISOString(),
+        scheduled_start_date: body.scheduled_start_date || null,
+        started_at: isScheduled ? body.scheduled_start_date : now,
         metadata: {},
       })
       .select()
@@ -180,19 +185,51 @@ serve(async (req) => {
 
     if (contactJourneyError) throw contactJourneyError;
 
-    logger.info("Contact journey created", {
-      ...logCtx,
-      data: { contactJourneyId: contactJourney.id },
-    });
+    logger.info(
+      `Contact journey created (${isScheduled ? "scheduled" : "active"})`,
+      {
+        ...logCtx,
+        data: {
+          contactJourneyId: contactJourney.id,
+          scheduledStartDate: body.scheduled_start_date,
+        },
+      },
+    );
 
-    // 6. Criar scheduled_actions para cada step
-    const now = new Date();
+    // 6. Se agendada, NÃO cria scheduled_actions ainda (será feito pelo cron)
+    if (isScheduled) {
+      const elapsed = Math.round(performance.now() - start);
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          contact_journey_id: contactJourney.id,
+          journey_name: journey.name,
+          status: "scheduled",
+          scheduled_start_date: body.scheduled_start_date,
+          steps_count: typedSteps.length,
+          message: `Journey "${journey.name}" agendada para ${
+            new Date(body.scheduled_start_date!).toLocaleString("pt-BR", {
+              timeZone: "America/Sao_Paulo",
+            })
+          }`,
+          elapsed_ms: elapsed,
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // 7. Se ativa, criar scheduled_actions para cada step (comportamento atual)
+    const baseDate = new Date();
     const scheduledActions = typedSteps.map((step: JourneyStep) => {
       const scheduledFor = calculateScheduledTime(
         step.day,
         step.time,
         step.timezone,
-        now,
+        baseDate,
       );
 
       return {

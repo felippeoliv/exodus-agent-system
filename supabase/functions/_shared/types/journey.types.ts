@@ -71,15 +71,16 @@ export interface AgentJourneyStep {
 
 /**
  * ContactJourney: Tracking de qual contato está em qual journey
- * Controla status (ativo, pausado, completado, cancelado) e step atual
+ * Controla status (agendado, ativo, pausado, completado, cancelado) e step atual
  */
 export interface ContactJourney {
   id: string;
   contact_id: string;
   agent_id: string;
   journey_id: string;
-  status: "active" | "paused" | "completed" | "cancelled";
+  status: "scheduled" | "active" | "paused" | "completed" | "cancelled";
   current_step: number;
+  scheduled_start_date?: string; // Data agendada para início (se status = scheduled)
   started_at: string;
   completed_at?: string;
   paused_at?: string;

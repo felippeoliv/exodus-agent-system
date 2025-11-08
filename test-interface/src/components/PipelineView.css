@@ -1,0 +1,26 @@
+.pipeline-view {
+  padding-bottom: 2rem;
+}
+
+.pipeline-header {
+  margin-bottom: 2rem;
+}
+
+.pipeline-header h2 {
+  font-size: 1.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.pipeline-filters {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.pipeline-filters select {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
