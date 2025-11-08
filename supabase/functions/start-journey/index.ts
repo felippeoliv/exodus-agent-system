@@ -2,10 +2,10 @@
 // TOOL: start-journey - Coloca contato em uma journey e agenda todos os steps
 // =============================================================================
 
-import { serve } from 'std/http/server.ts';
-import { logger } from '../_shared/logger.ts';
-import { supabase } from '../_shared/supabase.ts';
-import { calculateScheduledTime } from '../_shared/journey-helper.ts';
+import { serve } from "std/http/server.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+import { calculateScheduledTime } from "../_shared/journey-helper.ts";
 
 interface StartJourneyRequest {
   contact_id: string;
@@ -31,12 +31,13 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
         },
       });
     }
@@ -51,11 +52,12 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Missing required fields: contact_id, journey_id, agent_id, business_id',
+          error:
+            "Missing required fields: contact_id, journey_id, agent_id, business_id",
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -66,30 +68,30 @@ serve(async (req) => {
       agentId: body.agent_id,
     };
 
-    logger.info('Starting journey for contact', logCtx);
+    logger.info("Starting journey for contact", logCtx);
 
     // 1. Buscar journey e verificar se está ativa
     const { data: journey, error: journeyError } = await supabase
-      .from('agent_journeys')
-      .select('*')
-      .eq('id', body.journey_id)
-      .eq('agent_id', body.agent_id)
+      .from("agent_journeys")
+      .select("*")
+      .eq("id", body.journey_id)
+      .eq("agent_id", body.agent_id)
       .single();
 
     if (journeyError || !journey) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Journey not found or does not belong to this agent',
+          error: "Journey not found or does not belong to this agent",
         }),
         {
           status: 404,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
-    if (journey.status !== 'active') {
+    if (journey.status !== "active") {
       return new Response(
         JSON.stringify({
           success: false,
@@ -97,39 +99,40 @@ serve(async (req) => {
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
     // 2. Verificar se contato já está em journey ativa/agendada
     const { data: existingJourney } = await supabase
-      .from('contact_journeys')
-      .select('id, status')
-      .eq('contact_id', body.contact_id)
-      .eq('journey_id', body.journey_id)
-      .in('status', ['scheduled', 'active', 'paused'])
+      .from("contact_journeys")
+      .select("id, status")
+      .eq("contact_id", body.contact_id)
+      .eq("journey_id", body.journey_id)
+      .in("status", ["scheduled", "active", "paused"])
       .single();
 
     if (existingJourney) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Contact already in this journey (status: ${existingJourney.status})`,
+          error:
+            `Contact already in this journey (status: ${existingJourney.status})`,
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
     // 3. Buscar todos os steps da journey ordenados
     const { data: steps, error: stepsError } = await supabase
-      .from('agent_journey_steps')
-      .select('*')
-      .eq('journey_id', body.journey_id)
-      .order('step', { ascending: true });
+      .from("agent_journey_steps")
+      .select("*")
+      .eq("journey_id", body.journey_id)
+      .order("step", { ascending: true });
 
     const typedSteps = steps as JourneyStep[] | null;
 
@@ -139,26 +142,26 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Journey has no steps configured',
+          error: "Journey has no steps configured",
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
-    logger.info('Journey steps loaded', {
+    logger.info("Journey steps loaded", {
       ...logCtx,
       data: { stepsCount: steps.length },
     });
 
     // 4. Buscar deal do contato (se houver)
     const { data: deal } = await supabase
-      .from('deals')
-      .select('id')
-      .eq('contact_id', body.contact_id)
-      .eq('status', 'open')
+      .from("deals")
+      .select("id")
+      .eq("contact_id", body.contact_id)
+      .eq("status", "open")
       .single();
 
     // 5. Criar contact_journey (agendada ou ativa)
@@ -166,12 +169,12 @@ serve(async (req) => {
     const now = new Date().toISOString();
 
     const { data: contactJourney, error: contactJourneyError } = await supabase
-      .from('contact_journeys')
+      .from("contact_journeys")
       .insert({
         contact_id: body.contact_id,
         agent_id: body.agent_id,
         journey_id: body.journey_id,
-        status: isScheduled ? 'scheduled' : 'active',
+        status: isScheduled ? "scheduled" : "active",
         current_step: 0,
         scheduled_start_date: body.scheduled_start_date || null,
         started_at: isScheduled ? body.scheduled_start_date : now,
@@ -183,7 +186,7 @@ serve(async (req) => {
     if (contactJourneyError) throw contactJourneyError;
 
     logger.info(
-      `Contact journey created (${isScheduled ? 'scheduled' : 'active'})`,
+      `Contact journey created (${isScheduled ? "scheduled" : "active"})`,
       {
         ...logCtx,
         data: {
@@ -202,19 +205,19 @@ serve(async (req) => {
           success: true,
           contact_journey_id: contactJourney.id,
           journey_name: journey.name,
-          status: 'scheduled',
+          status: "scheduled",
           scheduled_start_date: body.scheduled_start_date,
           steps_count: typedSteps.length,
           message: `Journey "${journey.name}" agendada para ${
-            new Date(body.scheduled_start_date!).toLocaleString('pt-BR', {
-              timeZone: 'America/Sao_Paulo',
+            new Date(body.scheduled_start_date!).toLocaleString("pt-BR", {
+              timeZone: "America/Sao_Paulo",
             })
           }`,
           elapsed_ms: elapsed,
         }),
         {
           status: 200,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -234,26 +237,26 @@ serve(async (req) => {
         agent_id: body.agent_id,
         journey_id: body.journey_id,
         step_id: step.id,
-        integration_id: step.integration_id || '', // Será resolvido em process-scheduled-actions se necessário
+        integration_id: step.integration_id || "", // Será resolvido em process-scheduled-actions se necessário
         deal_id: deal?.id || null,
         contact_journey_id: contactJourney.id,
-        type: 'journey' as const,
+        type: "journey" as const,
         action_type: step.action_type,
         action_config: step.action_config,
-        status: 'pending' as const,
+        status: "pending" as const,
         scheduled_for: scheduledFor,
         retry_count: 0,
       };
     });
 
     const { data: insertedActions, error: actionsError } = await supabase
-      .from('scheduled_actions')
+      .from("scheduled_actions")
       .insert(scheduledActions)
       .select();
 
     if (actionsError) throw actionsError;
 
-    logger.success('Scheduled actions created', {
+    logger.success("Scheduled actions created", {
       ...logCtx,
       data: { actionsCount: insertedActions.length },
     });
@@ -276,18 +279,19 @@ serve(async (req) => {
         journey_name: journey.name,
         steps_scheduled: insertedActions.length,
         steps_summary: stepsSummary,
-        message: `Journey "${journey.name}" iniciada com ${insertedActions.length} ações agendadas`,
+        message:
+          `Journey "${journey.name}" iniciada com ${insertedActions.length} ações agendadas`,
         elapsed_ms: elapsed,
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
-    logger.error('Failed to start journey', { error: errorMessage });
+    logger.error("Failed to start journey", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
@@ -297,7 +301,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   }

@@ -2,10 +2,10 @@
 // TOOL: get-contact-context - Retorna contexto completo do contato
 // =============================================================================
 
-import { serve } from 'std/http/server.ts';
-import { logger } from '../_shared/logger.ts';
-import { supabase } from '../_shared/supabase.ts';
-import { getContactTags } from '../_shared/tags-helper.ts';
+import { serve } from "std/http/server.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+import { getContactTags } from "../_shared/tags-helper.ts";
 
 interface GetContactContextRequest {
   contact_id: string;
@@ -18,12 +18,13 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
         },
       });
     }
@@ -35,11 +36,11 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Missing required field: contact_id',
+          error: "Missing required field: contact_id",
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -49,24 +50,24 @@ serve(async (req) => {
       agentId: body.agent_id,
     };
 
-    logger.info('Fetching contact context', logCtx);
+    logger.info("Fetching contact context", logCtx);
 
     // 1. Contact base
     const { data: contact, error: contactError } = await supabase
-      .from('contacts')
-      .select('*')
-      .eq('id', body.contact_id)
+      .from("contacts")
+      .select("*")
+      .eq("id", body.contact_id)
       .single();
 
     if (contactError || !contact) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Contact not found',
+          error: "Contact not found",
         }),
         {
           status: 404,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -80,11 +81,11 @@ serve(async (req) => {
     > = [];
     if (body.agent_id) {
       const { data } = await supabase
-        .from('contact_data')
-        .select('data_type, data, created_at')
-        .eq('contact_id', body.contact_id)
-        .eq('agent_id', body.agent_id)
-        .order('created_at', { ascending: false })
+        .from("contact_data")
+        .select("data_type, data, created_at")
+        .eq("contact_id", body.contact_id)
+        .eq("agent_id", body.agent_id)
+        .order("created_at", { ascending: false })
         .limit(5);
 
       contactData = data || [];
@@ -92,10 +93,10 @@ serve(async (req) => {
 
     // 4. Deal aberto (se houver)
     const { data: deal } = await supabase
-      .from('deals')
-      .select('*, pipelines(name), stages(name, sort_order)')
-      .eq('contact_id', body.contact_id)
-      .eq('status', 'open')
+      .from("deals")
+      .select("*, pipelines(name), stages(name, sort_order)")
+      .eq("contact_id", body.contact_id)
+      .eq("status", "open")
       .single();
 
     // 5. Histórico recente (se solicitado)
@@ -104,16 +105,16 @@ serve(async (req) => {
     > = [];
     if (body.include_history) {
       const { data } = await supabase
-        .from('messages')
-        .select('direction, message, created_at')
-        .eq('contact_id', body.contact_id)
-        .order('created_at', { ascending: false })
+        .from("messages")
+        .select("direction, message, created_at")
+        .eq("contact_id", body.contact_id)
+        .order("created_at", { ascending: false })
         .limit(10);
 
       recentMessages = data || [];
     }
 
-    logger.success('Contact context retrieved', logCtx);
+    logger.success("Contact context retrieved", logCtx);
 
     const elapsed = Math.round(performance.now() - start);
 
@@ -148,13 +149,13 @@ serve(async (req) => {
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
-    logger.error('Failed to get contact context', { error: errorMessage });
+    logger.error("Failed to get contact context", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
@@ -164,7 +165,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   }

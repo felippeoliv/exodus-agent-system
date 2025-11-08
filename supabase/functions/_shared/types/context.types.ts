@@ -2,12 +2,12 @@
 // CONTEXT TYPES - Tipos relacionados a contextos de mensagens e brain
 // =============================================================================
 
-import type { Agent } from './agent.types.ts';
-import type { Contact } from './contact.types.ts';
-import type { Deal } from './crm.types.ts';
-import type { Integration, IntegrationCredentials } from './platform.types.ts';
-import type { Message } from './message.types.ts';
-import type { Session } from './session.types.ts';
+import type { Agent } from "./agent.types.ts";
+import type { Contact } from "./contact.types.ts";
+import type { Deal } from "./crm.types.ts";
+import type { Integration, IntegrationCredentials } from "./platform.types.ts";
+import type { Message } from "./message.types.ts";
+import type { Session } from "./session.types.ts";
 
 /**
  * Contexto que o process-message ENVIA para o brain (n8n)
@@ -32,7 +32,7 @@ export interface BrainRequestContext {
  */
 export interface BrainResponse {
   fullResponse: string;
-  responseMode?: 'text' | 'audio' | 'undefined';
+  responseMode?: "text" | "audio" | "undefined";
   splitResponse?: string[];
 }
 

@@ -12,10 +12,10 @@
 // 8. Retorna 200 imediatamente
 // =============================================================================
 
-import { serve } from 'std/http/server.ts';
-import { logger } from '../_shared/logger.ts';
-import { supabase } from '../_shared/supabase.ts';
-import { getOrCreateDeal } from '../_shared/crm-helper.ts';
+import { serve } from "std/http/server.ts";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+import { getOrCreateDeal } from "../_shared/crm-helper.ts";
 import type {
   Agent,
   Contact,
@@ -24,7 +24,7 @@ import type {
   MessageContext,
   MessageType,
   Session,
-} from '@/types';
+} from "@/types";
 
 // Local types for receive-message
 interface ContactUpdates {
@@ -36,7 +36,7 @@ interface ContactUpdates {
 
 interface NormalizedWebhookMessage {
   messageId: string;
-  platform: 'uazapi' | 'z-api' | 'evolution';
+  platform: "uazapi" | "z-api" | "evolution";
   timestamp: number;
   phone: string;
   name: string;
@@ -210,9 +210,9 @@ interface EvolutionPayload extends WebhookPayload {
 async function createHash(input: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(input);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ==================== PLATFORM DETECTION ====================
@@ -221,15 +221,15 @@ function detectPlatform(
   headers: Record<string, string>,
 ): string | null {
   // UAZApi: User-Agent específico
-  const userAgent = headers['user-agent'] || headers['User-Agent'];
-  if (userAgent?.includes('uazapiGO-Webhook/1.0')) {
-    return 'uazapi';
+  const userAgent = headers["user-agent"] || headers["User-Agent"];
+  if (userAgent?.includes("uazapiGO-Webhook/1.0")) {
+    return "uazapi";
   }
 
   // Z-API: header específico
-  const zApiToken = headers['z-api-token'] || headers['Z-Api-Token'];
-  if (zApiToken && body?.type === 'ReceivedCallback') {
-    return 'z-api';
+  const zApiToken = headers["z-api-token"] || headers["Z-Api-Token"];
+  if (zApiToken && body?.type === "ReceivedCallback") {
+    return "z-api";
   }
 
   // Evolution API: estrutura específica
@@ -238,7 +238,7 @@ function detectPlatform(
     evolutionPayload.event && evolutionPayload.instance &&
     evolutionPayload.data?.key?.remoteJid
   ) {
-    return 'evolution';
+    return "evolution";
   }
 
   return null;
@@ -257,77 +257,77 @@ async function normalizeUAZApi(
       return null;
     }
 
-    let messageType: MessageType = 'text';
+    let messageType: MessageType = "text";
     let text = null;
     let mimetype = null;
     let fileSize = null;
     let mediaUrl = null;
-    let caption = '';
+    let caption = "";
 
     switch (message.messageType) {
-      case 'TextMessage':
-      case 'Conversation':
-      case 'ExtendedTextMessage':
-        messageType = 'text';
+      case "TextMessage":
+      case "Conversation":
+      case "ExtendedTextMessage":
+        messageType = "text";
         text = message.text || message.content || null;
         break;
 
-      case 'ImageMessage':
-        messageType = 'image';
-        caption = message.text || message.caption || '';
+      case "ImageMessage":
+        messageType = "image";
+        caption = message.text || message.caption || "";
         text = caption;
         mediaUrl = message.fileURL || message.mediaUrl || message.url || null;
-        mimetype = message.mimetype || 'image/jpeg';
+        mimetype = message.mimetype || "image/jpeg";
         fileSize = message.fileLength || message.size || null;
         break;
 
-      case 'VideoMessage':
-        messageType = 'video';
-        caption = message.text || message.caption || '';
+      case "VideoMessage":
+        messageType = "video";
+        caption = message.text || message.caption || "";
         text = caption;
         mediaUrl = message.fileURL || message.mediaUrl || message.url || null;
-        mimetype = message.mimetype || 'video/mp4';
+        mimetype = message.mimetype || "video/mp4";
         fileSize = message.fileLength || message.size || null;
         break;
 
-      case 'AudioMessage':
-      case 'VoiceMessage':
-      case 'PttMessage':
-        messageType = 'audio';
+      case "AudioMessage":
+      case "VoiceMessage":
+      case "PttMessage":
+        messageType = "audio";
         text = null;
         mediaUrl = message.fileURL || message.mediaUrl || message.url || null;
-        mimetype = message.mimetype || 'audio/ogg';
+        mimetype = message.mimetype || "audio/ogg";
         fileSize = message.fileLength || message.size || null;
         break;
 
-      case 'DocumentMessage':
-        messageType = 'document';
-        caption = message.text || message.caption || message.fileName || '';
+      case "DocumentMessage":
+        messageType = "document";
+        caption = message.text || message.caption || message.fileName || "";
         text = caption;
         mediaUrl = message.fileURL || message.mediaUrl || message.url || null;
-        mimetype = message.mimetype || 'application/pdf';
+        mimetype = message.mimetype || "application/pdf";
         fileSize = message.fileLength || message.size || null;
         break;
 
-      case 'StickerMessage':
-        messageType = 'sticker';
-        text = '';
+      case "StickerMessage":
+        messageType = "sticker";
+        text = "";
         mediaUrl = message.fileURL || message.mediaUrl || message.url || null;
-        mimetype = message.mimetype || 'image/webp';
+        mimetype = message.mimetype || "image/webp";
         fileSize = message.fileLength || message.size || null;
         break;
 
-      case 'ContactMessage':
-        messageType = 'contact';
+      case "ContactMessage":
+        messageType = "contact";
         text = message.text ||
-          (typeof message.content === 'object' &&
+          (typeof message.content === "object" &&
             message.content?.displayName) ||
           message.vcard ||
           null;
         break;
 
-      case 'LocationMessage':
-        messageType = 'location';
+      case "LocationMessage":
+        messageType = "location";
         text = JSON.stringify({
           latitude: message.latitude || message.degreesLatitude,
           longitude: message.longitude || message.degreesLongitude,
@@ -338,7 +338,7 @@ async function normalizeUAZApi(
         break;
 
       default:
-        logger.warn('Unsupported message type', {
+        logger.warn("Unsupported message type", {
           data: { type: message.messageType },
         });
         return null;
@@ -346,13 +346,13 @@ async function normalizeUAZApi(
 
     // Telefone
     let phone = message.sender_pn || chat?.phone || chat?.wa_chatid ||
-      message.chatid || message.sender || '';
-    phone = phone.replace(/[\s\-]/g, '').replace('@s.whatsapp.net', '').replace(
-      '@g.us',
-      '',
+      message.chatid || message.sender || "";
+    phone = phone.replace(/[\s\-]/g, "").replace("@s.whatsapp.net", "").replace(
+      "@g.us",
+      "",
     );
-    if (!phone.startsWith('+')) {
-      phone = '+' + phone;
+    if (!phone.startsWith("+")) {
+      phone = "+" + phone;
     }
 
     const name = message.senderName || message.pushName || chat?.name ||
@@ -364,21 +364,23 @@ async function normalizeUAZApi(
     const chatId = message.chatid || message.key?.remoteJid || chat?.chatid ||
       chat?.wa_chatid || phone;
     const isGroup = message.isGroup || chat?.wa_isGroup ||
-      chatId.includes('@g.us') || false;
+      chatId.includes("@g.us") || false;
 
-    const credentialsHash = await createHash(payload.token || '');
+    const credentialsHash = await createHash(payload.token || "");
 
     return {
       messageId: message.messageid || message.id || message.key?.id ||
         crypto.randomUUID(),
-      platform: 'uazapi',
-      timestamp: message.messageTimestamp ? message.messageTimestamp * 1000 : Date.now(),
+      platform: "uazapi",
+      timestamp: message.messageTimestamp
+        ? message.messageTimestamp * 1000
+        : Date.now(),
       phone,
       name,
       email,
       message: {
         type: messageType,
-        text: typeof text === 'string' ? text : '',
+        text: typeof text === "string" ? text : "",
         url: mediaUrl || undefined,
         caption,
         mimetype: mimetype || undefined,
@@ -393,7 +395,7 @@ async function normalizeUAZApi(
       rawPayload: body,
     };
   } catch (error) {
-    logger.error('UAZApi normalization failed', { error });
+    logger.error("UAZApi normalization failed", { error });
     return null;
   }
 }
@@ -405,49 +407,49 @@ async function normalizeZApi(
 ): Promise<NormalizedWebhookMessage | null> {
   try {
     const payload = body as ZApiPayload;
-    if (payload.type !== 'ReceivedCallback' || payload.fromMe === true) {
+    if (payload.type !== "ReceivedCallback" || payload.fromMe === true) {
       return null;
     }
 
-    let phone = payload.phone || '';
-    if (!phone.startsWith('+')) {
-      phone = '+' + phone;
+    let phone = payload.phone || "";
+    if (!phone.startsWith("+")) {
+      phone = "+" + phone;
     }
 
-    let messageType: MessageType = 'text';
+    let messageType: MessageType = "text";
     let url;
-    let text = payload.text?.message || '';
+    let text = payload.text?.message || "";
     let mimetype;
     let fileSize;
-    let caption = '';
+    let caption = "";
 
     if (payload.audio) {
-      messageType = 'audio';
+      messageType = "audio";
       url = payload.audio.audioUrl;
-      mimetype = payload.audio.mimetype || 'audio/ogg';
-      text = '';
+      mimetype = payload.audio.mimetype || "audio/ogg";
+      text = "";
     } else if (payload.image) {
-      messageType = 'image';
+      messageType = "image";
       url = payload.image.imageUrl;
-      mimetype = payload.image.mimetype || 'image/jpeg';
+      mimetype = payload.image.mimetype || "image/jpeg";
       caption = payload.image.caption || text;
     } else if (payload.video) {
-      messageType = 'video';
+      messageType = "video";
       url = payload.video.videoUrl;
-      mimetype = payload.video.mimetype || 'video/mp4';
+      mimetype = payload.video.mimetype || "video/mp4";
       caption = payload.video.caption || text;
     } else if (payload.document) {
-      messageType = 'document';
+      messageType = "document";
       url = payload.document.documentUrl;
       mimetype = payload.document.mimetype;
       caption = payload.document.fileName || text;
     } else if (payload.sticker) {
-      messageType = 'sticker';
+      messageType = "sticker";
       url = payload.sticker.stickerUrl;
-      mimetype = 'image/webp';
-      text = '';
+      mimetype = "image/webp";
+      text = "";
     } else if (payload.location) {
-      messageType = 'location';
+      messageType = "location";
       url = payload.location.url;
       text = JSON.stringify({
         latitude: payload.location.latitude,
@@ -461,7 +463,7 @@ async function normalizeZApi(
 
     return {
       messageId: payload.messageId || crypto.randomUUID(),
-      platform: 'z-api',
+      platform: "z-api",
       timestamp: payload.timestamp || Date.now(),
       phone,
       name: payload.senderName || payload.chatName || phone,
@@ -480,7 +482,7 @@ async function normalizeZApi(
       rawPayload: body,
     };
   } catch (error) {
-    logger.error('Z-API normalization failed', { error });
+    logger.error("Z-API normalization failed", { error });
     return null;
   }
 }
@@ -501,59 +503,59 @@ async function normalizeEvolution(
       return null;
     }
 
-    let phone = key.remoteJid.replace('@s.whatsapp.net', '').replace(
-      '@g.us',
-      '',
+    let phone = key.remoteJid.replace("@s.whatsapp.net", "").replace(
+      "@g.us",
+      "",
     );
-    if (!phone.startsWith('+')) {
-      phone = '+' + phone;
+    if (!phone.startsWith("+")) {
+      phone = "+" + phone;
     }
 
     const name = data.pushName || phone;
 
-    let messageType: MessageType = 'text';
-    let text = '';
+    let messageType: MessageType = "text";
+    let text = "";
     let url;
     let mimetype;
     let fileSize;
-    let caption = '';
+    let caption = "";
 
     if (message.conversation) {
       text = message.conversation;
     } else if (message.extendedTextMessage) {
-      text = message.extendedTextMessage.text || '';
+      text = message.extendedTextMessage.text || "";
     } else if (message.imageMessage) {
-      messageType = 'image';
-      caption = message.imageMessage.caption || '';
+      messageType = "image";
+      caption = message.imageMessage.caption || "";
       text = caption;
       url = message.imageMessage.url;
       mimetype = message.imageMessage.mimetype;
       fileSize = message.imageMessage.fileLength;
     } else if (message.videoMessage) {
-      messageType = 'video';
-      caption = message.videoMessage.caption || '';
+      messageType = "video";
+      caption = message.videoMessage.caption || "";
       text = caption;
       url = message.videoMessage.url;
       mimetype = message.videoMessage.mimetype;
       fileSize = message.videoMessage.fileLength;
     } else if (message.audioMessage) {
-      messageType = 'audio';
+      messageType = "audio";
       url = message.audioMessage.url;
       mimetype = message.audioMessage.mimetype;
       fileSize = message.audioMessage.fileLength;
     } else if (message.documentMessage) {
-      messageType = 'document';
-      caption = message.documentMessage.fileName || '';
+      messageType = "document";
+      caption = message.documentMessage.fileName || "";
       text = caption;
       url = message.documentMessage.url;
       mimetype = message.documentMessage.mimetype;
       fileSize = message.documentMessage.fileLength;
     } else if (message.stickerMessage) {
-      messageType = 'sticker';
+      messageType = "sticker";
       url = message.stickerMessage.url;
-      mimetype = 'image/webp';
+      mimetype = "image/webp";
     } else if (message.locationMessage) {
-      messageType = 'location';
+      messageType = "location";
       text = JSON.stringify({
         latitude: message.locationMessage.degreesLatitude,
         longitude: message.locationMessage.degreesLongitude,
@@ -562,11 +564,11 @@ async function normalizeEvolution(
       });
     }
 
-    const credentialsHash = await createHash(payload.instance || '');
+    const credentialsHash = await createHash(payload.instance || "");
 
     return {
       messageId: key.id || crypto.randomUUID(),
-      platform: 'evolution',
+      platform: "evolution",
       timestamp: (data.messageTimestamp || 0) * 1000,
       phone,
       name,
@@ -579,13 +581,13 @@ async function normalizeEvolution(
         fileSize,
       },
       chatId: key.remoteJid,
-      isGroup: key.remoteJid.includes('@g.us'),
+      isGroup: key.remoteJid.includes("@g.us"),
       isFromMe: false,
       credentialsHash,
       rawPayload: body,
     };
   } catch (error) {
-    logger.error('Evolution normalization failed', { error });
+    logger.error("Evolution normalization failed", { error });
     return null;
   }
 }
@@ -597,13 +599,13 @@ async function normalizeMessage(
   headers: Record<string, string>,
 ): Promise<NormalizedWebhookMessage | null> {
   switch (platform) {
-    case 'uazapi':
+    case "uazapi":
       return await normalizeUAZApi(body);
-    case 'z-api': {
-      const token = headers['z-api-token'] || headers['Z-Api-Token'] || '';
+    case "z-api": {
+      const token = headers["z-api-token"] || headers["Z-Api-Token"] || "";
       return await normalizeZApi(body, token);
     }
-    case 'evolution':
+    case "evolution":
       return await normalizeEvolution(body);
     default:
       return null;
@@ -633,10 +635,10 @@ async function getOrCreateContact(
   businessId: string,
 ): Promise<Contact> {
   const { data: existingContact } = await supabase
-    .from('contacts')
-    .select('*')
-    .eq('business_id', businessId)
-    .eq('phone', normalized.phone)
+    .from("contacts")
+    .select("*")
+    .eq("business_id", businessId)
+    .eq("phone", normalized.phone)
     .single();
 
   if (existingContact) {
@@ -652,9 +654,9 @@ async function getOrCreateContact(
 
     if (Object.keys(updates).length > 1) {
       await supabase
-        .from('contacts')
+        .from("contacts")
         .update(updates)
-        .eq('id', existingContact.id);
+        .eq("id", existingContact.id);
 
       return { ...existingContact, ...updates };
     }
@@ -663,13 +665,13 @@ async function getOrCreateContact(
   }
 
   const { data: newContact, error } = await supabase
-    .from('contacts')
+    .from("contacts")
     .insert({
       business_id: businessId,
       phone: normalized.phone,
       name: normalized.name,
       email: normalized.email || null,
-      status: 'active',
+      status: "active",
     })
     .select()
     .single();
@@ -684,10 +686,10 @@ async function detectAgent(
   messageText: string,
 ): Promise<Agent | null> {
   const { data: agentIntegrations, error } = await supabase
-    .from('agent_integrations')
+    .from("agent_integrations")
     .select(`*, agents!inner(*)`)
-    .eq('integration_id', integrationId)
-    .eq('agents.status', 'active');
+    .eq("integration_id", integrationId)
+    .eq("agents.status", "active");
 
   if (error || !agentIntegrations || agentIntegrations.length === 0) {
     return null;
@@ -696,7 +698,9 @@ async function detectAgent(
   const lowerText = messageText.toLowerCase();
 
   // 1. KEYWORD match (prioridade)
-  const keywordAgents = agentIntegrations.filter((ai) => ai.trigger_type === 'keyword');
+  const keywordAgents = agentIntegrations.filter((ai) =>
+    ai.trigger_type === "keyword"
+  );
   for (const ai of keywordAgents) {
     if (ai.trigger_keywords && Array.isArray(ai.trigger_keywords)) {
       for (const keyword of ai.trigger_keywords) {
@@ -708,7 +712,7 @@ async function detectAgent(
   }
 
   // 2. ANY (catch-all)
-  const anyAgent = agentIntegrations.find((ai) => ai.trigger_type === 'any');
+  const anyAgent = agentIntegrations.find((ai) => ai.trigger_type === "any");
   if (anyAgent) {
     return anyAgent.agents;
   }
@@ -723,11 +727,11 @@ async function getOrCreateSession(
   businessId: string,
 ): Promise<Session> {
   const { data: existingSession } = await supabase
-    .from('sessions')
-    .select('*')
-    .eq('contact_id', contactId)
-    .eq('agent_id', agentId)
-    .eq('status', 'active')
+    .from("sessions")
+    .select("*")
+    .eq("contact_id", contactId)
+    .eq("agent_id", agentId)
+    .eq("status", "active")
     .single();
 
   if (existingSession) {
@@ -735,13 +739,13 @@ async function getOrCreateSession(
   }
 
   const { data: newSession, error } = await supabase
-    .from('sessions')
+    .from("sessions")
     .insert({
       business_id: businessId,
       contact_id: contactId,
       agent_id: agentId,
       integration_id: integrationId,
-      status: 'active',
+      status: "active",
     })
     .select()
     .single();
@@ -753,14 +757,14 @@ async function getOrCreateSession(
 
 async function getIntegrationWithCredentials(integrationHash: string) {
   const { data: integration, error } = await supabase
-    .from('integrations')
-    .select('*')
-    .eq('hash', integrationHash)
-    .eq('status', 'active')
+    .from("integrations")
+    .select("*")
+    .eq("hash", integrationHash)
+    .eq("status", "active")
     .single();
 
   if (error || !integration) {
-    throw new Error('Integration not found');
+    throw new Error("Integration not found");
   }
 
   return integration;
@@ -772,13 +776,13 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers':
-            'authorization, x-client-info, apikey, content-type, z-api-token',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type, z-api-token",
         },
       });
     }
@@ -789,17 +793,17 @@ serve(async (req) => {
       headers[key] = value;
     });
 
-    logger.info('Webhook received');
+    logger.info("Webhook received");
 
     // Detecta plataforma
     const platform = detectPlatform(body, headers);
     if (!platform) {
-      logger.warn('Unknown platform');
+      logger.warn("Unknown platform");
       return new Response(
-        JSON.stringify({ success: false, error: 'UNKNOWN_PLATFORM' }),
+        JSON.stringify({ success: false, error: "UNKNOWN_PLATFORM" }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -807,36 +811,36 @@ serve(async (req) => {
     // Normaliza mensagem
     const normalized = await normalizeMessage(body, platform, headers);
     if (!normalized) {
-      logger.info('Message skipped');
+      logger.info("Message skipped");
       return new Response(
-        JSON.stringify({ success: true, message: 'Message skipped' }),
+        JSON.stringify({ success: true, message: "Message skipped" }),
         {
           status: 200,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
     // Valida
     if (!validateNormalizedMessage(normalized)) {
-      logger.warn('Invalid message');
+      logger.warn("Invalid message");
       return new Response(
-        JSON.stringify({ success: false, error: 'INVALID_MESSAGE' }),
+        JSON.stringify({ success: false, error: "INVALID_MESSAGE" }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
     // Ignora grupos
     if (normalized.isGroup) {
-      logger.info('Group message ignored');
+      logger.info("Group message ignored");
       return new Response(
-        JSON.stringify({ success: true, message: 'Group message ignored' }),
+        JSON.stringify({ success: true, message: "Group message ignored" }),
         {
           status: 200,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -852,7 +856,7 @@ serve(async (req) => {
       contactPhone: normalized.phone,
     };
 
-    logger.info('Integration loaded', logCtx);
+    logger.info("Integration loaded", logCtx);
 
     // Busca ou cria contato
     const contact = await getOrCreateContact(
@@ -861,18 +865,18 @@ serve(async (req) => {
     );
     logCtx.contactPhone = contact.phone;
 
-    logger.success('Contact ready', {
+    logger.success("Contact ready", {
       ...logCtx,
       data: { contactId: contact.id },
     });
 
     // Verifica sessão ativa existente
     const { data: existingSession } = await supabase
-      .from('sessions')
-      .select('*, agents!inner(*)')
-      .eq('contact_id', contact.id)
-      .eq('integration_id', integration.id)
-      .eq('status', 'active')
+      .from("sessions")
+      .select("*, agents!inner(*)")
+      .eq("contact_id", contact.id)
+      .eq("integration_id", integration.id)
+      .eq("status", "active")
       .single();
 
     let agent: Agent;
@@ -882,7 +886,7 @@ serve(async (req) => {
       agent = existingSession.agents;
       session = existingSession;
 
-      logger.info('Using existing session', {
+      logger.info("Using existing session", {
         ...logCtx,
         sessionId: session.id,
         agentId: agent.id,
@@ -895,23 +899,23 @@ serve(async (req) => {
       );
 
       if (!detectedAgent) {
-        logger.info('No agent triggered');
+        logger.info("No agent triggered");
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'No agent triggered',
+            message: "No agent triggered",
             elapsed_ms: Math.round(performance.now() - start),
           }),
           {
             status: 200,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { "Content-Type": "application/json" },
           },
         );
       }
 
       agent = detectedAgent;
 
-      logger.success('Agent detected', {
+      logger.success("Agent detected", {
         ...logCtx,
         data: { agentId: agent.id, agentName: agent.name },
       });
@@ -924,7 +928,7 @@ serve(async (req) => {
         integration.business_id,
       );
 
-      logger.success('Session created', { ...logCtx, sessionId: session.id });
+      logger.success("Session created", { ...logCtx, sessionId: session.id });
     }
 
     // Deal (apenas se agent tiver pipeline default ativo)
@@ -958,7 +962,7 @@ serve(async (req) => {
       conversationHistory: [],
     };
 
-    logger.info('Invoking process-message', {
+    logger.info("Invoking process-message", {
       ...logCtx,
       sessionId: session.id,
       agentId: agent.id,
@@ -966,9 +970,9 @@ serve(async (req) => {
 
     // Invoca process-message (async, não bloqueia)
     supabase.functions
-      .invoke('process-message', { body: context })
+      .invoke("process-message", { body: context })
       .catch((err) =>
-        logger.error('process-message invocation failed', {
+        logger.error("process-message invocation failed", {
           ...logCtx,
           error: err,
         })
@@ -976,7 +980,7 @@ serve(async (req) => {
 
     const elapsed = Math.round(performance.now() - start);
 
-    logger.success('Webhook processed', {
+    logger.success("Webhook processed", {
       ...logCtx,
       sessionId: session.id,
       durationMs: elapsed,
@@ -994,11 +998,11 @@ serve(async (req) => {
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   } catch (error) {
-    logger.error('Fatal error in receive-message', { error });
+    logger.error("Fatal error in receive-message", { error });
 
     return new Response(
       JSON.stringify({
@@ -1008,7 +1012,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   }

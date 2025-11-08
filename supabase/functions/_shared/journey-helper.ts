@@ -2,7 +2,7 @@
 // JOURNEY HELPER - Utilitários para sistema de journeys
 // =============================================================================
 
-import type { JourneyVariableContext } from '@/types';
+import type { JourneyVariableContext } from "@/types";
 
 // Tipos locais para metadata (evita dependências circulares)
 type ContactMetadata = Record<string, unknown>;
@@ -29,9 +29,9 @@ export function resolveVariables(
   return template.replace(/\{\{([^}]+)\}\}/g, (match, path) => {
     const value = path
       .trim()
-      .split('.')
+      .split(".")
       .reduce((obj: JourneyVariableContext | unknown, key: string): unknown => {
-        if (obj && typeof obj === 'object' && key in obj) {
+        if (obj && typeof obj === "object" && key in obj) {
           return (obj as Record<string, unknown>)[key];
         }
         return undefined;
@@ -57,10 +57,10 @@ export function resolveObjectVariables(
   const resolved: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(obj)) {
-    if (typeof value === 'string') {
+    if (typeof value === "string") {
       resolved[key] = resolveVariables(value, context);
     } else if (
-      typeof value === 'object' && value !== null && !Array.isArray(value)
+      typeof value === "object" && value !== null && !Array.isArray(value)
     ) {
       resolved[key] = resolveObjectVariables(
         value as Record<string, unknown>,
@@ -68,9 +68,9 @@ export function resolveObjectVariables(
       );
     } else if (Array.isArray(value)) {
       resolved[key] = value.map((item) =>
-        typeof item === 'string'
+        typeof item === "string"
           ? resolveVariables(item, context)
-          : typeof item === 'object' && item !== null
+          : typeof item === "object" && item !== null
           ? resolveObjectVariables(item as Record<string, unknown>, context)
           : item
       );
@@ -182,29 +182,29 @@ export function calculateScheduledTime(
   targetDate.setDate(targetDate.getDate() + day);
 
   // Parse time (HH:MM:SS)
-  const [hours, minutes, seconds = 0] = time.split(':').map(Number);
+  const [hours, minutes, seconds = 0] = time.split(":").map(Number);
 
   // Construir data/hora local no timezone especificado
   // Formato: YYYY-MM-DDTHH:mm:ss
   const localDateStr = `${targetDate.getFullYear()}-${
-    String(targetDate.getMonth() + 1).padStart(2, '0')
-  }-${String(targetDate.getDate()).padStart(2, '0')}T${String(hours).padStart(2, '0')}:${
-    String(minutes).padStart(2, '0')
-  }:${String(seconds).padStart(2, '0')}`;
+    String(targetDate.getMonth() + 1).padStart(2, "0")
+  }-${String(targetDate.getDate()).padStart(2, "0")}T${
+    String(hours).padStart(2, "0")
+  }:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 
   // Converter para UTC usando Intl API
   try {
     const localDate = new Date(localDateStr);
 
     // Criar formatter para o timezone
-    const formatter = new Intl.DateTimeFormat('en-US', {
+    const formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
       hour12: false,
     });
 
@@ -212,7 +212,7 @@ export function calculateScheduledTime(
     const parts = formatter.formatToParts(localDate);
     const dateObj: Record<string, string> = {};
     parts.forEach((part) => {
-      if (part.type !== 'literal') {
+      if (part.type !== "literal") {
         dateObj[part.type] = part.value;
       }
     });
@@ -248,13 +248,13 @@ export function validateVariables(
   const missingVars: Set<string> = new Set();
 
   function checkValue(value: unknown): void {
-    if (typeof value === 'string') {
+    if (typeof value === "string") {
       const matches = value.matchAll(/\{\{([^}]+)\}\}/g);
       for (const match of matches) {
         const path = match[1].trim();
-        const resolved = path.split('.').reduce(
+        const resolved = path.split(".").reduce(
           (obj: JourneyVariableContext | unknown, key: string): unknown =>
-            obj && typeof obj === 'object' && key in obj
+            obj && typeof obj === "object" && key in obj
               ? (obj as Record<string, unknown>)[key]
               : undefined,
           context as JourneyVariableContext | unknown,
@@ -263,7 +263,7 @@ export function validateVariables(
           missingVars.add(path);
         }
       }
-    } else if (typeof value === 'object' && value !== null) {
+    } else if (typeof value === "object" && value !== null) {
       if (Array.isArray(value)) {
         value.forEach(checkValue);
       } else {

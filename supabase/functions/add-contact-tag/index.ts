@@ -2,9 +2,13 @@
 // TOOL: add-contact-tag - Adiciona tag a um contato
 // =============================================================================
 
-import { serve } from 'std/http/server.ts';
-import { logger } from '../_shared/logger.ts';
-import { addContactTag, getContactTags, getOrCreateTag } from '../_shared/tags-helper.ts';
+import { serve } from "std/http/server.ts";
+import { logger } from "../_shared/logger.ts";
+import {
+  addContactTag,
+  getContactTags,
+  getOrCreateTag,
+} from "../_shared/tags-helper.ts";
 
 interface AddContactTagRequest {
   contact_id: string;
@@ -23,12 +27,13 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
         },
       });
     }
@@ -40,11 +45,11 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Missing required fields: contact_id, tag_name, business_id',
+          error: "Missing required fields: contact_id, tag_name, business_id",
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
@@ -55,7 +60,7 @@ serve(async (req) => {
       businessId: body.business_id,
     };
 
-    logger.info('Adding tag to contact', logCtx);
+    logger.info("Adding tag to contact", logCtx);
 
     // 1. Buscar ou criar tag
     const tag = await getOrCreateTag(
@@ -64,16 +69,16 @@ serve(async (req) => {
       body.options,
     );
 
-    logger.info('Tag resolved', { ...logCtx, data: { tagId: tag.id } });
+    logger.info("Tag resolved", { ...logCtx, data: { tagId: tag.id } });
 
     // 2. Adicionar tag ao contato
     await addContactTag(
       body.contact_id,
       tag.id,
-      body.added_by || 'system',
+      body.added_by || "system",
     );
 
-    logger.success('Tag added to contact', logCtx);
+    logger.success("Tag added to contact", logCtx);
 
     // 3. Buscar todas as tags atuais do contato
     const allTags = await getContactTags(body.contact_id);
@@ -100,13 +105,13 @@ serve(async (req) => {
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
-    logger.error('Failed to add tag', { error: errorMessage });
+    logger.error("Failed to add tag", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
@@ -116,7 +121,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   }

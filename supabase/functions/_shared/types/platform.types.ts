@@ -2,19 +2,19 @@
 // PLATFORM TYPES - Tipos relacionados a plataformas de mensageria
 // =============================================================================
 
-export type Platform = 'uazapi' | 'z-api' | 'evolution';
+export type Platform = "uazapi" | "z-api" | "evolution";
 
 export type MessageType =
-  | 'text'
-  | 'audio'
-  | 'image'
-  | 'video'
-  | 'document'
-  | 'sticker'
-  | 'location'
-  | 'contact';
+  | "text"
+  | "audio"
+  | "image"
+  | "video"
+  | "document"
+  | "sticker"
+  | "location"
+  | "contact";
 
-export type MessageDirection = 'incoming' | 'outgoing';
+export type MessageDirection = "incoming" | "outgoing";
 
 export type IntegrationCredentials = Record<string, unknown>;
 

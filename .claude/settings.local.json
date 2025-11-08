@@ -12,7 +12,9 @@
       "mcp__playwright__browser_click",
       "mcp__notion-pessoal__notion-update-page",
       "Bash(npm create:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "mcp__github__list_commits",
+      "Bash(gh run view:*)"
     ],
     "deny": [],
     "ask": []

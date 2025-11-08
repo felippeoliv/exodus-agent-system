@@ -8,19 +8,19 @@
  */
 export type JourneyActionType =
   // Comunicação
-  | 'send-message'
-  | 'http-request'
+  | "send-message"
+  | "http-request"
   // CRM
-  | 'add-contact-tag'
-  | 'save-contact-data'
-  | 'update-deal'
-  | 'get-contact-context'
+  | "add-contact-tag"
+  | "save-contact-data"
+  | "update-deal"
+  | "get-contact-context"
   // Journey Control
-  | 'start-journey'
-  | 'cancel-journey'
-  | 'pause-journey'
-  | 'resume-journey'
-  | 'get-journey-status';
+  | "start-journey"
+  | "cancel-journey"
+  | "pause-journey"
+  | "resume-journey"
+  | "get-journey-status";
 
 /**
  * AgentJourney: Sequência automatizada de ações (ex: "Onboarding 5 dias", "Follow-up Vendas")
@@ -32,16 +32,16 @@ export interface AgentJourney {
   name: string;
   description?: string;
   trigger_type:
-    | 'manual'
-    | 'tag_added'
-    | 'deal_stage_changed'
-    | 'qualification_status';
+    | "manual"
+    | "tag_added"
+    | "deal_stage_changed"
+    | "qualification_status";
   trigger_config?: Record<string, unknown>;
   behavior_config: {
     pause_on_reply?: boolean;
     cancel_on_keyword?: string | null;
   };
-  status: 'active' | 'inactive' | 'archived';
+  status: "active" | "inactive" | "archived";
   created_at: string;
   updated_at: string;
 }
@@ -78,7 +78,7 @@ export interface ContactJourney {
   contact_id: string;
   agent_id: string;
   journey_id: string;
-  status: 'scheduled' | 'active' | 'paused' | 'completed' | 'cancelled';
+  status: "scheduled" | "active" | "paused" | "completed" | "cancelled";
   current_step: number;
   scheduled_start_date?: string; // Data agendada para início (se status = scheduled)
   started_at: string;
@@ -103,10 +103,10 @@ export interface ScheduledAction {
   integration_id: string;
   deal_id?: string;
   contact_journey_id?: string;
-  type: 'journey' | 'one_off';
+  type: "journey" | "one_off";
   action_type: JourneyActionType;
   action_config: Record<string, unknown>;
-  status: 'pending' | 'sent' | 'failed' | 'cancelled';
+  status: "pending" | "sent" | "failed" | "cancelled";
   scheduled_for: string; // UTC timestamp
   sent_at?: string;
   error_message?: string;
@@ -128,7 +128,7 @@ export interface Prompt {
   content: string; // Template com variáveis {{contact.name}}, {{deal.value}}, etc
   model: string;
   temperature: number;
-  status: 'active' | 'inactive';
+  status: "active" | "inactive";
   created_at: string;
 }
 

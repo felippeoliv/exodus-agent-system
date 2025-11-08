@@ -3,12 +3,12 @@
 // =============================================================================
 // Deploy: 2025-11-07
 
-import { serve } from 'std/http/server.ts';
-import { logger } from '../_shared/logger.ts';
+import { serve } from "std/http/server.ts";
+import { logger } from "../_shared/logger.ts";
 
 interface HttpRequestPayload {
   url: string;
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   headers?: Record<string, string>;
   body?: Record<string, unknown> | string;
   timeout?: number; // ms, default 30000
@@ -19,12 +19,13 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
         },
       });
     }
@@ -36,16 +37,16 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Missing required field: url',
+          error: "Missing required field: url",
         }),
         {
           status: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
-    const method = payload.method || 'POST';
+    const method = payload.method || "POST";
     const timeout = payload.timeout || 30000;
 
     const logCtx = {
@@ -55,11 +56,11 @@ serve(async (req) => {
       },
     };
 
-    logger.info('Making HTTP request', logCtx);
+    logger.info("Making HTTP request", logCtx);
 
     // Preparar request
     const headers: HeadersInit = {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
       ...payload.headers,
     };
 
@@ -70,8 +71,8 @@ serve(async (req) => {
     };
 
     // Adicionar body se não for GET
-    if (method !== 'GET' && payload.body) {
-      requestOptions.body = typeof payload.body === 'string'
+    if (method !== "GET" && payload.body) {
+      requestOptions.body = typeof payload.body === "string"
         ? payload.body
         : JSON.stringify(payload.body);
     }
@@ -91,7 +92,7 @@ serve(async (req) => {
     const elapsed = Math.round(performance.now() - start);
 
     if (response.ok) {
-      logger.success('HTTP request successful', {
+      logger.success("HTTP request successful", {
         data: {
           ...logCtx.data,
           statusCode: response.status,
@@ -99,7 +100,7 @@ serve(async (req) => {
         },
       });
     } else {
-      logger.warn('HTTP request returned error status', {
+      logger.warn("HTTP request returned error status", {
         data: {
           ...logCtx.data,
           statusCode: response.status,
@@ -114,43 +115,43 @@ serve(async (req) => {
         status_code: response.status,
         response: responseData,
         message: response.ok
-          ? 'Request completed successfully'
+          ? "Request completed successfully"
           : `Request failed with status ${response.status}`,
         elapsed_ms: elapsed,
       }),
       {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   } catch (error) {
     const elapsed = Math.round(performance.now() - start);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorName = error instanceof Error ? error.name : 'Unknown';
+    const errorName = error instanceof Error ? error.name : "Unknown";
     const errorStack = error instanceof Error ? error.stack : undefined;
 
     // Timeout error
-    if (errorName === 'TimeoutError' || errorName === 'AbortError') {
-      logger.error('HTTP request timeout', {
+    if (errorName === "TimeoutError" || errorName === "AbortError") {
+      logger.error("HTTP request timeout", {
         error: errorMessage,
         data: { elapsed },
       });
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Request timeout',
+          error: "Request timeout",
           message: `Request exceeded timeout limit`,
           elapsed_ms: elapsed,
         }),
         {
           status: 200, // 200 para journeys não retentarem timeout
-          headers: { 'Content-Type': 'application/json' },
+          headers: { "Content-Type": "application/json" },
         },
       );
     }
 
     // Outros erros
-    logger.error('HTTP request failed', {
+    logger.error("HTTP request failed", {
       error: errorMessage,
       data: { elapsed },
     });
@@ -164,7 +165,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       },
     );
   }

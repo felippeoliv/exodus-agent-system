@@ -34,9 +34,9 @@ export interface ChatAssignment {
   id: string;
   business_id: string;
   session_id: string;
-  recipient_type: 'agent' | 'user';
+  recipient_type: "agent" | "user";
   recipient_id: string;
-  sender_type?: 'agent' | 'user' | null;
+  sender_type?: "agent" | "user" | null;
   sender_id?: string | null;
   transfer_reason?: string | null;
   context_summary?: string | null;

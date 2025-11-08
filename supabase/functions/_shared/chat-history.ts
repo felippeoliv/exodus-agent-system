@@ -10,14 +10,14 @@
 // - Quando migrar pra Python/TS nativo, este helper se torna o ponto único de memória
 // - Pode evoluir pra suportar multiple prompts, RAG, context windows, etc
 
-import { supabase } from './supabase.ts';
-import { logger } from './logger.ts';
+import { supabase } from "./supabase.ts";
+import { logger } from "./logger.ts";
 
 /**
  * Formato do message JSONB em chat_histories (compatível com LangChain)
  */
 interface ChatHistoryMessage {
-  type: 'human' | 'ai'; // LangChain message types
+  type: "human" | "ai"; // LangChain message types
   data: {
     content: string; // Texto da mensagem
     additional_kwargs?: Record<string, unknown>; // Metadados extras
@@ -33,7 +33,7 @@ interface SaveToChatHistoryParams {
   contact_id: string;
   agent_id: string;
   integration_id: string;
-  direction: 'incoming' | 'outgoing';
+  direction: "incoming" | "outgoing";
   content: string; // Texto principal da mensagem
   metadata?: Record<string, unknown>; // Dados extras (journey_id, step_id, etc)
 }
@@ -76,27 +76,27 @@ export async function saveToChatHistory(
 
     // Validações
     if (!content?.trim()) {
-      logger.warn('Empty content, skipping chat_histories save', {
+      logger.warn("Empty content, skipping chat_histories save", {
         sessionId: session_id,
       });
-      return { success: false, error: 'Empty content' };
+      return { success: false, error: "Empty content" };
     }
 
     // Monta message JSONB compatível com LangChain
     const message: ChatHistoryMessage = {
-      type: direction === 'incoming' ? 'human' : 'ai',
+      type: direction === "incoming" ? "human" : "ai",
       data: {
         content: content.trim(),
         additional_kwargs: {
           ...metadata,
           saved_at: new Date().toISOString(),
-          source: metadata.source || 'system', // journey | manual | webhook
+          source: metadata.source || "system", // journey | manual | webhook
         },
       },
     };
 
     // Insere em chat_histories
-    const { error } = await supabase.from('chat_histories').insert({
+    const { error } = await supabase.from("chat_histories").insert({
       session_id,
       business_id,
       contact_id,
@@ -108,12 +108,12 @@ export async function saveToChatHistory(
 
     if (error) throw error;
 
-    logger.info('Message saved to chat_histories', {
+    logger.info("Message saved to chat_histories", {
       sessionId: session_id,
       data: {
         direction,
         messageType: message.type,
-        source: metadata.source || 'system',
+        source: metadata.source || "system",
         contentLength: content.length,
       },
     });
@@ -122,7 +122,7 @@ export async function saveToChatHistory(
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
 
-    logger.error('Failed to save to chat_histories', {
+    logger.error("Failed to save to chat_histories", {
       error: errorMessage,
       data: {
         session_id: params.session_id,
@@ -153,13 +153,13 @@ export async function getChatHistory(
   const { limit = 50, since } = options;
 
   let query = supabase
-    .from('chat_histories')
-    .select('message, created_at')
-    .eq('session_id', session_id)
-    .order('created_at', { ascending: true });
+    .from("chat_histories")
+    .select("message, created_at")
+    .eq("session_id", session_id)
+    .order("created_at", { ascending: true });
 
   if (since) {
-    query = query.gte('created_at', since);
+    query = query.gte("created_at", since);
   }
 
   if (limit) {
@@ -169,7 +169,7 @@ export async function getChatHistory(
   const { data, error } = await query;
 
   if (error) {
-    logger.error('Failed to get chat history', { error: error.message });
+    logger.error("Failed to get chat history", { error: error.message });
     return [];
   }
 
