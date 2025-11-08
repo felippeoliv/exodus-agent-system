@@ -140,8 +140,6 @@ export function buildVariableContext(params: {
     deal: params.deal
       ? {
         id: params.deal.id,
-        title: params.deal.title,
-        value: params.deal.value,
         status: params.deal.status,
         metadata: params.deal.metadata || {},
       }

@@ -45,11 +45,11 @@ serve(async (req) => {
         *,
         contacts(id, name, phone, email, metadata),
         agents(id, name),
-        deals(id, title, value, status, metadata),
+        deals(id, status, metadata),
         agent_journeys(id, name),
         sessions:contact_id(id, metadata)
       `)
-      .eq("status", "waiting")
+      .eq("status", "pending")
       .lte("scheduled_for", new Date().toISOString())
       .order("scheduled_for", { ascending: true })
       .limit(MAX_ACTIONS_PER_RUN);

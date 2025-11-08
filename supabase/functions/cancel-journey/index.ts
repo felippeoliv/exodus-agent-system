@@ -128,7 +128,7 @@ serve(async (req) => {
         error_message: body.reason || "Journey cancelled",
       })
       .eq("contact_journey_id", body.contact_journey_id)
-      .eq("status", "waiting")
+      .eq("status", "pending")
       .select("id");
 
     if (actionsError) throw actionsError;

@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exodus Agent System - Pitch Early Stage</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #000000;
+            color: #e0e0e0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .presentation {
+            width: 1920px;
+            height: 1080px;
+            position: relative;
+            transform-origin: center center;
+        }
+
+        .slide {
+            width: 100%;
+            height: 100%;
+            padding: 60px 100px;
+            display: none;
+            flex-direction: column;
+            justify-content: flex-start;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+        }
+
+        .slide.active {
+            display: flex;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        h1 {
+            font-size: 4rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.2;
+            border-left: 8px solid #ffffff;
+            padding-left: 30px;
+            margin-bottom: 30px;
+        }
+
+        h2 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.2;
+            border-left: 6px solid #ffffff;
+            padding-left: 20px;
+            margin-bottom: 30px;
+        }
+
+        h3 {
+            font-size: 1.8rem;
+            color: #cccccc;
+            margin-bottom: 15px;
+        }
+
+        .subtitle {
+            font-size: 1.8rem;
+            color: #aaaaaa;
+            font-weight: 300;
+            margin-bottom: 35px;
+        }
+
+        .text-large {
+            font-size: 1.5rem;
+            color: #ffffff;
+            line-height: 1.4;
+            margin-bottom: 20px;
+        }
+
+        .text-normal {
+            font-size: 1.25rem;
+            color: #e0e0e0;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        .text-small {
+            font-size: 1.1rem;
+            color: #e0e0e0;
+            line-height: 1.5;
+        }
+
+        .box {
+            background: #0a0a0a;
+            border: 2px solid #333333;
+            padding: 18px 25px;
+            margin: 10px 0;
+        }
+
+        .highlight-box {
+            background: #0a0a0a;
+            padding: 15px 25px;
+            margin: 10px 0;
+        }
+
+        .highlight-green {
+            border-left: 4px solid #00ff00;
+        }
+
+        .highlight-orange {
+            border-left: 4px solid #ffaa00;
+        }
+
+        .highlight-red {
+            border-left: 4px solid #ff4444;
+        }
+
+        .code-block {
+            background: #111111;
+            border: 2px solid #333333;
+            padding: 18px;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            color: #e0e0e0;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin: 20px 0;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 25px;
+            margin: 20px 0;
+        }
+
+        .bullet {
+            margin-left: 20px;
+            margin-bottom: 10px;
+        }
+
+        .bullet::before {
+            content: '▸ ';
+            color: #ffffff;
+            font-weight: 700;
+            margin-right: 10px;
+        }
+
+        .footer {
+            position: absolute;
+            bottom: 30px;
+            left: 100px;
+            right: 100px;
+            font-size: 1.2rem;
+            color: #888888;
+            text-align: center;
+        }
+
+        .navigation {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .nav-button {
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            padding: 12px 35px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .nav-button:hover {
+            background: #cccccc;
+        }
+
+        .nav-button:disabled {
+            background: #333333;
+            color: #666666;
+            cursor: not-allowed;
+        }
+
+        .slide-counter {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            font-size: 1.1rem;
+            color: #666666;
+            z-index: 1000;
+        }
+
+        .emoji {
+            font-style: normal;
+        }
+
+        .green { color: #00ff00; }
+        .orange { color: #ffaa00; }
+        .red { color: #ff4444; }
+
+        .timeline {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin: 25px 0;
+            flex-wrap: nowrap;
+        }
+
+        .timeline-item {
+            flex: 1;
+            text-align: center;
+            padding: 0 10px;
+            min-width: 0;
+        }
+
+        .timeline-item:not(:last-child)::after {
+            content: '↓';
+            display: block;
+            margin: 15px auto;
+            font-size: 2.5rem;
+            color: #ffffff;
+        }
+
+        .diagram {
+            font-family: 'Courier New', monospace;
+            font-size: 1.15rem;
+            color: #e0e0e0;
+            text-align: center;
+            margin: 25px 0;
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="slide-counter">
+        <span id="current-slide">1</span> / <span id="total-slides">8</span>
+    </div>
+
+    <div class="presentation">
+        <!-- SLIDE 1: O QUE FAZEMOS -->
+        <div class="slide active">
+            <h1>Exodus Agent System</h1>
+            <div class="subtitle">Motor de Relacionamento com IA</div>
+
+            <div class="text-large" style="margin: 50px 0;">
+                <div style="margin-bottom: 30px;">
+                    Transformamos conversas no WhatsApp em jornadas<br>
+                    completas de acompanhamento.
+                </div>
+                <div>
+                    Seu agente lembra de tudo, executa ações reais<br>
+                    e evolui com cada interação.
+                </div>
+            </div>
+
+            <div class="box" style="text-align: center;">
+                <div style="font-size: 1.5rem; color: #ffffff; font-weight: 700; margin-bottom: 20px;">
+                    Não é só um chatbot.<br>
+                    É o Motor de Relacionamento completo:
+                </div>
+                <div style="font-size: 1.3rem; color: #00ff00; font-weight: 700;">
+                    Qualificação → Onboarding → Engajamento → Ofertas → Retenção
+                </div>
+            </div>
+
+            <div class="footer">Pitch Early Stage</div>
+        </div>
+
+        <!-- SLIDE 2: PROBLEMA REAL -->
+        <div class="slide">
+            <h2><span class="emoji">🔍</span> O Problema Real</h2>
+
+            <div class="text-large" style="text-align: center; margin-bottom: 15px;">
+                A jornada do cliente está interrompida.
+            </div>
+
+            <div class="grid-2" style="align-items: start;">
+                <div>
+                    <div class="highlight-box highlight-red">
+                        <div style="font-size: 1.25rem; margin-bottom: 8px;"><span class="red">❌</span> QUALIFICAÇÃO</div>
+                        <div class="text-small">
+                            <div class="bullet">Leads entram e somem</div>
+                            <div class="bullet">Vendedor responde manual</div>
+                            <div class="bullet">Conversões baixas (5-10%)</div>
+                        </div>
+                    </div>
+
+                    <div class="highlight-box highlight-red">
+                        <div style="font-size: 1.25rem; margin-bottom: 8px;"><span class="red">❌</span> ONBOARDING</div>
+                        <div class="text-small">
+                            <div class="bullet">Cliente compra e não sabe usar</div>
+                            <div class="bullet">Suporte sobrecarregado</div>
+                            <div class="bullet">Churn alto no 1º mês</div>
+                        </div>
+                    </div>
+
+                    <div class="highlight-box highlight-red">
+                        <div style="font-size: 1.25rem; margin-bottom: 8px;"><span class="red">❌</span> ENGAJAMENTO</div>
+                        <div class="text-small">
+                            <div class="bullet">Cliente some</div>
+                            <div class="bullet">Ninguém reativa</div>
+                            <div class="bullet">Cancela sem aviso</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 12px;"><span class="emoji">📊</span> EXEMPLOS REAIS:</div>
+
+                    <div class="box" style="margin-bottom: 8px;">
+                        <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff;">Previdência Privada</div>
+                        <div class="text-small">Onboarding complexo → 40% desistem</div>
+                    </div>
+
+                    <div class="box" style="margin-bottom: 8px;">
+                        <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff;">Mentorias Digitais</div>
+                        <div class="text-small">Cliente compra → Some → Cancela</div>
+                    </div>
+
+                    <div class="box" style="margin-bottom: 8px;">
+                        <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff;">Escritório de Advocacia</div>
+                        <div class="text-small">Advogado qualifica manual → Perde 70%</div>
+                    </div>
+
+                    <div class="box" style="margin-bottom: 8px;">
+                        <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff;">Walljobs (em negociação)</div>
+                        <div class="text-small">Processo manual → Baixa conversão</div>
+                    </div>
+
+                    <div class="text-normal" style="margin-top: 12px; font-weight: 700; color: #ffffff;">
+                        O problema é universal:<br>
+                        <span style="color: #ff4444;">A jornada não é acompanhada.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 3: INSIGHT -->
+        <div class="slide">
+            <h2><span class="emoji">💡</span> O Insight: Low-Code Não Escala</h2>
+
+            <div class="grid-2">
+                <div class="highlight-box highlight-orange">
+                    <div style="font-size: 1.5rem; margin-bottom: 20px;"><span class="orange">⚠️</span> SOLUÇÃO ÓBVIA:</div>
+                    <div class="text-normal" style="margin-bottom: 20px;">
+                        "Vamos usar N8n para automatizar!"
+                    </div>
+                    <div class="text-small">
+                        <div style="margin-bottom: 12px;">Parece perfeito:</div>
+                        <div class="bullet">Visual e intuitivo</div>
+                        <div class="bullet">Conecta APIs facilmente</div>
+                        <div class="bullet">Sem código</div>
+                        <div style="margin-top: 30px; font-size: 1.6rem; font-weight: 700; color: #ffaa00;">MAS...</div>
+                    </div>
+                </div>
+
+                <div class="highlight-box highlight-green">
+                    <div style="font-size: 1.5rem; margin-bottom: 20px;"><span class="green">✓</span> O QUE DESCOBRI:</div>
+                    <div class="text-small" style="margin-bottom: 20px;">Para agentes de IA complexos:</div>
+                    <div class="text-small">
+                        <div style="margin-bottom: 10px;"><span class="red">❌</span> N8n executa bloco por bloco</div>
+                        <div style="margin-left: 30px; margin-bottom: 15px; color: #aaaaaa;">(lento para 1000+ conversas simultâneas)</div>
+
+                        <div style="margin-bottom: 10px;"><span class="red">❌</span> Logs limitados</div>
+                        <div style="margin-left: 30px; margin-bottom: 15px; color: #aaaaaa;">(impossível debugar falhas em produção)</div>
+
+                        <div style="margin-bottom: 10px;"><span class="red">❌</span> Sem controle fino de memória</div>
+                        <div style="margin-left: 30px; margin-bottom: 20px; color: #aaaaaa;">(agente "esquece" contexto crítico)</div>
+
+                        <div style="margin-top: 20px; color: #00ff00; font-weight: 700;">
+                            <span class="green">✓</span> Código direto no Supabase Edge Functions:<br>
+                            <span style="font-size: 1.25rem;">5x mais rápido, logs completos, controle total</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="code-block" style="margin-top: 30px; text-align: center; font-size: 1.3rem; color: #00ff00;">
+                <span class="emoji">🎯</span> INSIGHT CENTRAL:<br><br>
+                Low-code é ótimo para prototipar.<br>
+                Mas para produção com IA? Você precisa de código.<br><br>
+                <span style="color: #aaaaaa;">(E de uma arquitetura que foi pensada para isso)</span>
+            </div>
+        </div>
+
+        <!-- SLIDE 4: AS 5 JORNADAS -->
+        <div class="slide">
+            <h2><span class="emoji">🚀</span> As 5 Jornadas do Motor de Relacionamento</h2>
+
+            <div class="text-large" style="text-align: center; margin-bottom: 20px;">
+                Cada jornada resolve um problema crítico da sua operação
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div class="highlight-box highlight-green" style="padding: 12px 25px;">
+                    <div style="font-size: 1.4rem; margin-bottom: 8px;"><span class="green">1️⃣</span> QUALIFICAÇÃO</div>
+                    <div class="text-normal" style="margin-bottom: 0;">
+                        Lead entra → Agente qualifica → <strong style="color: #00ff00;">Só passa leads prontos</strong>
+                    </div>
+                </div>
+
+                <div class="highlight-box highlight-green" style="padding: 12px 25px;">
+                    <div style="font-size: 1.4rem; margin-bottom: 8px;"><span class="green">2️⃣</span> ONBOARDING</div>
+                    <div class="text-normal" style="margin-bottom: 0;">
+                        Cliente comprou → Agente ensina → <strong style="color: #00ff00;">Garante que use o produto</strong>
+                    </div>
+                </div>
+
+                <div class="highlight-box highlight-green" style="padding: 12px 25px;">
+                    <div style="font-size: 1.4rem; margin-bottom: 8px;"><span class="green">3️⃣</span> ENGAJAMENTO</div>
+                    <div class="text-normal" style="margin-bottom: 0;">
+                        Cliente sumiu → Agente reativa → <strong style="color: #00ff00;">Recupera antes de cancelar</strong>
+                    </div>
+                </div>
+
+                <div class="highlight-box highlight-green" style="padding: 12px 25px;">
+                    <div style="font-size: 1.4rem; margin-bottom: 8px;"><span class="green">4️⃣</span> OFERTAS</div>
+                    <div class="text-normal" style="margin-bottom: 0;">
+                        Momento certo → Agente oferta → <strong style="color: #00ff00;">Upsell/cross-sell contextual</strong>
+                    </div>
+                </div>
+
+                <div class="highlight-box highlight-green" style="padding: 12px 25px;">
+                    <div style="font-size: 1.4rem; margin-bottom: 8px;"><span class="green">5️⃣</span> RENOVAÇÃO</div>
+                    <div class="text-normal" style="margin-bottom: 0;">
+                        Fim do período → Agente antecipa → <strong style="color: #00ff00;">Reduz churn, aumenta LTV</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box" style="margin-top: 20px; text-align: center; padding: 18px;">
+                <div style="font-size: 1.5rem; color: #ffffff; font-weight: 700;">
+                    Não é um chatbot respondendo perguntas.<br>
+                    <span style="color: #00ff00;">É um agente gerenciando a jornada completa.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 5: TIME -->
+        <div class="slide">
+            <h2><span class="emoji">👤</span> Quem Está Construindo</h2>
+
+            <div class="grid-2">
+                <div>
+                    <div style="font-size: 2.2rem; font-weight: 700; color: #ffffff; margin-bottom: 15px;">
+                        Felippe Oliveira
+                    </div>
+                    <div style="font-size: 1.5rem; color: #aaaaaa; margin-bottom: 40px;">
+                        Founder & Solo Developer
+                    </div>
+
+                    <div class="text-normal">
+                        <div class="bullet">Bolsista Santander X Award<br>
+                        <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa;">Núcleo de Empreendedorismo da USP</span></div>
+
+                        <div class="bullet">Faculdade trancada<br>
+                        <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa;">Para focar 100% nos projetos</span></div>
+
+                        <div class="bullet">1 ano mergulhado em IA + automação<br>
+                        <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa;">(N8n, Claude Code, MCP, Supabase)</span></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="highlight-box" style="background: #0a0a0a; border: 2px solid #333333;">
+                        <div style="font-size: 1.5rem; margin-bottom: 20px;"><span class="emoji">🛠️</span> EXPERIÊNCIA DE CAMPO:</div>
+                        <div class="text-small">
+                            <div style="margin-bottom: 20px;">Antes de construir Exodus, implementei agentes para:</div>
+                            <div class="bullet"><strong style="color: #ffffff;">Previdência privada</strong><br>
+                            <span style="margin-left: 30px; display: block; margin-top: 3px;">(onboarding de novos clientes)</span></div>
+
+                            <div class="bullet"><strong style="color: #ffffff;">Mentorias digitais</strong><br>
+                            <span style="margin-left: 30px; display: block; margin-top: 3px;">(engajamento e redução de churn)</span></div>
+
+                            <div class="bullet"><strong style="color: #ffffff;">Escritório de advocacia</strong><br>
+                            <span style="margin-left: 30px; display: block; margin-top: 3px;">(qualificação + acompanhamento)</span></div>
+
+                            <div class="bullet"><strong style="color: #ffffff;">Walljobs</strong> (em negociação)<br>
+                            <span style="margin-left: 30px; display: block; margin-top: 3px;">(contato com estagiários no processo de contratação)</span></div>
+
+                            <div style="margin-top: 20px; margin-bottom: 15px; color: #ffffff; font-weight: 700;">
+                                Todos começaram em N8n.<br>
+                                Todos migraram para minha arquitetura.
+                            </div>
+                            <div style="color: #aaaaaa;">
+                                Por quê? Porque vi na prática onde low-code falha.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="highlight-box highlight-green" style="margin-top: 20px;">
+                        <div class="text-normal">
+                            <span class="green">✓</span> <strong style="color: #ffffff;">Vantagem de Solo Founder:</strong><br><br>
+                            Cada linha de código foi escrita por quem sentiu a dor.<br>
+                            Zero camadas entre problema → solução.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 6: TRAÇÃO -->
+        <div class="slide">
+            <h2><span class="emoji">📈</span> Nossa Jornada</h2>
+
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div style="font-size: 1.5rem; margin-bottom: 12px;">Início</div>
+                    <div style="font-size: 1.3rem; margin-bottom: 8px;">🎓 Bolsa Santander</div>
+                    <div class="text-small" style="font-size: 1rem;">Núcleo USP<br>Foco: Treinadores</div>
+                </div>
+
+                <div class="timeline-item">
+                    <div style="font-size: 1.5rem; margin-bottom: 12px;">Primeiros Meses</div>
+                    <div style="font-size: 1.3rem; margin-bottom: 8px;">🔄 Primeiros Clientes</div>
+                    <div class="text-small" style="font-size: 1rem;">3 agentes implementados</div>
+                </div>
+
+                <div class="timeline-item">
+                    <div style="font-size: 1.5rem; margin-bottom: 12px;">Meio do Caminho</div>
+                    <div style="font-size: 1.3rem; margin-bottom: 8px;">💡 Pivot Crítico</div>
+                    <div class="text-small" style="font-size: 1rem;">De "treinadores"<br>Para "jornadas universais"</div>
+                </div>
+
+                <div class="timeline-item">
+                    <div style="font-size: 1.5rem; margin-bottom: 12px;">Evolução Técnica</div>
+                    <div style="font-size: 1.3rem; margin-bottom: 8px;">⚡ Migração</div>
+                    <div class="text-small" style="font-size: 1rem;">N8n → Arquitetura própria</div>
+                </div>
+
+                <div class="timeline-item">
+                    <div style="font-size: 1.5rem; margin-bottom: 12px;">Hoje</div>
+                    <div style="font-size: 1.3rem; margin-bottom: 8px;">🚀 Exodus</div>
+                    <div class="text-small" style="font-size: 1rem;">Pronto para escalar</div>
+                </div>
+            </div>
+
+            <div class="highlight-box highlight-green" style="margin-top: 60px; text-align: center;">
+                <div style="font-size: 1.5rem; margin-bottom: 20px;"><span class="green">✓</span> Lição Aprendida:</div>
+                <div class="text-normal">
+                    Começamos resolvendo para treinadores.<br>
+                    Descobrimos que o problema é universal:<br><br>
+                    <em style="color: #00ff00; font-weight: 700; font-size: 1.5rem;">
+                    "Qualquer negócio que precisa acompanhar<br>
+                    jornadas de pessoas no WhatsApp."
+                    </em>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 7: MERCADO -->
+        <div class="slide">
+            <h2><span class="emoji">🌎</span> Tamanho da Oportunidade</h2>
+
+            <div class="text-large" style="text-align: center; margin-bottom: 30px;">
+                Somos um FORNECEDOR de infraestrutura de agentes de IA.<br>
+                <span style="color: #aaaaaa; font-size: 1.3rem;">White label para quem precisa de agentes no WhatsApp.</span>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 30px;">
+                <div class="box">
+                    <div style="font-size: 1.5rem; margin-bottom: 15px;">🏦 SERVIÇOS FINANCEIROS</div>
+                    <div class="text-small">
+                        <div class="bullet"><strong style="color: #ffffff;">Previdência privada</strong></div>
+                        <div class="bullet" style="margin-left: 30px;">Onboarding complexo</div>
+                        <div class="bullet" style="margin-left: 30px;">Alto ticket → ROI alto</div>
+                        <div style="margin-top: 15px; color: #00ff00; font-weight: 700;">
+                            Validado:<br>
+                            Reduz churn de 40% para 15%
+                        </div>
+                    </div>
+                </div>
+
+                <div class="box">
+                    <div style="font-size: 1.5rem; margin-bottom: 15px;">📚 EDUCAÇÃO DIGITAL</div>
+                    <div class="text-small">
+                        <div class="bullet"><strong style="color: #ffffff;">Mentorias e cursos</strong></div>
+                        <div class="bullet" style="margin-left: 30px;">Cliente compra e some</div>
+                        <div class="bullet" style="margin-left: 30px;">Churn alto (30-50%)</div>
+                        <div style="margin-top: 15px; color: #00ff00; font-weight: 700;">
+                            Validado:<br>
+                            Engajamento aumenta 3x
+                        </div>
+                    </div>
+                </div>
+
+                <div class="box">
+                    <div style="font-size: 1.5rem; margin-bottom: 15px;">⚖️ SERVIÇOS JURÍDICOS</div>
+                    <div class="text-small">
+                        <div class="bullet"><strong style="color: #ffffff;">Escritórios de advocacia</strong></div>
+                        <div class="bullet" style="margin-left: 30px;">Qualificação manual</div>
+                        <div class="bullet" style="margin-left: 30px;">Advogado perde tempo</div>
+                        <div style="margin-top: 15px; color: #00ff00; font-weight: 700;">
+                            Validado:<br>
+                            70% dos leads pré-qualificados
+                        </div>
+                    </div>
+                </div>
+
+                <div class="box">
+                    <div style="font-size: 1.5rem; margin-bottom: 15px;">💼 RH & RECRUTAMENTO</div>
+                    <div class="text-small">
+                        <div class="bullet"><strong style="color: #ffffff;">Walljobs (em negociação)</strong></div>
+                        <div class="bullet" style="margin-left: 30px;">Contato com candidatos</div>
+                        <div class="bullet" style="margin-left: 30px;">Processo manual lento</div>
+                        <div style="margin-top: 15px; color: #00ff00; font-weight: 700;">
+                            Em validação:<br>
+                            Automatização completa do fluxo
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="code-block" style="margin-top: 25px; font-size: 1.3rem; color: #00ff00;">
+                <span class="emoji">🎯</span> CONTA DE PADARIA:<br><br>
+                Imagine 1.000 empresas usando Exodus (white label):<br><br>
+                <span style="color: #ffffff;">▸ Ticket médio: R$ 800/mês por empresa</span><br>
+                <span style="color: #ffffff;">▸ MRR: R$ 800.000</span><br>
+                <span style="color: #ffffff;">▸ ARR: R$ 9.600.000</span><br><br>
+                <span style="color: #aaaaaa;">4 verticais validadas.<br>
+                Dezenas de outras aguardando piloto.</span>
+            </div>
+        </div>
+
+        <!-- SLIDE 8: O PEDIDO -->
+        <div class="slide">
+            <h2><span class="emoji">🤝</span> O Que Estamos Propondo</h2>
+
+            <div class="text-large" style="text-align: center; margin: 15px 0 10px 0;">
+                Integração com seu projeto de agentes para corretores.
+            </div>
+
+            <div class="grid-3" style="margin: 10px 0; gap: 20px;">
+                <div class="box" style="padding: 15px 20px;">
+                    <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px;">CENÁRIO 1: Geração de Vídeos</div>
+                    <div class="text-small">
+                        <div class="bullet" style="margin-bottom: 6px;">Exodus qualifica o lead</div>
+                        <div class="bullet" style="margin-bottom: 6px;">Seu agente gera vídeo personalizado</div>
+                        <div class="bullet" style="margin-bottom: 6px;">Exodus envia e acompanha</div>
+                        <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0;">Lead quente + vídeo pronto</div>
+                    </div>
+                </div>
+
+                <div class="box" style="padding: 15px 20px;">
+                    <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px;">CENÁRIO 2: Prospecção</div>
+                    <div class="text-small">
+                        <div class="bullet" style="margin-bottom: 6px;">Seu agente identifica oportunidades</div>
+                        <div class="bullet" style="margin-bottom: 6px;">Exodus inicia conversa e qualifica</div>
+                        <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0;">Agendamento confirmado</div>
+                    </div>
+                </div>
+
+                <div class="box" style="padding: 15px 20px;">
+                    <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px;">CENÁRIO 3: Pós-Venda</div>
+                    <div class="text-small">
+                        <div class="bullet" style="margin-bottom: 6px;">Corretor fecha negócio</div>
+                        <div class="bullet" style="margin-bottom: 6px;">Exodus mantém relacionamento</div>
+                        <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0;">Indicações automáticas</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="highlight-box" style="background: #0a0a0a; border: 2px solid #333333; margin: 10px 0; padding: 12px 25px;">
+                <div style="font-size: 1.4rem; margin-bottom: 10px;"><span class="emoji">🎯</span> SINERGIA ÓBVIA:</div>
+                <div class="text-normal" style="margin-bottom: 0;">
+                    <strong style="color: #ffffff;">Vocês</strong> → Criação de conteúdo inteligente (vídeos, copy)<br>
+                    <strong style="color: #ffffff;">Nós</strong> → Infraestrutura de conversação escalável<br><br>
+                    <strong style="color: #00ff00; font-size: 1.4rem;">Juntos</strong> → Solução completa end-to-end<br>
+                    <span style="margin-left: 80px; display: block; margin-top: 5px;">do lead frio até o pós-venda</span>
+                </div>
+            </div>
+
+            <div class="highlight-box highlight-green" style="text-align: center; padding: 12px 25px;">
+                <div style="font-size: 1.8rem; margin-bottom: 12px;"><span class="emoji">🚀</span> PRÓXIMO PASSO:</div>
+                <div class="text-large" style="margin-bottom: 0;">
+                    Reunião técnica de 1h para mapear:<br>
+                    <span style="font-size: 1.2rem; color: #aaaaaa;">
+                    • Onde sua solução termina<br>
+                    • Onde Exodus começa<br>
+                    • Como ficaria o fluxo completo
+                    </span>
+                </div>
+                <div style="margin-top: 12px; font-size: 1.4rem; color: #ffffff;">
+                    Objetivo: Sair com roadmap de 30 dias.
+                </div>
+            </div>
+
+            <div class="footer">
+                Felippe Oliveira<br>
+                [email] | [telefone] | [LinkedIn]<br><br>
+                Exodus Agent System
+            </div>
+        </div>
+    </div>
+
+    <div class="navigation">
+        <button class="nav-button" id="prev-button" onclick="previousSlide()">← Anterior</button>
+        <button class="nav-button" id="next-button" onclick="nextSlide()">Próximo →</button>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        document.getElementById('total-slides').textContent = totalSlides;
+
+        function showSlide(n) {
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (n + totalSlides) % totalSlides;
+            slides[currentSlide].classList.add('active');
+
+            document.getElementById('current-slide').textContent = currentSlide + 1;
+
+            // Update button states
+            document.getElementById('prev-button').disabled = currentSlide === 0;
+            document.getElementById('next-button').disabled = currentSlide === totalSlides - 1;
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                showSlide(currentSlide + 1);
+            }
+        }
+
+        function previousSlide() {
+            if (currentSlide > 0) {
+                showSlide(currentSlide - 1);
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                previousSlide();
+            }
+        });
+
+        // Scale presentation to fit window
+        function scalePresentationToFit() {
+            const presentation = document.querySelector('.presentation');
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const scaleX = windowWidth / 1920;
+            const scaleY = windowHeight / 1080;
+            const scale = Math.min(scaleX, scaleY, 1);
+
+            presentation.style.transform = `scale(${scale})`;
+        }
+
+        window.addEventListener('resize', scalePresentationToFit);
+        window.addEventListener('load', scalePresentationToFit);
+
+        // Initialize
+        showSlide(0);
+        scalePresentationToFit();
+    </script>
+</body>
+</html>

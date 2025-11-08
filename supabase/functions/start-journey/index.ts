@@ -206,7 +206,7 @@ serve(async (req) => {
         type: "journey" as const,
         action_type: step.action_type,
         action_config: step.action_config,
-        status: "waiting" as const,
+        status: "pending" as const,
         scheduled_for: scheduledFor,
         retry_count: 0,
       };
