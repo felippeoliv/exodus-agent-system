@@ -4,19 +4,19 @@
 
 // ==================== PLATFORM TYPES ====================
 
-export type Platform = "uazapi" | "z-api" | "evolution";
+export type Platform = 'uazapi' | 'z-api' | 'evolution';
 
 export type MessageType =
-  | "text"
-  | "audio"
-  | "image"
-  | "video"
-  | "document"
-  | "sticker"
-  | "location"
-  | "contact";
+  | 'text'
+  | 'audio'
+  | 'image'
+  | 'video'
+  | 'document'
+  | 'sticker'
+  | 'location'
+  | 'contact';
 
-export type MessageDirection = "incoming" | "outgoing";
+export type MessageDirection = 'incoming' | 'outgoing';
 
 // ==================== MESSAGE STRUCTURE ====================
 
@@ -85,7 +85,7 @@ export interface Agent {
   description?: string;
   status: string;
   buffer_time: number;
-  message_style: "split" | "full";
+  message_style: 'split' | 'full';
   voice_enabled: boolean;
   voice_id?: string;
   voice_settings?: VoiceSettings;
@@ -279,19 +279,19 @@ export interface ContactData {
  */
 export type JourneyActionType =
   // Comunicação
-  | "send-message"
-  | "http-request"
+  | 'send-message'
+  | 'http-request'
   // CRM
-  | "add-contact-tag"
-  | "save-contact-data"
-  | "update-deal"
-  | "get-contact-context"
+  | 'add-contact-tag'
+  | 'save-contact-data'
+  | 'update-deal'
+  | 'get-contact-context'
   // Journey Control
-  | "start-journey"
-  | "cancel-journey"
-  | "pause-journey"
-  | "resume-journey"
-  | "get-journey-status";
+  | 'start-journey'
+  | 'cancel-journey'
+  | 'pause-journey'
+  | 'resume-journey'
+  | 'get-journey-status';
 
 /**
  * JourneyTriggerConfig: Configuração de triggers de journey
@@ -313,16 +313,16 @@ export interface AgentJourney {
   name: string;
   description?: string;
   trigger_type:
-    | "manual"
-    | "tag_added"
-    | "deal_stage_changed"
-    | "qualification_status";
+    | 'manual'
+    | 'tag_added'
+    | 'deal_stage_changed'
+    | 'qualification_status';
   trigger_config?: JourneyTriggerConfig;
   behavior_config: {
     pause_on_reply?: boolean;
     cancel_on_keyword?: string | null;
   };
-  status: "active" | "inactive" | "archived";
+  status: 'active' | 'inactive' | 'archived';
   created_at: string;
   updated_at: string;
 }
@@ -405,7 +405,7 @@ export interface ContactJourney {
   contact_id: string;
   agent_id: string;
   journey_id: string;
-  status: "active" | "paused" | "completed" | "cancelled";
+  status: 'active' | 'paused' | 'completed' | 'cancelled';
   current_step: number;
   started_at: string;
   completed_at?: string;
@@ -429,10 +429,10 @@ export interface ScheduledAction {
   integration_id: string;
   deal_id?: string;
   contact_journey_id?: string;
-  type: "journey" | "one_off";
+  type: 'journey' | 'one_off';
   action_type: JourneyActionType;
   action_config: JourneyActionConfig;
-  status: "waiting" | "sent" | "failed" | "cancelled";
+  status: 'waiting' | 'sent' | 'failed' | 'cancelled';
   scheduled_for: string; // UTC timestamp
   sent_at?: string;
   error_message?: string;
@@ -454,7 +454,7 @@ export interface Prompt {
   content: string; // Template com variáveis {{contact.name}}, {{deal.value}}, etc
   model: string;
   temperature: number;
-  status: "active" | "inactive";
+  status: 'active' | 'inactive';
   created_at: string;
 }
 
@@ -503,7 +503,7 @@ export interface JourneyVariableContext {
  * ConversationHistoryItem: Item individual do histórico de conversa
  */
 export interface ConversationHistoryItem {
-  role: "assistant" | "user" | "system";
+  role: 'assistant' | 'user' | 'system';
   content: string;
   timestamp?: string;
   message_id?: string;
@@ -532,7 +532,7 @@ export interface BrainRequestContext {
  */
 export interface BrainResponse {
   fullResponse: string;
-  responseMode?: "text" | "audio" | "undefined";
+  responseMode?: 'text' | 'audio' | 'undefined';
   splitResponse?: string[];
 }
 
@@ -681,9 +681,9 @@ export interface ChatAssignment {
   id: string;
   business_id: string;
   session_id: string;
-  recipient_type: "agent" | "user";
+  recipient_type: 'agent' | 'user';
   recipient_id: string;
-  sender_type?: "agent" | "user" | null;
+  sender_type?: 'agent' | 'user' | null;
   sender_id?: string | null;
   transfer_reason?: string | null;
   context_summary?: string | null;

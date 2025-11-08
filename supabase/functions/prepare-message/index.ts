@@ -9,10 +9,10 @@
 // 5. Dispara send-message para cada parte
 // =============================================================================
 
-import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
-import type { PrepareMessagePayload } from "@/types";
+import { serve } from 'std/http/server.ts';
+import { logger } from '../_shared/logger.ts';
+import { supabase } from '../_shared/supabase.ts';
+import type { PrepareMessagePayload } from '@/types';
 
 // ==================== CONFIG ====================
 const MESSAGE_SPLIT_DELAY_MS = 1000; // Delay entre mensagens splitadas
@@ -26,18 +26,18 @@ function chooseOutputType(
   responseMode: string | undefined,
   currentOutputType: string,
 ): string {
-  const normalizedMode = responseMode === "undefined" ||
+  const normalizedMode = responseMode === 'undefined' ||
       responseMode === undefined ||
       responseMode === null ||
-      typeof responseMode === "undefined"
+      typeof responseMode === 'undefined'
     ? undefined
     : responseMode;
 
-  if (normalizedMode === "audio" || normalizedMode === "text") {
+  if (normalizedMode === 'audio' || normalizedMode === 'text') {
     return normalizedMode;
   }
 
-  return currentOutputType || "text";
+  return currentOutputType || 'text';
 }
 
 /**
@@ -46,13 +46,13 @@ function chooseOutputType(
 function determineSplitMessage(
   agentMessageStyle: string,
   splitResponse: string[],
-): "split" | "full" {
+): 'split' | 'full' {
   if (
-    agentMessageStyle === "split" && splitResponse && splitResponse.length > 1
+    agentMessageStyle === 'split' && splitResponse && splitResponse.length > 1
   ) {
-    return "split";
+    return 'split';
   }
-  return "full";
+  return 'full';
 }
 
 /**
@@ -69,22 +69,22 @@ async function generateAudioWithElevenLabs(
   },
 ): Promise<string | null> {
   try {
-    logger.info("Generating audio with ElevenLabs", logCtx);
+    logger.info('Generating audio with ElevenLabs', logCtx);
 
     // Busca integração ElevenLabs
     const elevenLabsIntegration = payload.allIntegrations?.find(
       (integration: { service: string; provider_type: string }) =>
-        integration.service === "elevenlabs" &&
-        integration.provider_type === "tts",
+        integration.service === 'elevenlabs' &&
+        integration.provider_type === 'tts',
     );
 
     if (!elevenLabsIntegration?.credentials?.api_key) {
-      logger.warn("ElevenLabs API key not found", logCtx);
+      logger.warn('ElevenLabs API key not found', logCtx);
       return null;
     }
 
     const apiKey = elevenLabsIntegration.credentials.api_key;
-    const voiceId = payload.agent?.voice_id || "kxr8w20Sxqozo3CRStJZ";
+    const voiceId = payload.agent?.voice_id || 'kxr8w20Sxqozo3CRStJZ';
     const voiceSettings = payload.agent?.voice_settings || {
       stability: 0.35,
       similarity_boost: 0.9,
@@ -92,40 +92,40 @@ async function generateAudioWithElevenLabs(
       use_speaker_boost: true,
     };
 
-    logger.debug("Calling ElevenLabs API", {
+    logger.debug('Calling ElevenLabs API', {
       ...logCtx,
       data: { voiceId, textLength: text.length },
     });
 
     // Chama API ElevenLabs
     const elevenLabsHeaders: HeadersInit = {
-      "xi-api-key": String(apiKey),
-      "Content-Type": "application/json",
+      'xi-api-key': String(apiKey),
+      'Content-Type': 'application/json',
     };
 
     const response = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
       {
-        method: "POST",
+        method: 'POST',
         headers: elevenLabsHeaders,
         body: JSON.stringify({
           text: text,
-          model_id: "eleven_multilingual_v2",
+          model_id: 'eleven_multilingual_v2',
           voice_settings: voiceSettings,
-          output_format: "mp3_44100_128",
+          output_format: 'mp3_44100_128',
         }),
       },
     );
 
     if (!response.ok) {
       const errorText = await response.text();
-      logger.error("ElevenLabs API failed", { ...logCtx, error: errorText });
+      logger.error('ElevenLabs API failed', { ...logCtx, error: errorText });
       return null;
     }
 
     const audioBlob = await response.blob();
 
-    logger.success("Audio generated", {
+    logger.success('Audio generated', {
       ...logCtx,
       data: { sizeBytes: audioBlob.size },
     });
@@ -136,36 +136,36 @@ async function generateAudioWithElevenLabs(
     const fileName = `${timestamp}_${sessionID}_ptt_guru`;
 
     const formData = new FormData();
-    formData.append("file", audioBlob, `${fileName}.mp3`);
-    formData.append("upload_preset", "nofb6egy");
-    formData.append("public_id", fileName);
+    formData.append('file', audioBlob, `${fileName}.mp3`);
+    formData.append('upload_preset', 'nofb6egy');
+    formData.append('public_id', fileName);
 
-    logger.debug("Uploading to Cloudinary", logCtx);
+    logger.debug('Uploading to Cloudinary', logCtx);
 
     const cloudinaryResponse = await fetch(
-      "https://api.cloudinary.com/v1_1/dv0nyhmmu/video/upload",
+      'https://api.cloudinary.com/v1_1/dv0nyhmmu/video/upload',
       {
-        method: "POST",
+        method: 'POST',
         body: formData,
       },
     );
 
     if (!cloudinaryResponse.ok) {
       const errorText = await cloudinaryResponse.text();
-      logger.error("Cloudinary upload failed", { ...logCtx, error: errorText });
+      logger.error('Cloudinary upload failed', { ...logCtx, error: errorText });
       return null;
     }
 
     const cloudinaryData = await cloudinaryResponse.json();
 
-    logger.success("Audio uploaded to Cloudinary", {
+    logger.success('Audio uploaded to Cloudinary', {
       ...logCtx,
       data: { url: cloudinaryData.secure_url },
     });
 
     return cloudinaryData.secure_url;
   } catch (error) {
-    logger.error("Audio generation failed", { ...logCtx, error });
+    logger.error('Audio generation failed', { ...logCtx, error });
     return null;
   }
 }
@@ -177,31 +177,30 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
+    if (req.method === 'OPTIONS') {
+      return new Response('ok', {
         headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
         },
       });
     }
 
     // Validação Content-Type
-    const contentType = req.headers.get("content-type");
-    if (!contentType?.includes("application/json")) {
-      logger.error("Invalid Content-Type", { data: { contentType } });
+    const contentType = req.headers.get('content-type');
+    if (!contentType?.includes('application/json')) {
+      logger.error('Invalid Content-Type', { data: { contentType } });
 
       return new Response(
         JSON.stringify({
           success: false,
-          error: "INVALID_CONTENT_TYPE",
-          message: "Content-Type must be application/json",
+          error: 'INVALID_CONTENT_TYPE',
+          message: 'Content-Type must be application/json',
         }),
         {
           status: 400,
-          headers: { "Content-Type": "application/json" },
+          headers: { 'Content-Type': 'application/json' },
         },
       );
     }
@@ -211,36 +210,34 @@ serve(async (req) => {
     try {
       const text = await req.text();
       if (!text || text.trim().length === 0) {
-        logger.error("Empty request body");
+        logger.error('Empty request body');
 
         return new Response(
           JSON.stringify({
             success: false,
-            error: "EMPTY_BODY",
-            message: "Request body cannot be empty",
+            error: 'EMPTY_BODY',
+            message: 'Request body cannot be empty',
           }),
           {
             status: 400,
-            headers: { "Content-Type": "application/json" },
+            headers: { 'Content-Type': 'application/json' },
           },
         );
       }
       payload = JSON.parse(text);
     } catch (parseError) {
-      const errorMessage = parseError instanceof Error
-        ? parseError.message
-        : String(parseError);
-      logger.error("JSON parse failed", { error: errorMessage });
+      const errorMessage = parseError instanceof Error ? parseError.message : String(parseError);
+      logger.error('JSON parse failed', { error: errorMessage });
 
       return new Response(
         JSON.stringify({
           success: false,
-          error: "INVALID_JSON",
+          error: 'INVALID_JSON',
           message: `Failed to parse JSON: ${errorMessage}`,
         }),
         {
           status: 400,
-          headers: { "Content-Type": "application/json" },
+          headers: { 'Content-Type': 'application/json' },
         },
       );
     }
@@ -248,13 +245,13 @@ serve(async (req) => {
     const logCtx = {
       businessId: payload.contact?.business_id,
       sessionId: payload.session?.id,
-      platform: payload.platform?.provider_type || "unknown",
+      platform: payload.platform?.provider_type || 'unknown',
       data: {
         contactPhone: payload.contact?.phone,
       },
     };
 
-    logger.info("Preparing message from brain response", {
+    logger.info('Preparing message from brain response', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -266,19 +263,19 @@ serve(async (req) => {
 
     // Validação
     if (!payload.response || !payload.response.fullResponse) {
-      throw new Error("Invalid payload: missing response.fullResponse");
+      throw new Error('Invalid payload: missing response.fullResponse');
     }
 
     // Buscar todas as integrações do business (para ElevenLabs, etc)
     const { data: allIntegrations } = await supabase
-      .from("integrations")
-      .select("*")
-      .eq("business_id", payload.contact.business_id)
-      .eq("status", "active");
+      .from('integrations')
+      .select('*')
+      .eq('business_id', payload.contact.business_id)
+      .eq('status', 'active');
 
     payload.allIntegrations = allIntegrations || [];
 
-    logger.debug("Integrations loaded", {
+    logger.debug('Integrations loaded', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -294,7 +291,7 @@ serve(async (req) => {
       currentOutputType,
     );
 
-    logger.info("Output type determined", {
+    logger.info('Output type determined', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -305,17 +302,17 @@ serve(async (req) => {
     });
 
     // STEP 2: Gerar áudio se necessário
-    let audioUrl = "";
-    if (finalOutputType === "audio") {
+    let audioUrl = '';
+    if (finalOutputType === 'audio') {
       audioUrl = await generateAudioWithElevenLabs(
         payload.response.fullResponse,
         payload,
         logCtx,
-      ) || "";
+      ) || '';
 
       if (!audioUrl) {
-        logger.warn("Audio generation failed, falling back to text", logCtx);
-        finalOutputType = "text";
+        logger.warn('Audio generation failed, falling back to text', logCtx);
+        finalOutputType = 'text';
       }
     }
 
@@ -325,7 +322,7 @@ serve(async (req) => {
       payload.response.splitResponse || [],
     );
 
-    logger.info("Split message type determined", {
+    logger.info('Split message type determined', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -356,18 +353,18 @@ serve(async (req) => {
         preparedAt: new Date().toISOString(),
         iaResponse: payload.response,
         audioGenerated: !!audioUrl,
-        source: "prepare_message",
+        source: 'prepare_message',
       },
     };
 
     // STEP 5: Invocar send-message (fire-and-forget)
-    logger.info("Dispatching to send-message (fire-and-forget)", logCtx);
+    logger.info('Dispatching to send-message (fire-and-forget)', logCtx);
 
     let messagesToSend = 0;
 
     // Se for mensagem splitada
     if (
-      splitMessageType === "split" &&
+      splitMessageType === 'split' &&
       Array.isArray(payload.response.splitResponse) &&
       payload.response.splitResponse.length > 1
     ) {
@@ -377,7 +374,7 @@ serve(async (req) => {
       const splitGroupId = crypto.randomUUID();
       messagesToSend = validParts.length;
 
-      logger.info("Sending split messages (fire-and-forget)", {
+      logger.info('Sending split messages (fire-and-forget)', {
         ...logCtx,
         data: {
           ...logCtx.data,
@@ -390,12 +387,11 @@ serve(async (req) => {
       (async () => {
         for (let index = 0; index < validParts.length; index++) {
           const part = validParts[index];
-          let partAudioUrl = "";
+          let partAudioUrl = '';
 
           // Gera áudio para cada parte se necessário
-          if (finalOutputType === "audio") {
-            partAudioUrl =
-              await generateAudioWithElevenLabs(part, payload, logCtx) || "";
+          if (finalOutputType === 'audio') {
+            partAudioUrl = await generateAudioWithElevenLabs(part, payload, logCtx) || '';
           }
 
           const partMessage = {
@@ -421,7 +417,7 @@ serve(async (req) => {
 
           // Fire-and-forget
           supabase.functions
-            .invoke("send-message", { body: partMessage })
+            .invoke('send-message', { body: partMessage })
             .then(({ error }) => {
               if (error) {
                 logger.error(`Part ${index + 1} failed`, { ...logCtx, error });
@@ -429,25 +425,21 @@ serve(async (req) => {
                 logger.success(`Part ${index + 1} dispatched`, logCtx);
               }
             })
-            .catch((err) =>
-              logger.error(`Part ${index + 1} error`, { ...logCtx, error: err })
-            );
+            .catch((err) => logger.error(`Part ${index + 1} error`, { ...logCtx, error: err }));
 
           // Delay entre mensagens (exceto na última)
           if (index < validParts.length - 1) {
-            await new Promise((resolve) =>
-              setTimeout(resolve, MESSAGE_SPLIT_DELAY_MS)
-            );
+            await new Promise((resolve) => setTimeout(resolve, MESSAGE_SPLIT_DELAY_MS));
           }
         }
       })();
     } else {
       // Envia mensagem completa (fire-and-forget)
       messagesToSend = 1;
-      logger.info("Sending complete message (fire-and-forget)", logCtx);
+      logger.info('Sending complete message (fire-and-forget)', logCtx);
 
       supabase.functions
-        .invoke("send-message", {
+        .invoke('send-message', {
           body: {
             ...baseMessage,
             metadata: {
@@ -458,19 +450,17 @@ serve(async (req) => {
         })
         .then(({ error }) => {
           if (error) {
-            logger.error("Complete message failed", { ...logCtx, error });
+            logger.error('Complete message failed', { ...logCtx, error });
           } else {
-            logger.success("Complete message dispatched", logCtx);
+            logger.success('Complete message dispatched', logCtx);
           }
         })
-        .catch((err) =>
-          logger.error("Complete message error", { ...logCtx, error: err })
-        );
+        .catch((err) => logger.error('Complete message error', { ...logCtx, error: err }));
     }
 
     const elapsed = Math.round(performance.now() - start);
 
-    logger.success("Prepare-message completed", {
+    logger.success('Prepare-message completed', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -482,7 +472,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Message prepared and dispatched (fire-and-forget)",
+        message: 'Message prepared and dispatched (fire-and-forget)',
         session_id: payload.session?.id,
         split_mode: splitMessageType,
         audio_generated: !!audioUrl,
@@ -492,26 +482,26 @@ serve(async (req) => {
       {
         status: 200,
         headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
         },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    logger.error("Prepare-message failed", { error: errorMessage });
+    logger.error('Prepare-message failed', { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
-        error: "PREPARE_MESSAGE_ERROR",
+        error: 'PREPARE_MESSAGE_ERROR',
         message: errorMessage,
       }),
       {
         status: 500,
         headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
         },
       },
     );

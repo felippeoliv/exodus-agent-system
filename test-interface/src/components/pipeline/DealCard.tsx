@@ -1,4 +1,4 @@
-import type { Deal, Contact } from '../../types';
+import type { Contact, Deal } from '../../types';
 import './DealCard.css';
 
 interface Props {
@@ -24,24 +24,22 @@ export default function DealCard({ deal, contact }: Props) {
   }
 
   return (
-    <div className="deal-card">
-      <div className="deal-contact">
+    <div className='deal-card'>
+      <div className='deal-contact'>
         {contact?.name || contact?.phone || 'Unknown Contact'}
       </div>
 
-      {contact?.phone && (
-        <div className="deal-phone">{contact.phone}</div>
-      )}
+      {contact?.phone && <div className='deal-phone'>{contact.phone}</div>}
 
       {deal.qualification_summary && (
-        <div className="deal-summary">{deal.qualification_summary}</div>
+        <div className='deal-summary'>{deal.qualification_summary}</div>
       )}
 
-      <div className="deal-meta">
+      <div className='deal-meta'>
         <span className={`deal-status ${getQualificationClass()}`}>
           {deal.qualification_status}
         </span>
-        <span className="deal-date">{formatDate(deal.created_at)}</span>
+        <span className='deal-date'>{formatDate(deal.created_at)}</span>
       </div>
     </div>
   );

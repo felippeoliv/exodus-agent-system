@@ -4,17 +4,14 @@
 // Executado via Supabase Cron Job a cada 1 minuto
 // Busca scheduled_actions prontas para executar e chama as tools correspondentes
 
-import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
-import {
-  buildVariableContext,
-  resolveObjectVariables,
-} from "../_shared/journey-helper.ts";
+import { serve } from 'std/http/server.ts';
+import { logger } from '../_shared/logger.ts';
+import { supabase } from '../_shared/supabase.ts';
+import { buildVariableContext, resolveObjectVariables } from '../_shared/journey-helper.ts';
 import type {
   JourneyActionType as _JourneyActionType,
   ScheduledAction as _ScheduledAction,
-} from "@/types";
+} from '@/types';
 
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;
@@ -25,22 +22,21 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
+    if (req.method === 'OPTIONS') {
+      return new Response('ok', {
         headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
         },
       });
     }
 
-    logger.info("Starting scheduled actions processor");
+    logger.info('Starting scheduled actions processor');
 
     // 1. Buscar actions prontas para executar
     const { data: actions, error: fetchError } = await supabase
-      .from("scheduled_actions")
+      .from('scheduled_actions')
       .select(`
         *,
         contacts(id, name, phone, email, metadata),
@@ -49,24 +45,24 @@ serve(async (req) => {
         agent_journeys(id, name),
         sessions:contact_id(id, metadata)
       `)
-      .eq("status", "pending")
-      .lte("scheduled_for", new Date().toISOString())
-      .order("scheduled_for", { ascending: true })
+      .eq('status', 'pending')
+      .lte('scheduled_for', new Date().toISOString())
+      .order('scheduled_for', { ascending: true })
       .limit(MAX_ACTIONS_PER_RUN);
 
     if (fetchError) throw fetchError;
 
     if (!actions || actions.length === 0) {
-      logger.info("No scheduled actions to process");
+      logger.info('No scheduled actions to process');
       return new Response(
         JSON.stringify({
           success: true,
           processed: 0,
-          message: "No actions pending",
+          message: 'No actions pending',
         }),
         {
           status: 200,
-          headers: { "Content-Type": "application/json" },
+          headers: { 'Content-Type': 'application/json' },
         },
       );
     }
@@ -91,17 +87,17 @@ serve(async (req) => {
       };
 
       try {
-        logger.info("Processing scheduled action", logCtx);
+        logger.info('Processing scheduled action', logCtx);
 
         // Construir contexto de variáveis
         const context = buildVariableContext({
           contact: action.contacts ||
-            { id: action.contact_id, phone: "", metadata: {} },
-          agent: action.agents || { id: action.agent_id, name: "Unknown" },
+            { id: action.contact_id, phone: '', metadata: {} },
+          agent: action.agents || { id: action.agent_id, name: 'Unknown' },
           business: {
             id: (action.contacts as { business_id?: string } | null)
-              ?.business_id || "",
-            name: "",
+              ?.business_id || '',
+            name: '',
           },
           deal: action.deals || null,
           journey: action.agent_journeys
@@ -116,7 +112,7 @@ serve(async (req) => {
           context,
         );
 
-        logger.info("Calling tool", {
+        logger.info('Calling tool', {
           ...logCtx,
           data: {
             ...logCtx.data,
@@ -146,34 +142,34 @@ serve(async (req) => {
 
         // Verificar sucesso
         if (toolData?.success === false) {
-          throw new Error(toolData.error || "Tool returned success=false");
+          throw new Error(toolData.error || 'Tool returned success=false');
         }
 
         // Marcar como sent
         await supabase
-          .from("scheduled_actions")
+          .from('scheduled_actions')
           .update({
-            status: "sent",
+            status: 'sent',
             sent_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           })
-          .eq("id", action.id);
+          .eq('id', action.id);
 
         // Atualizar current_step em contact_journey
         if (action.contact_journey_id) {
           await supabase
-            .from("contact_journeys")
+            .from('contact_journeys')
             .update({
-              current_step: supabase.rpc("increment_step", {
+              current_step: supabase.rpc('increment_step', {
                 journey_id: action.contact_journey_id,
               }),
               updated_at: new Date().toISOString(),
             })
-            .eq("id", action.contact_journey_id);
+            .eq('id', action.contact_journey_id);
         }
 
         const elapsed = Math.round(performance.now() - actionStart);
-        logger.success("Action executed successfully", {
+        logger.success('Action executed successfully', {
           ...logCtx,
           data: {
             ...logCtx.data,
@@ -183,10 +179,8 @@ serve(async (req) => {
         results.success++;
       } catch (error) {
         const elapsed = Math.round(performance.now() - actionStart);
-        const errorMessage = error instanceof Error
-          ? error.message
-          : String(error);
-        logger.error("Action execution failed", {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        logger.error('Action execution failed', {
           ...logCtx,
           error: errorMessage,
           data: {
@@ -205,16 +199,16 @@ serve(async (req) => {
           const nextRetryTime = new Date(Date.now() + retryDelay).toISOString();
 
           await supabase
-            .from("scheduled_actions")
+            .from('scheduled_actions')
             .update({
               retry_count: currentRetry + 1,
               scheduled_for: nextRetryTime,
               error_message: errorMessage,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", action.id);
+            .eq('id', action.id);
 
-          logger.info("Action scheduled for retry", {
+          logger.info('Action scheduled for retry', {
             ...logCtx,
             data: {
               ...logCtx.data,
@@ -226,15 +220,15 @@ serve(async (req) => {
         } else {
           // Max retries atingido, marcar como failed
           await supabase
-            .from("scheduled_actions")
+            .from('scheduled_actions')
             .update({
-              status: "failed",
+              status: 'failed',
               error_message: `Max retries exceeded: ${errorMessage}`,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", action.id);
+            .eq('id', action.id);
 
-          logger.error("Action failed permanently", {
+          logger.error('Action failed permanently', {
             ...logCtx,
             data: {
               ...logCtx.data,
@@ -248,7 +242,7 @@ serve(async (req) => {
 
     const totalElapsed = Math.round(performance.now() - startTime);
 
-    logger.success("Scheduled actions processing complete", {
+    logger.success('Scheduled actions processing complete', {
       data: {
         ...results,
         total: actions.length,
@@ -265,14 +259,14 @@ serve(async (req) => {
       }),
       {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { 'Content-Type': 'application/json' },
       },
     );
   } catch (error) {
     const elapsed = Math.round(performance.now() - startTime);
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
-    logger.error("Scheduled actions processor failed", {
+    logger.error('Scheduled actions processor failed', {
       error: errorMessage,
       data: {
         elapsed,
@@ -288,7 +282,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { "Content-Type": "application/json" },
+        headers: { 'Content-Type': 'application/json' },
       },
     );
   }

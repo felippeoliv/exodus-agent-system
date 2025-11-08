@@ -254,8 +254,8 @@ export default function ChatView() {
 
   if (loading) {
     return (
-      <div className="loading">
-        <div className="spinner"></div>
+      <div className='loading'>
+        <div className='spinner'></div>
         <p>Loading agents...</p>
       </div>
     );
@@ -263,7 +263,7 @@ export default function ChatView() {
 
   return (
     <>
-      <div className="chat-container">
+      <div className='chat-container'>
         <ContactSidebar
           agents={agents}
           contacts={contacts}

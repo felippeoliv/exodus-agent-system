@@ -1,7 +1,7 @@
 .chat-area {
   background: white;
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -70,7 +70,7 @@
 }
 
 .message.outgoing .message-bubble {
-  background: #DCF8C6;
+  background: #dcf8c6;
   border-bottom-right-radius: 2px;
 }
 

@@ -2,7 +2,7 @@
 // SESSION TYPES - Tipos relacionados a sessões
 // =============================================================================
 
-import type { Agent } from "./agent.types.ts";
+import type { Agent } from './agent.types.ts';
 
 export interface Session {
   id: string;

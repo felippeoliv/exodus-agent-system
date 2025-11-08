@@ -1,4 +1,4 @@
-import type { Pipeline, Stage, Deal, Contact } from '../../types';
+import type { Contact, Deal, Pipeline, Stage } from '../../types';
 import DealCard from './DealCard';
 import './PipelineBoard.css';
 
@@ -11,7 +11,7 @@ interface Props {
 
 export default function PipelineBoard({ pipeline, stages, deals, contacts }: Props) {
   function getDealsForStage(stageId: string) {
-    return deals.filter(deal => deal.stage_id === stageId);
+    return deals.filter((deal) => deal.stage_id === stageId);
   }
 
   if (stages.length === 0) {
@@ -19,28 +19,24 @@ export default function PipelineBoard({ pipeline, stages, deals, contacts }: Pro
   }
 
   return (
-    <div className="pipeline-section">
-      <h3 className="pipeline-title">{pipeline.name}</h3>
-      {pipeline.description && (
-        <p className="pipeline-description">{pipeline.description}</p>
-      )}
+    <div className='pipeline-section'>
+      <h3 className='pipeline-title'>{pipeline.name}</h3>
+      {pipeline.description && <p className='pipeline-description'>{pipeline.description}</p>}
 
-      <div className="pipeline-board">
-        {stages.map(stage => {
+      <div className='pipeline-board'>
+        {stages.map((stage) => {
           const stageDeals = getDealsForStage(stage.id);
 
           return (
-            <div key={stage.id} className="pipeline-column">
-              <div className="column-header">
-                <span className="column-title">{stage.name}</span>
-                <span className="column-count">{stageDeals.length}</span>
+            <div key={stage.id} className='pipeline-column'>
+              <div className='column-header'>
+                <span className='column-title'>{stage.name}</span>
+                <span className='column-count'>{stageDeals.length}</span>
               </div>
 
-              <div className="deals-list">
-                {stageDeals.length === 0 ? (
-                  <div className="empty-column">No deals</div>
-                ) : (
-                  stageDeals.map(deal => (
+              <div className='deals-list'>
+                {stageDeals.length === 0 ? <div className='empty-column'>No deals</div> : (
+                  stageDeals.map((deal) => (
                     <DealCard
                       key={deal.id}
                       deal={deal}

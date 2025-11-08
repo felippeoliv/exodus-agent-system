@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "13.0.5";
+    PostgrestVersion: '13.0.5';
   };
   public: {
     Tables: {
@@ -41,18 +41,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agent_integrations_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'agent_integrations_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "agent_integrations_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'agent_integrations_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -95,18 +95,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agent_journey_steps_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'agent_journey_steps_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "agent_journey_steps_journey_id_fkey";
-            columns: ["journey_id"];
+            foreignKeyName: 'agent_journey_steps_journey_id_fkey';
+            columns: ['journey_id'];
             isOneToOne: false;
-            referencedRelation: "agent_journeys";
-            referencedColumns: ["id"];
+            referencedRelation: 'agent_journeys';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -149,11 +149,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agent_journeys_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'agent_journeys_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -187,18 +187,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agent_pipelines_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'agent_pipelines_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "agent_pipelines_pipeline_id_fkey";
-            columns: ["pipeline_id"];
+            foreignKeyName: 'agent_pipelines_pipeline_id_fkey';
+            columns: ['pipeline_id'];
             isOneToOne: false;
-            referencedRelation: "pipelines";
-            referencedColumns: ["id"];
+            referencedRelation: 'pipelines';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -256,11 +256,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "agents_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'agents_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -333,18 +333,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "chat_assignments_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'chat_assignments_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "chat_assignments_session_id_fkey";
-            columns: ["session_id"];
+            foreignKeyName: 'chat_assignments_session_id_fkey';
+            columns: ['session_id'];
             isOneToOne: false;
-            referencedRelation: "sessions";
-            referencedColumns: ["id"];
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -384,39 +384,39 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "chat_histories_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'chat_histories_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "chat_histories_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'chat_histories_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "chat_histories_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'chat_histories_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "chat_histories_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'chat_histories_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "chat_histories_session_id_fkey";
-            columns: ["session_id"];
+            foreignKeyName: 'chat_histories_session_id_fkey';
+            columns: ['session_id'];
             isOneToOne: false;
-            referencedRelation: "sessions";
-            referencedColumns: ["id"];
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -447,18 +447,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "contact_data_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'contact_data_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "contact_data_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'contact_data_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -510,25 +510,25 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "contact_journeys_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'contact_journeys_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "contact_journeys_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'contact_journeys_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "contact_journeys_journey_id_fkey";
-            columns: ["journey_id"];
+            foreignKeyName: 'contact_journeys_journey_id_fkey';
+            columns: ['journey_id'];
             isOneToOne: false;
-            referencedRelation: "agent_journeys";
-            referencedColumns: ["id"];
+            referencedRelation: 'agent_journeys';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -553,25 +553,25 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "contact_tags_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'contact_tags_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "contact_tags_tag_id_fkey";
-            columns: ["tag_id"];
+            foreignKeyName: 'contact_tags_tag_id_fkey';
+            columns: ['tag_id'];
             isOneToOne: false;
-            referencedRelation: "contacts_by_tag";
-            referencedColumns: ["tag_id"];
+            referencedRelation: 'contacts_by_tag';
+            referencedColumns: ['tag_id'];
           },
           {
-            foreignKeyName: "contact_tags_tag_id_fkey";
-            columns: ["tag_id"];
+            foreignKeyName: 'contact_tags_tag_id_fkey';
+            columns: ['tag_id'];
             isOneToOne: false;
-            referencedRelation: "tags";
-            referencedColumns: ["id"];
+            referencedRelation: 'tags';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -614,11 +614,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "contacts_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'contacts_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -670,39 +670,39 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "deals_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'deals_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "deals_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'deals_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "deals_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'deals_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "deals_pipeline_id_fkey";
-            columns: ["pipeline_id"];
+            foreignKeyName: 'deals_pipeline_id_fkey';
+            columns: ['pipeline_id'];
             isOneToOne: false;
-            referencedRelation: "pipelines";
-            referencedColumns: ["id"];
+            referencedRelation: 'pipelines';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "deals_stage_id_fkey";
-            columns: ["stage_id"];
+            foreignKeyName: 'deals_stage_id_fkey';
+            columns: ['stage_id'];
             isOneToOne: false;
-            referencedRelation: "stages";
-            referencedColumns: ["id"];
+            referencedRelation: 'stages';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -745,11 +745,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "integrations_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'integrations_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -834,39 +834,39 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "messages_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'messages_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "messages_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'messages_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "messages_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'messages_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "messages_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'messages_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "messages_session_id_fkey";
-            columns: ["session_id"];
+            foreignKeyName: 'messages_session_id_fkey';
+            columns: ['session_id'];
             isOneToOne: false;
-            referencedRelation: "sessions";
-            referencedColumns: ["id"];
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -894,11 +894,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "pipelines_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'pipelines_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -941,18 +941,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "prompts_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'prompts_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "prompts_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'prompts_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1019,53 +1019,53 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "scheduled_actions_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'scheduled_actions_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'scheduled_actions_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_contact_journey_id_fkey";
-            columns: ["contact_journey_id"];
+            foreignKeyName: 'scheduled_actions_contact_journey_id_fkey';
+            columns: ['contact_journey_id'];
             isOneToOne: false;
-            referencedRelation: "contact_journeys";
-            referencedColumns: ["id"];
+            referencedRelation: 'contact_journeys';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_deal_id_fkey";
-            columns: ["deal_id"];
+            foreignKeyName: 'scheduled_actions_deal_id_fkey';
+            columns: ['deal_id'];
             isOneToOne: false;
-            referencedRelation: "deals";
-            referencedColumns: ["id"];
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'scheduled_actions_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_journey_id_fkey";
-            columns: ["journey_id"];
+            foreignKeyName: 'scheduled_actions_journey_id_fkey';
+            columns: ['journey_id'];
             isOneToOne: false;
-            referencedRelation: "agent_journeys";
-            referencedColumns: ["id"];
+            referencedRelation: 'agent_journeys';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "scheduled_actions_step_id_fkey";
-            columns: ["step_id"];
+            foreignKeyName: 'scheduled_actions_step_id_fkey';
+            columns: ['step_id'];
             isOneToOne: false;
-            referencedRelation: "agent_journey_steps";
-            referencedColumns: ["id"];
+            referencedRelation: 'agent_journey_steps';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1105,32 +1105,32 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "sessions_agent_id_fkey";
-            columns: ["agent_id"];
+            foreignKeyName: 'sessions_agent_id_fkey';
+            columns: ['agent_id'];
             isOneToOne: false;
-            referencedRelation: "agents";
-            referencedColumns: ["id"];
+            referencedRelation: 'agents';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "sessions_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'sessions_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "sessions_contact_id_fkey";
-            columns: ["contact_id"];
+            foreignKeyName: 'sessions_contact_id_fkey';
+            columns: ['contact_id'];
             isOneToOne: false;
-            referencedRelation: "contacts";
-            referencedColumns: ["id"];
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
           },
           {
-            foreignKeyName: "sessions_integration_id_fkey";
-            columns: ["integration_id"];
+            foreignKeyName: 'sessions_integration_id_fkey';
+            columns: ['integration_id'];
             isOneToOne: false;
-            referencedRelation: "integrations";
-            referencedColumns: ["id"];
+            referencedRelation: 'integrations';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1158,11 +1158,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "stages_pipeline_id_fkey";
-            columns: ["pipeline_id"];
+            foreignKeyName: 'stages_pipeline_id_fkey';
+            columns: ['pipeline_id'];
             isOneToOne: false;
-            referencedRelation: "pipelines";
-            referencedColumns: ["id"];
+            referencedRelation: 'pipelines';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1202,11 +1202,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "tags_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'tags_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1225,11 +1225,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "tags_business_id_fkey";
-            columns: ["business_id"];
+            foreignKeyName: 'tags_business_id_fkey';
+            columns: ['business_id'];
             isOneToOne: false;
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
+            referencedRelation: 'businesses';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -1261,7 +1261,7 @@ export type Database = {
           migrated_tags: number;
         }[];
       };
-      unaccent: { Args: { "": string }; Returns: string };
+      unaccent: { Args: { '': string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;
@@ -1272,45 +1272,44 @@ export type Database = {
   };
 };
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>;
 
-type DefaultSchema =
-  DatabaseWithoutInternals[Extract<keyof Database, "public">];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   } ? keyof (
-      & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-        "Tables"
+      & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+        'Tables'
       ]
-      & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-        "Views"
+      & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+        'Views'
       ]
     )
     : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 } ? (
-    & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-      "Tables"
+    & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+      'Tables'
     ]
-    & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-      "Views"
+    & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+      'Views'
     ]
   )[TableName] extends {
     Row: infer R;
   } ? R
   : never
   : DefaultSchemaTableNameOrOptions extends keyof (
-    & DefaultSchema["Tables"]
-    & DefaultSchema["Views"]
+    & DefaultSchema['Tables']
+    & DefaultSchema['Views']
   ) ? (
-      & DefaultSchema["Tables"]
-      & DefaultSchema["Views"]
+      & DefaultSchema['Tables']
+      & DefaultSchema['Views']
     )[DefaultSchemaTableNameOrOptions] extends {
       Row: infer R;
     } ? R
@@ -1319,24 +1318,24 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
+    | keyof DefaultSchema['Tables']
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
-  } ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-      "Tables"
+  } ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+      'Tables'
     ]
     : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
-} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-    "Tables"
+} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+    'Tables'
   ][TableName] extends {
     Insert: infer I;
   } ? I
   : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
       Insert: infer I;
     } ? I
     : never
@@ -1344,24 +1343,24 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
+    | keyof DefaultSchema['Tables']
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
-  } ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-      "Tables"
+  } ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+      'Tables'
     ]
     : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
-} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]][
-    "Tables"
+} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']][
+    'Tables'
   ][TableName] extends {
     Update: infer U;
   } ? U
   : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
       Update: infer U;
     } ? U
     : never
@@ -1369,41 +1368,40 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
+    | keyof DefaultSchema['Enums']
     | { schema: keyof DatabaseWithoutInternals },
   EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
-  } ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]][
-      "Enums"
+  } ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']][
+      'Enums'
     ]
     : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
-} ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][
+} ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][
     EnumName
   ]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+    ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
   : never;
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
+    | keyof DefaultSchema['CompositeTypes']
     | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   } ? keyof DatabaseWithoutInternals[
-      PublicCompositeTypeNameOrOptions["schema"]
-    ]["CompositeTypes"]
+      PublicCompositeTypeNameOrOptions['schema']
+    ]['CompositeTypes']
     : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
-} ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]][
-    "CompositeTypes"
+} ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']][
+    'CompositeTypes'
   ][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends
-    keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+    ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
   : never;
 
 export const Constants = {

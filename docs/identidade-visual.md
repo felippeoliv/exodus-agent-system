@@ -9,12 +9,14 @@
 ## 🎨 Paleta de Cores
 
 ### Backgrounds
+
 - `#000000` - Preto puro (background principal)
 - `#0a0a0a` - Preto mais claro (boxes/containers)
 - `#111111` - Preto quase puro (code blocks)
 - `#1a1a1a` - Cinza escuríssimo (headers de tabelas)
 
 ### Texto
+
 - `#ffffff` - Branco (títulos e destaques)
 - `#e0e0e0` - Branco suave (corpo de texto)
 - `#cccccc` - Cinza claro (H3)
@@ -23,14 +25,17 @@
 - `#666666` - Cinza escuro (desabilitado)
 
 ### Bordas
+
 - `#333333` - Cinza escuro (bordas de boxes)
 
 ### Cores Semânticas
+
 - `#00ff00` - Verde neon (sucesso/positivo)
 - `#ffaa00` - Laranja (warning/atenção)
 - `#ff4444` - Vermelho (erro/problema)
 
 ### Regras de Aplicação
+
 - **Sem gradientes coloridos** - apenas preto, branco e cores semânticas
 - Usar cores semânticas apenas para feedback de estado
 - Manter alto contraste para legibilidade
@@ -40,12 +45,15 @@
 ## 📝 Tipografia
 
 ### Fonte Principal
+
 **Montserrat** (Google Fonts)
+
 - Light (300) - corpo de texto
 - Regular (400) - texto normal
 - Bold (700) - títulos e destaques
 
 ### Escala de Tamanhos
+
 - **H1:** `4rem` (64px) - Títulos principais
 - **H2:** `3rem` (48px) - Títulos de seção
 - **H3:** `2rem` (32px) - Subtítulos
@@ -54,17 +62,21 @@
 - **Code:** `1.1rem` (17.6px) - Blocos de código
 
 ### Estilo de Títulos
+
 **H1:**
+
 - Borda esquerda branca de `8px`
 - Padding esquerdo de `30px`
 - Line-height: `1.2`
 
 **H2:**
+
 - Borda esquerda branca de `6px`
 - Padding esquerdo de `20px`
 - Line-height: `1.2`
 
 ### Fonte de Código
+
 `Courier New, monospace`
 
 ---
@@ -72,17 +84,21 @@
 ## 🔲 Elementos Visuais
 
 ### Bullets de Listas
+
 - Caractere: `▸` (triângulo branco)
 - Estilo: Bold
 - Cor: `#ffffff`
 
 ### Emojis Semânticos
+
 **Estados:**
+
 - ✓ (sucesso) - cor `#00ff00`
 - ✗ (erro) - cor `#ff4444`
 - ⚠ (warning) - cor `#ffaa00`
 
 **Contextuais:**
+
 - 🚀 (lançamento/deploy)
 - 💡 (ideias/insights)
 - ⚡ (performance/velocidade)
@@ -93,6 +109,7 @@
 - 📚 (documentação)
 
 ### Boxes/Containers
+
 ```css
 background: #0a0a0a;
 border: 2px solid #333333;
@@ -101,6 +118,7 @@ border-radius: 0; /* sem bordas arredondadas */
 ```
 
 ### Highlight Boxes (Destaque Lateral)
+
 ```css
 background: #0a0a0a;
 border-left: 4px solid [cor-semantica];
@@ -108,11 +126,13 @@ padding: 20px 30px;
 ```
 
 **Cores por contexto:**
+
 - Verde `#00ff00` = sucesso/confirmação
 - Laranja `#ffaa00` = warning/atenção
 - Vermelho `#ff4444` = erro/problema
 
 ### Code Blocks
+
 ```css
 background: #111111;
 border: 2px solid #333333;
@@ -125,7 +145,9 @@ color: #e0e0e0;
 ```
 
 ### Botões de Navegação
+
 **Estado Padrão:**
+
 ```css
 background: #ffffff;
 color: #000000;
@@ -138,11 +160,13 @@ cursor: pointer;
 ```
 
 **Estado Hover:**
+
 ```css
 background: #cccccc;
 ```
 
 **Estado Disabled:**
+
 ```css
 background: #333333;
 color: #666666;
@@ -154,6 +178,7 @@ cursor: not-allowed;
 ## 🎬 Animações
 
 ### FadeIn
+
 ```css
 @keyframes fadeIn {
   from {
@@ -171,6 +196,7 @@ animation: fadeIn 0.5s ease-in-out;
 ```
 
 ### Transições
+
 - Duration padrão: `0.5s`
 - Timing function: `ease-in-out`
 - Evitar transições muito rápidas (<0.2s) ou lentas (>1s)
@@ -180,23 +206,34 @@ animation: fadeIn 0.5s ease-in-out;
 ## 📐 Layout e Espaçamento
 
 ### Grid e Containers
+
 - **Max-width conteúdo:** `1200px`
 - **Padding lateral:** `40px` (desktop) / `20px` (mobile)
 - **Gap entre elementos:** `30px` (padrão)
 
 ### Espaçamento Vertical
+
 - **Entre seções:** `60px`
 - **Entre elementos relacionados:** `20px`
 - **Entre parágrafos:** `15px`
 
 ### Responsividade
+
 ```css
 /* Mobile */
 @media (max-width: 768px) {
-  h1 { font-size: 2.5rem; }
-  h2 { font-size: 2rem; }
-  h3 { font-size: 1.5rem; }
-  body { font-size: 1.1rem; }
+  h1 {
+    font-size: 2.5rem;
+  }
+  h2 {
+    font-size: 2rem;
+  }
+  h3 {
+    font-size: 1.5rem;
+  }
+  body {
+    font-size: 1.1rem;
+  }
 }
 ```
 
@@ -205,6 +242,7 @@ animation: fadeIn 0.5s ease-in-out;
 ## 📚 Referências Visuais
 
 ### Arquivos de Treinamento
+
 Para ver a identidade visual em ação, consulte:
 
 1. `supersdr-v2/docs/training/arquitetura-training-presentation.html`
@@ -238,6 +276,7 @@ Ao criar novos materiais, verifique:
 ## 🎯 Filosofia da Identidade
 
 ### Princípios
+
 1. **Minimalismo** - Apenas o essencial
 2. **Legibilidade** - Alto contraste sempre
 3. **Consistência** - Mesmos padrões em todos os materiais
@@ -245,6 +284,7 @@ Ao criar novos materiais, verifique:
 5. **Técnico** - Código e terminal como inspiração
 
 ### O que Evitar
+
 - ❌ Gradientes coloridos complexos
 - ❌ Múltiplas fontes diferentes
 - ❌ Cores fora da paleta definida
@@ -254,6 +294,7 @@ Ao criar novos materiais, verifique:
 - ❌ Overuse de emojis
 
 ### O que Priorizar
+
 - ✅ Preto e branco como base
 - ✅ Cores semânticas para feedback
 - ✅ Espaçamento generoso

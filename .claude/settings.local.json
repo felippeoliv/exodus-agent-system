@@ -11,7 +11,8 @@
       "mcp__playwright__browser_evaluate",
       "mcp__playwright__browser_click",
       "mcp__notion-pessoal__notion-update-page",
-      "Bash(npm create:*)"
+      "Bash(npm create:*)",
+      "Bash(git add:*)"
     ],
     "deny": [],
     "ask": []

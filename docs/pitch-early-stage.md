@@ -23,6 +23,7 @@
 ## 📄 SLIDE 1: O QUE FAZEMOS
 
 ### Layout
+
 - Fundo: `#000000`
 - Título com borda branca esquerda (8px)
 - Centralizado verticalmente
@@ -30,11 +31,13 @@
 ### Conteúdo
 
 **Título Principal (H1, Bold, Branco, Borda Esquerda):**
+
 ```
 Exodus Agent System
 ```
 
 **Subtítulo (1.8rem, #aaaaaa):**
+
 ```
 Motor de Relacionamento com IA
 ```
@@ -53,6 +56,7 @@ Qualificação → Onboarding → Engajamento → Ofertas → Retenção
 ---
 
 **Box Conceitual (#0a0a0a, borda #333333):**
+
 ```
 💡 O MOTOR DE RELACIONAMENTO:
 
@@ -71,6 +75,7 @@ Resultado: Clientes usam mais, compram mais, cancelam menos.
 ---
 
 **Rodapé (1.3rem, #888888):**
+
 ```
 Pitch Early Stage | Janeiro 2025
 ```
@@ -80,12 +85,14 @@ Pitch Early Stage | Janeiro 2025
 ## 📄 SLIDE 2: PROBLEMA REAL
 
 ### Layout
+
 - Fundo: `#000000`
 - Split screen conceitual (60% problema, 40% padrão)
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 🔍 O Problema: A Jornada Interrompida
 ```
@@ -136,6 +143,7 @@ MERCADOS AFETADOS:
 ---
 
 **Box de Destaque (fundo #111111):**
+
 ```
 🎯 O PADRÃO:
 
@@ -150,12 +158,14 @@ Não só vender. Fazer usar. Fazer renovar.
 ## 📄 SLIDE 3: INSIGHT
 
 ### Layout
+
 - Fundo: `#000000`
 - Duas colunas: "Solução óbvia" vs "O que descobri"
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 💡 O Insight: Low-Code Não Escala
 ```
@@ -205,6 +215,7 @@ Para agentes de IA complexos:
 ---
 
 **Box de Destaque (fundo #111111, texto #00ff00):**
+
 ```
 🎯 INSIGHT CENTRAL:
 
@@ -220,12 +231,14 @@ Você precisa de código.
 ## 📄 SLIDE 4: SOLUÇÃO
 
 ### Layout
+
 - Fundo: `#000000`
 - Diagrama central + features laterais
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 🚀 Como Exodus Funciona
 ```
@@ -233,16 +246,17 @@ Você precisa de código.
 ---
 
 **Diagrama Central (ASCII art, fonte mono, #e0e0e0):**
+
 ```
-    WhatsApp → Evolution API
-         ↓
-    [Exodus Core]
-    ├── Memória Persistente (Supabase)
-    ├── Agente IA (Claude + MCP)
-    ├── Motor de Jornadas
-    └── Actions (Email, Calendar, CRM...)
-         ↓
-    5 Jornadas Automatizadas
+WhatsApp → Evolution API
+     ↓
+[Exodus Core]
+├── Memória Persistente (Supabase)
+├── Agente IA (Claude + MCP)
+├── Motor de Jornadas
+└── Actions (Email, Calendar, CRM...)
+     ↓
+5 Jornadas Automatizadas
 ```
 
 ---
@@ -250,6 +264,7 @@ Você precisa de código.
 **Grid 3 colunas - As 5 Jornadas:**
 
 **Coluna 1:**
+
 ```
 1️⃣ QUALIFICAÇÃO
    Lead entra → Agente qualifica
@@ -261,6 +276,7 @@ Você precisa de código.
 ```
 
 **Coluna 2:**
+
 ```
 3️⃣ ENGAJAMENTO
    Cliente sumiu → Agente reativa
@@ -272,6 +288,7 @@ Você precisa de código.
 ```
 
 **Coluna 3:**
+
 ```
 5️⃣ RENOVAÇÃO
    Fim do período → Agente antecipa
@@ -281,6 +298,7 @@ Você precisa de código.
 ---
 
 **Features Técnicas (bullets, 1.3rem):**
+
 ```
 🧠 Claude Code + MCP
    IA com acesso direto a ferramentas reais
@@ -298,6 +316,7 @@ Você precisa de código.
 ---
 
 **Highlight Box (borda #00ff00):**
+
 ```
 ✓ O Diferencial:
 
@@ -313,12 +332,14 @@ e age de acordo.
 ## 📄 SLIDE 5: TIME
 
 ### Layout
+
 - Fundo: `#000000`
 - Foto + bio à esquerda, experiência à direita
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 👤 Quem Está Construindo
 ```
@@ -326,6 +347,7 @@ e age de acordo.
 ---
 
 **Nome + Posição (2.5rem, bold, #ffffff):**
+
 ```
 Felippe Oliveira
 Founder & Solo Developer
@@ -334,6 +356,7 @@ Founder & Solo Developer
 ---
 
 **Bio Rápida (1.5rem, #e0e0e0):**
+
 ```
 ▸ Bolsista Santander X Award (2024)
   Núcleo de Empreendedorismo da USP
@@ -348,6 +371,7 @@ Founder & Solo Developer
 ---
 
 **Experiência Direta (highlight box #0a0a0a):**
+
 ```
 🛠️ EXPERIÊNCIA DE CAMPO:
 
@@ -374,6 +398,7 @@ Por quê? Porque vi na prática onde low-code falha.
 ---
 
 **Highlight Box (borda #00ff00):**
+
 ```
 ✓ Vantagem de Solo Founder:
 
@@ -386,12 +411,14 @@ Zero camadas entre problema → solução.
 ## 📄 SLIDE 6: TRAÇÃO
 
 ### Layout
+
 - Fundo: `#000000`
 - Timeline horizontal + dados laterais
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 📈 Nossa Jornada (2024-2025)
 ```
@@ -438,6 +465,7 @@ Jan/2025
 ---
 
 **Box de Métricas Atuais (highlight #0a0a0a):**
+
 ```
 📊 ONDE ESTAMOS HOJE:
 
@@ -456,6 +484,7 @@ Jan/2025
 ---
 
 **Highlight Box (borda #00ff00):**
+
 ```
 ✓ Lição Aprendida:
 
@@ -473,12 +502,14 @@ Do lead até a renovação.
 ## 📄 SLIDE 7: MERCADO
 
 ### Layout
+
 - Fundo: `#000000`
 - Dados de mercado + cálculo de oportunidade
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 🌎 Tamanho da Oportunidade
 ```
@@ -486,6 +517,7 @@ Do lead até a renovação.
 ---
 
 **Posicionamento (1.8rem, #e0e0e0):**
+
 ```
 Somos um FORNECEDOR de Motores de Relacionamento.
 
@@ -498,6 +530,7 @@ acompanhar jornadas no WhatsApp.
 **Mercados Validados (4 cards):**
 
 **Card 1 - Imobiliárias:**
+
 ```
 🏢 IMOBILIÁRIAS
 
@@ -513,6 +546,7 @@ Valor: R$ 300-600/mês por corretor
 ```
 
 **Card 2 - Educação:**
+
 ```
 📚 EDUCAÇÃO DIGITAL
 
@@ -528,6 +562,7 @@ Valor: R$ 500-1.500/mês por negócio
 ```
 
 **Card 3 - Serviços Profissionais:**
+
 ```
 ⚖️ ADVOCACIA + CONSULTORIA
 
@@ -542,6 +577,7 @@ Valor: R$ 400-1.000/mês por escritório
 ```
 
 **Card 4 - Recrutamento:**
+
 ```
 💼 RECRUTAMENTO
 
@@ -559,6 +595,7 @@ Mercado: Centenas de plataformas de RH
 ---
 
 **Conta Simples (highlight box #111111, texto #00ff00):**
+
 ```
 🎯 CONTA DE PADARIA:
 
@@ -579,6 +616,7 @@ O mercado endereçável é MUITO maior.
 ---
 
 **Box Final (borda #00ff00):**
+
 ```
 ✓ DIFERENCIAL:
 
@@ -595,12 +633,14 @@ que vão sentir essa dor nos próximos 24 meses.
 ## 📄 SLIDE 8: O PEDIDO
 
 ### Layout
+
 - Fundo: `#000000`
 - Centralizado, call-to-action claro
 
 ### Conteúdo
 
 **Título (H2, Borda branca):**
+
 ```
 🤝 O Que Estamos Propondo
 ```
@@ -608,6 +648,7 @@ que vão sentir essa dor nos próximos 24 meses.
 ---
 
 **Proposta Clara (2rem, #ffffff):**
+
 ```
 Integração com seu projeto de agentes para corretores.
 ```
@@ -615,6 +656,7 @@ Integração com seu projeto de agentes para corretores.
 ---
 
 **O Que Isso Significa (1.5rem, #e0e0e0):**
+
 ```
 CENÁRIO 1: Geração de Vídeos
 ↳ Exodus qualifica o lead
@@ -637,6 +679,7 @@ CENÁRIO 3: Pós-Venda Completo
 ---
 
 **Por Que Faz Sentido (highlight box #0a0a0a):**
+
 ```
 🎯 SINERGIA ÓBVIA:
 
@@ -650,6 +693,7 @@ Juntos → Solução completa end-to-end
 ---
 
 **O Que Precisamos (bullets, 1.5rem):**
+
 ```
 ✓ Testar integração com 1 corretor piloto
   (podemos usar um dos meus clientes)
@@ -664,6 +708,7 @@ Juntos → Solução completa end-to-end
 ---
 
 **Highlight Box Final (borda #00ff00, grande):**
+
 ```
 🚀 PRÓXIMO PASSO:
 
@@ -678,6 +723,7 @@ Objetivo: Sair com roadmap de 30 dias.
 ---
 
 **Rodapé (1.3rem, #888888, centralizado):**
+
 ```
 Felippe Oliveira
 [email] | [telefone] | [LinkedIn]
@@ -690,6 +736,7 @@ Exodus Agent System | Janeiro 2025
 ## 🎨 INSTRUÇÕES DE CRIAÇÃO
 
 ### Ferramentas Recomendadas
+
 1. **Figma** (preferência) - Controle total, grátis, exporta fácil
 2. **Google Slides** - Rápido, 16:9 nativo, compartilhável
 3. **Pitch.com** - Feito para startups, templates prontos
@@ -698,6 +745,7 @@ Exodus Agent System | Janeiro 2025
 ### Aplicar Identidade Visual
 
 **Todas as especificações estão em `identidade-visual.md`:**
+
 - Cores EXATAS (hex codes)
 - Tipografia (Montserrat + tamanhos)
 - Elementos visuais (bullets, boxes, code blocks)
@@ -714,6 +762,7 @@ Exodus Agent System | Janeiro 2025
 ### Dicas de Apresentação
 
 **Timing ideal: 8-10 minutos**
+
 - Slide 1: 1min (Motor de Relacionamento = hook)
 - Slide 2: 1.5min (problema completo, não só leads)
 - Slide 3: 2min (insight é ouro, explore)
@@ -724,6 +773,7 @@ Exodus Agent System | Janeiro 2025
 - Slide 8: 1min (próximo passo claro)
 
 **Tom da apresentação:**
+
 - Técnico mas acessível
 - Confiante mas humilde
 - Dados + storytelling

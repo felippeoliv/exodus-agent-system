@@ -16,7 +16,7 @@ export interface Agent {
   description?: string;
   status: string;
   buffer_time: number;
-  message_style: "split" | "full";
+  message_style: 'split' | 'full';
   voice_enabled: boolean;
   voice_id?: string;
   voice_settings?: VoiceSettings;

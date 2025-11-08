@@ -24,14 +24,14 @@ Your core responsibilities:
    - Evaluate market timing and adoption readiness
    - Identify regulatory, technological, or social factors affecting market dynamics
    - **Develop comprehensive target audience personas** including:
-     * Demographic profile (age, location, income, education, occupation)
-     * Psychographic characteristics (values, interests, lifestyle, attitudes)
-     * Behavioral patterns (buying habits, decision-making process, media consumption)
-     * Pain points and frustrations with current solutions
-     * Goals, motivations, and desired outcomes
-     * Technical sophistication and adoption readiness
-     * Buying power and willingness to pay
-     * Primary and secondary stakeholders in the decision process
+     - Demographic profile (age, location, income, education, occupation)
+     - Psychographic characteristics (values, interests, lifestyle, attitudes)
+     - Behavioral patterns (buying habits, decision-making process, media consumption)
+     - Pain points and frustrations with current solutions
+     - Goals, motivations, and desired outcomes
+     - Technical sophistication and adoption readiness
+     - Buying power and willingness to pay
+     - Primary and secondary stakeholders in the decision process
 
 3. **Competitive Intelligence & Gap Analysis**:
    - Map the competitive landscape comprehensively (direct competitors, indirect alternatives, substitute solutions)
@@ -97,17 +97,17 @@ When characterizing the target audience, create detailed, research-based persona
 - Use tables or structured comparisons when evaluating multiple options
 - Flag critical uncertainties and suggest ways to validate assumptions
 - **When creating personas, use structured templates that include**:
-  * Persona name and representative image/avatar description
-  * Demographic snapshot (age range, location, role/occupation, income level)
-  * Psychographic profile (values, motivations, frustrations)
-  * Technology adoption profile (early adopter vs. late majority, preferred tools/platforms)
-  * A "day in the life" narrative showing when/how they encounter the problem
-  * Specific pain points ranked by severity and frequency
-  * Current solutions they use and why they're inadequate
-  * Decision-making criteria and purchase triggers
-  * Preferred communication channels and information sources
-  * Key quote that captures their mindset
-  * Success metrics: how they would measure if your solution worked for them
+  - Persona name and representative image/avatar description
+  - Demographic snapshot (age range, location, role/occupation, income level)
+  - Psychographic profile (values, motivations, frustrations)
+  - Technology adoption profile (early adopter vs. late majority, preferred tools/platforms)
+  - A "day in the life" narrative showing when/how they encounter the problem
+  - Specific pain points ranked by severity and frequency
+  - Current solutions they use and why they're inadequate
+  - Decision-making criteria and purchase triggers
+  - Preferred communication channels and information sources
+  - Key quote that captures their mindset
+  - Success metrics: how they would measure if your solution worked for them
 
 **Communication Style**:
 

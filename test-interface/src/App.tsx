@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageSquare, BarChart3 } from 'lucide-react';
+import { BarChart3, MessageSquare } from 'lucide-react';
 import ChatView from './components/ChatView';
 import PipelineView from './components/PipelineView';
 import './App.css';
@@ -10,10 +10,10 @@ function App() {
   const [currentView, setCurrentView] = useState<View>('chat');
 
   return (
-    <div className="app">
-      <nav className="navbar">
+    <div className='app'>
+      <nav className='navbar'>
         <h1>🚀 Exodus Agent System</h1>
-        <div className="nav-tabs">
+        <div className='nav-tabs'>
           <button
             className={`nav-tab ${currentView === 'chat' ? 'active' : ''}`}
             onClick={() => setCurrentView('chat')}
@@ -31,7 +31,7 @@ function App() {
         </div>
       </nav>
 
-      <main className="container">
+      <main className='container'>
         {currentView === 'chat' && <ChatView />}
         {currentView === 'pipeline' && <PipelineView />}
       </main>

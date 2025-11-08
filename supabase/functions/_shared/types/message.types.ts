@@ -2,7 +2,7 @@
 // MESSAGE TYPES - Tipos relacionados a mensagens
 // =============================================================================
 
-import type { MessageDirection, MessageType } from "./platform.types.ts";
+import type { MessageDirection, MessageType } from './platform.types.ts';
 
 export interface Message {
   type: MessageType;

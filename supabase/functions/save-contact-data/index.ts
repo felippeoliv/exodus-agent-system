@@ -2,9 +2,9 @@
 // TOOL: save-contact-data - Salva dados estruturados no contact_data
 // =============================================================================
 
-import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
+import { serve } from 'std/http/server.ts';
+import { logger } from '../_shared/logger.ts';
+import { supabase } from '../_shared/supabase.ts';
 
 interface SaveContactDataRequest {
   contact_id: string;
@@ -18,13 +18,12 @@ serve(async (req) => {
 
   try {
     // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
+    if (req.method === 'OPTIONS') {
+      return new Response('ok', {
         headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
         },
       });
     }
@@ -36,12 +35,11 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error:
-            "Missing required fields: contact_id, agent_id, data_type, data",
+          error: 'Missing required fields: contact_id, agent_id, data_type, data',
         }),
         {
           status: 400,
-          headers: { "Content-Type": "application/json" },
+          headers: { 'Content-Type': 'application/json' },
         },
       );
     }
@@ -54,11 +52,11 @@ serve(async (req) => {
       },
     };
 
-    logger.info("Saving contact data", logCtx);
+    logger.info('Saving contact data', logCtx);
 
     // Insert em contact_data
     const { data, error } = await supabase
-      .from("contact_data")
+      .from('contact_data')
       .insert({
         contact_id: body.contact_id,
         agent_id: body.agent_id,
@@ -70,7 +68,7 @@ serve(async (req) => {
 
     if (error) throw error;
 
-    logger.success("Contact data saved", {
+    logger.success('Contact data saved', {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -91,13 +89,13 @@ serve(async (req) => {
       }),
       {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { 'Content-Type': 'application/json' },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
-    logger.error("Failed to save contact data", { error: errorMessage });
+    logger.error('Failed to save contact data', { error: errorMessage });
 
     return new Response(
       JSON.stringify({
@@ -107,7 +105,7 @@ serve(async (req) => {
       }),
       {
         status: 500,
-        headers: { "Content-Type": "application/json" },
+        headers: { 'Content-Type': 'application/json' },
       },
     );
   }

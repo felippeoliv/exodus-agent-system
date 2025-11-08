@@ -5,10 +5,10 @@
 }
 
 :root {
-  --primary: #075E54;
-  --primary-light: #128C7E;
-  --secondary: #25D366;
-  --bg-chat: #ECE5DD;
+  --primary: #075e54;
+  --primary-light: #128c7e;
+  --secondary: #25d366;
+  --bg-chat: #ece5dd;
   --bg-dark: #1f2937;
   --bg-gray: #f3f4f6;
   --text-dark: #111827;
@@ -17,7 +17,8 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   background: var(--bg-gray);
   color: var(--text-dark);
 }
@@ -34,7 +35,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
 }
 
 .navbar h1 {
@@ -49,7 +50,7 @@ body {
 
 .nav-tab {
   padding: 0.5rem 1.5rem;
-  background: rgba(255,255,255,0.1);
+  background: rgba(255, 255, 255, 0.1);
   border: none;
   border-radius: 8px;
   color: white;
@@ -62,7 +63,7 @@ body {
 }
 
 .nav-tab:hover {
-  background: rgba(255,255,255,0.2);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .nav-tab.active {
@@ -95,8 +96,12 @@ body {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Empty State */
