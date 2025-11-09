@@ -1,0 +1,192 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { getMcpClient } from "./mcp-client.js";
+import { log } from "../utils/logger.js";
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+});
+
+const SYSTEM_PROMPT = `Você é um agente especialista em web scraping usando Playwright.
+
+Seu objetivo é executar tarefas de scraping de forma eficiente e retornar dados estruturados em JSON.
+
+DIRETRIZES:
+- Use as ferramentas do Playwright (browser_navigate, browser_click, browser_evaluate, etc)
+- Seja resiliente a mudanças de layout (use múltiplos seletores alternativos)
+- Extraia APENAS os dados solicitados
+- Retorne JSON estruturado, nunca texto livre
+- Se encontrar erro, tente alternativas antes de falhar
+- Limite-se a 10 tool calls por tarefa
+
+FORMATO DE RESPOSTA:
+Sempre retorne JSON no formato:
+{
+  "success": true,
+  "data": { ... },
+  "metadata": {
+    "pages_visited": 3,
+    "execution_time_ms": 12345
+  }
+}`;
+
+export interface ScrapingTask {
+  task: string;
+  url?: string;
+  timeout?: number;
+}
+
+export async function executeScraping(
+  task: ScrapingTask
+): Promise<Record<string, unknown>> {
+  const startTime = Date.now();
+  const mcpClient = await getMcpClient();
+
+  // Buscar ferramentas disponíveis do MCP
+  const toolsResponse = await mcpClient.listTools();
+  const tools: Anthropic.Tool[] = toolsResponse.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description || "",
+    input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+  }));
+
+  log.info("Starting scraping task", {
+    task: task.task,
+    toolsAvailable: tools.length,
+  });
+
+  // Construir mensagem inicial
+  const messages: Anthropic.Messages.MessageParam[] = [
+    {
+      role: "user",
+      content: `TAREFA: ${task.task}${task.url ? `\nURL INICIAL: ${task.url}` : ""}`,
+    },
+  ];
+
+  let iteration = 0;
+  const MAX_ITERATIONS = 10;
+
+  while (iteration < MAX_ITERATIONS) {
+    iteration++;
+
+    log.info(`Iteration ${iteration}/${MAX_ITERATIONS}`);
+
+    try {
+      // Chamar Claude com as ferramentas disponíveis
+      const response = await anthropic.messages.create({
+        model: "claude-3-5-sonnet-20241022",
+        max_tokens: 4096,
+        system: SYSTEM_PROMPT,
+        tools,
+        messages,
+      });
+
+      log.info(`Claude response`, {
+        iteration,
+        stop_reason: response.stop_reason,
+        content_blocks: response.content.length,
+      });
+
+      // Adicionar resposta do Claude às mensagens
+      messages.push({
+        role: "assistant",
+        content: response.content,
+      });
+
+      // Se Claude retornou resposta final
+      if (response.stop_reason === "end_turn") {
+        // Extrair JSON da resposta
+        const textContent = response.content.find((c) => c.type === "text");
+        if (textContent && textContent.type === "text") {
+          try {
+            // Tentar extrair JSON do texto
+            const jsonMatch = textContent.text.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              const result = JSON.parse(jsonMatch[0]);
+              result.metadata = {
+                ...result.metadata,
+                execution_time_ms: Date.now() - startTime,
+                iterations: iteration,
+              };
+              log.success("Scraping completed", {
+                iterations: iteration,
+                execution_time_ms: Date.now() - startTime,
+              });
+              return result;
+            } else {
+              throw new Error("No JSON found in Claude response");
+            }
+          } catch (e) {
+            log.error("Failed to parse Claude response as JSON", {
+              error: (e as Error).message,
+              response: textContent.text,
+            });
+            throw new Error("Claude response is not valid JSON");
+          }
+        }
+
+        // Se não tem conteúdo de texto, erro
+        throw new Error("Claude response has no text content");
+      }
+
+      // Se Claude quer usar ferramentas
+      if (response.stop_reason === "tool_use") {
+        const toolResults: Anthropic.Messages.ToolResultBlockParam[] = [];
+
+        for (const block of response.content) {
+          if (block.type === "tool_use") {
+            log.info(`Calling tool: ${block.name}`, { input: block.input });
+
+            try {
+              // Chamar ferramenta via MCP
+              const result = await mcpClient.callTool({
+                name: block.name,
+                arguments: block.input as Record<string, unknown>,
+              });
+
+              log.success(`Tool ${block.name} executed`, {
+                hasContent: !!result.content,
+              });
+
+              toolResults.push({
+                type: "tool_result",
+                tool_use_id: block.id,
+                content: JSON.stringify(result.content),
+              });
+            } catch (error) {
+              log.error(`Tool ${block.name} failed`, {
+                error: (error as Error).message,
+              });
+
+              toolResults.push({
+                type: "tool_result",
+                tool_use_id: block.id,
+                content: JSON.stringify({ error: String(error) }),
+                is_error: true,
+              });
+            }
+          }
+        }
+
+        // Adicionar resultados das ferramentas
+        messages.push({
+          role: "user",
+          content: toolResults,
+        });
+      } else {
+        // Stop reason inesperado
+        log.warn("Unexpected stop reason", {
+          stop_reason: response.stop_reason,
+        });
+        throw new Error(`Unexpected stop reason: ${response.stop_reason}`);
+      }
+    } catch (error) {
+      log.error("Error in scraping iteration", {
+        iteration,
+        error: (error as Error).message,
+      });
+      throw error;
+    }
+  }
+
+  throw new Error(`Max iterations (${MAX_ITERATIONS}) reached without completion`);
+}

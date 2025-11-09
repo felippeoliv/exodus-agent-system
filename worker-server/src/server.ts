@@ -1,0 +1,63 @@
+import "dotenv/config";
+import express from "express";
+import { scrapingRouter } from "./routes/scraping.js";
+import { healthRouter } from "./routes/health.js";
+import { authMiddleware } from "./middleware/auth.js";
+import { errorHandler } from "./utils/error-handler.js";
+import { log } from "./utils/logger.js";
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(express.json({ limit: "1mb" }));
+
+// Logging middleware
+app.use((req, res, next) => {
+  const start = Date.now();
+
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    log.info(`${req.method} ${req.path}`, {
+      status: res.statusCode,
+      duration_ms: duration,
+    });
+  });
+
+  next();
+});
+
+// Public routes
+app.get("/health", healthRouter);
+
+// Protected routes
+app.use("/scrape", authMiddleware, scrapingRouter);
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: "Route not found",
+  });
+});
+
+// Error handling
+app.use(errorHandler);
+
+// Start server
+app.listen(PORT, () => {
+  log.success(`Worker Server listening on port ${PORT}`, {
+    env: process.env.NODE_ENV || "development",
+  });
+});
+
+// Graceful shutdown
+process.on("SIGTERM", () => {
+  log.info("SIGTERM received, shutting down gracefully");
+  process.exit(0);
+});
+
+process.on("SIGINT", () => {
+  log.info("SIGINT received, shutting down gracefully");
+  process.exit(0);
+});
