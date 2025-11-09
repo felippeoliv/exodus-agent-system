@@ -98,23 +98,32 @@ export async function executeScraping(
         const textContent = response.content.find((c) => c.type === "text");
         if (textContent && textContent.type === "text") {
           try {
-            // Tentar extrair JSON do texto
-            const jsonMatch = textContent.text.match(/\{[\s\S]*\}/);
-            if (jsonMatch) {
-              const result = JSON.parse(jsonMatch[0]);
-              result.metadata = {
-                ...result.metadata,
-                execution_time_ms: Date.now() - startTime,
-                iterations: iteration,
-              };
-              log.success("Scraping completed", {
-                iterations: iteration,
-                execution_time_ms: Date.now() - startTime,
-              });
-              return result;
+            // Tentar extrair JSON do texto (procura por blocos de código JSON primeiro)
+            let jsonText = textContent.text;
+
+            // Remove blocos markdown se existirem
+            const codeBlockMatch = jsonText.match(/```json\s*([\s\S]*?)\s*```/);
+            if (codeBlockMatch) {
+              jsonText = codeBlockMatch[1];
             } else {
-              throw new Error("No JSON found in Claude response");
+              // Tenta pegar o primeiro objeto JSON válido
+              const jsonMatch = jsonText.match(/\{(?:[^{}]|(?:\{[^{}]*\}))*\}/);
+              if (jsonMatch) {
+                jsonText = jsonMatch[0];
+              }
             }
+
+            const result = JSON.parse(jsonText);
+            result.metadata = {
+              ...result.metadata,
+              execution_time_ms: Date.now() - startTime,
+              iterations: iteration,
+            };
+            log.success("Scraping completed", {
+              iterations: iteration,
+              execution_time_ms: Date.now() - startTime,
+            });
+            return result;
           } catch (e) {
             log.error("Failed to parse Claude response as JSON", {
               error: (e as Error).message,

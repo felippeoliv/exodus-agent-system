@@ -13,9 +13,16 @@ export async function getMcpClient(): Promise<Client> {
 
   try {
     // Create stdio transport to spawn MCP Playwright server
+    const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || "/usr/bin/chromium";
+
     const transport = new StdioClientTransport({
       command: "npx",
-      args: ["-y", "playwright-mcp@latest"],
+      args: [
+        "-y",
+        "playwright-mcp@latest",
+        "--executable-path",
+        chromiumPath,
+      ],
     });
 
     // Create client with capabilities
