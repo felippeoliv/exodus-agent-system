@@ -20,8 +20,11 @@ export async function getMcpClient(): Promise<Client> {
       args: [
         "-y",
         "playwright-mcp@latest",
+        "--browser",
+        "chrome",
         "--executable-path",
         chromiumPath,
+        "--headless",
       ],
     });
 
