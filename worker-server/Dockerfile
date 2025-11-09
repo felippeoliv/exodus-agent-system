@@ -21,26 +21,39 @@ FROM node:20-bookworm-slim
 
 WORKDIR /app
 
-# Install Playwright dependencies
+# Install Playwright system dependencies
 RUN apt-get update && apt-get install -y \
-    chromium \
-    chromium-driver \
     fonts-liberation \
     libnss3 \
     libxss1 \
     libasound2 \
     libgbm1 \
+    libatk-bridge2.0-0 \
+    libatk1.0-0 \
+    libcups2 \
+    libdbus-1-3 \
+    libdrm2 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxrandr2 \
+    libxkbcommon0 \
+    libpango-1.0-0 \
+    libcairo2 \
     && rm -rf /var/lib/apt/lists/*
-
-# Set Playwright to use system chromium
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 
 # Copy package files
 COPY package*.json ./
 
 # Install production dependencies only
 RUN npm ci --only=production
+
+# Install playwright-mcp globally and its browsers
+RUN npx -y playwright-mcp@latest --help || true
+RUN npx playwright install chromium --with-deps
+
+# Set Playwright browser path
+ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 # Copy built files from builder
 COPY --from=builder /app/dist ./dist
