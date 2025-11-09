@@ -15,7 +15,7 @@ export async function getMcpClient(): Promise<Client> {
     // Create stdio transport to spawn MCP Playwright server
     const transport = new StdioClientTransport({
       command: "npx",
-      args: ["-y", "@playwright/mcp-server"],
+      args: ["-y", "playwright-mcp@latest"],
     });
 
     // Create client with capabilities
