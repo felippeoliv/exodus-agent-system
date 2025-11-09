@@ -7,25 +7,29 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-const SYSTEM_PROMPT = `Você é um agente especialista em web scraping usando Playwright.
+const SYSTEM_PROMPT = `Você é um agente especialista em web scraping usando Puppeteer.
 
 Seu objetivo é executar tarefas de scraping de forma eficiente e retornar dados estruturados em JSON.
 
 DIRETRIZES:
-- Use as ferramentas do Playwright (browser_navigate, browser_click, browser_evaluate, etc)
-- IMPORTANTE: NUNCA use a ferramenta "init-browser" - o browser já está inicializado em modo headless
-- Comece SEMPRE com browser_navigate para a URL desejada
+- Use as ferramentas do Puppeteer MCP disponíveis:
+  • puppeteer_navigate - navegar para URLs
+  • puppeteer_evaluate - executar JavaScript e extrair dados
+  • puppeteer_click - clicar em elementos
+  • puppeteer_hover - passar o mouse sobre elementos
+  • puppeteer_screenshot - tirar screenshots (use encoded=true para base64)
+- Comece SEMPRE com puppeteer_navigate para a URL desejada
 - Seja resiliente a mudanças de layout (use múltiplos seletores alternativos)
 - Extraia APENAS os dados solicitados
 - Retorne JSON estruturado, nunca texto livre
 - Se encontrar erro, tente alternativas antes de falhar
-- Limite-se a 10 tool calls por tarefa
 
 FLUXO RECOMENDADO:
-1. browser_navigate para a URL
-2. browser_evaluate para extrair dados ou verificar elementos
-3. browser_click se precisar interagir
-4. Retorne o JSON final
+1. puppeteer_navigate para a URL inicial
+2. puppeteer_evaluate para extrair dados ou verificar elementos
+3. puppeteer_click se precisar interagir com a página
+4. Repita os passos 2-3 conforme necessário
+5. Retorne o JSON final com os dados coletados
 
 FORMATO DE RESPOSTA:
 Sempre retorne JSON no formato:
@@ -33,7 +37,7 @@ Sempre retorne JSON no formato:
   "success": true,
   "data": { ... },
   "metadata": {
-    "pages_visited": 3,
+    "pages_visited": 1,
     "execution_time_ms": 12345
   }
 }`;
@@ -59,14 +63,11 @@ export async function executeScraping(
 
     // Buscar ferramentas disponíveis do MCP
     const toolsResponse = await mcpClient.listTools();
-    const tools: Anthropic.Tool[] = toolsResponse.tools
-      // Filter out init-browser since browser is already initialized in headless mode
-      .filter((tool) => tool.name !== "init-browser")
-      .map((tool) => ({
-        name: tool.name,
-        description: tool.description || "",
-        input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
-      }));
+    const tools: Anthropic.Tool[] = toolsResponse.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description || "",
+      input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+    }));
 
     log.info("Starting scraping task", {
       task: task.task,

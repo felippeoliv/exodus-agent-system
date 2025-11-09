@@ -5,22 +5,22 @@ import { ChildProcess } from "child_process";
 
 // NO SINGLETON! Create fresh instance for each scraping to avoid conflicts
 export async function createMcpClient(): Promise<{ client: Client; transport: StdioClientTransport; process: ChildProcess }> {
-  log.info("Creating new MCP Playwright client instance...");
+  log.info("Creating new MCP Puppeteer client instance...");
 
   try {
-    // Create stdio transport to spawn MCP Playwright server
-    // Playwright browsers are pre-installed during Docker build
+    // Create stdio transport to spawn MCP Puppeteer server
+    // Chrome browser is pre-installed in the Docker image
     const transport = new StdioClientTransport({
       command: "npx",
       args: [
         "-y",
-        "@playwright/mcp@latest",
-        "--headless",
+        "@modelcontextprotocol/server-puppeteer@latest",
       ],
       env: {
         ...process.env,
-        // Ensure Playwright uses the pre-installed browsers
-        PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || "/ms-playwright",
+        // Use the pre-installed Chrome from the Puppeteer image
+        PUPPETEER_EXECUTABLE_PATH: process.env.PUPPETEER_EXECUTABLE_PATH || "/usr/bin/google-chrome-stable",
+        PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true",
       },
     });
 
@@ -43,7 +43,7 @@ export async function createMcpClient(): Promise<{ client: Client; transport: St
     // Get the child process reference for cleanup
     const childProcess = (transport as any)._process as ChildProcess;
 
-    log.success("MCP Playwright client connected", {
+    log.success("MCP Puppeteer client connected", {
       pid: childProcess?.pid,
     });
 
