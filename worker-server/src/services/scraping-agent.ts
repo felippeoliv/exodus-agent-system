@@ -99,19 +99,61 @@ export async function executeScraping(
         if (textContent && textContent.type === "text") {
           try {
             // Tentar extrair JSON do texto (procura por blocos de código JSON primeiro)
-            let jsonText = textContent.text;
+            let jsonText = textContent.text.trim();
 
             // Remove blocos markdown se existirem
-            const codeBlockMatch = jsonText.match(/```json\s*([\s\S]*?)\s*```/);
+            const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
             if (codeBlockMatch) {
-              jsonText = codeBlockMatch[1];
-            } else {
-              // Tenta pegar o primeiro objeto JSON válido
-              const jsonMatch = jsonText.match(/\{(?:[^{}]|(?:\{[^{}]*\}))*\}/);
-              if (jsonMatch) {
-                jsonText = jsonMatch[0];
+              jsonText = codeBlockMatch[1].trim();
+            }
+
+            // Tenta encontrar o primeiro { e último } balanceados
+            const firstBrace = jsonText.indexOf("{");
+            if (firstBrace === -1) {
+              throw new Error("No JSON object found in response");
+            }
+
+            let braceCount = 0;
+            let lastBrace = -1;
+            let inString = false;
+            let escapeNext = false;
+
+            for (let i = firstBrace; i < jsonText.length; i++) {
+              const char = jsonText[i];
+
+              if (escapeNext) {
+                escapeNext = false;
+                continue;
+              }
+
+              if (char === "\\") {
+                escapeNext = true;
+                continue;
+              }
+
+              if (char === '"' || char === "'" || char === "`") {
+                inString = !inString;
+                continue;
+              }
+
+              if (!inString) {
+                if (char === "{") {
+                  braceCount++;
+                } else if (char === "}") {
+                  braceCount--;
+                  if (braceCount === 0) {
+                    lastBrace = i;
+                    break;
+                  }
+                }
               }
             }
+
+            if (lastBrace === -1) {
+              throw new Error("Unbalanced braces in JSON");
+            }
+
+            jsonText = jsonText.substring(firstBrace, lastBrace + 1);
 
             const result = JSON.parse(jsonText);
             result.metadata = {
@@ -127,9 +169,10 @@ export async function executeScraping(
           } catch (e) {
             log.error("Failed to parse Claude response as JSON", {
               error: (e as Error).message,
-              response: textContent.text,
+              response_preview: textContent.text.substring(0, 500),
+              response_length: textContent.text.length,
             });
-            throw new Error("Claude response is not valid JSON");
+            throw new Error(`Claude response is not valid JSON: ${(e as Error).message}`);
           }
         }
 

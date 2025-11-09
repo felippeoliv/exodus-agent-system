@@ -23,11 +23,11 @@ export async function getCachedResult(
   key: string
 ): Promise<Record<string, unknown> | null> {
   try {
-    const cached = await redis.get<string>(key);
+    const cached = await redis.get<Record<string, unknown>>(key);
     if (!cached) return null;
 
     log.info("Cache hit", { key });
-    return JSON.parse(cached);
+    return cached;
   } catch (error) {
     log.error("Cache get failed", {
       error: (error as Error).message,
@@ -43,7 +43,7 @@ export async function setCachedResult(
   ttl: number
 ): Promise<void> {
   try {
-    await redis.set(key, JSON.stringify(value), { ex: ttl });
+    await redis.set(key, value, { ex: ttl });
     log.info("Result cached", { key, ttl });
   } catch (error) {
     log.error("Cache set failed", {

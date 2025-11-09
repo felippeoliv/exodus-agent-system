@@ -14,7 +14,10 @@
       "Bash(npm create:*)",
       "Bash(git add:*)",
       "mcp__github__list_commits",
-      "Bash(gh run view:*)"
+      "Bash(gh run view:*)",
+      "WebSearch",
+      "Bash(cat:*)",
+      "Bash(git checkout:*)"
     ],
     "deny": [],
     "ask": []
