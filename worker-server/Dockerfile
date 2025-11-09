@@ -48,9 +48,9 @@ COPY package*.json ./
 # Install production dependencies only
 RUN npm ci --only=production
 
-# Install playwright-mcp globally and its browsers
-RUN npx -y playwright-mcp@latest --help || true
-RUN npx playwright install chromium --with-deps
+# Install Playwright browsers with system dependencies
+# This ensures chromium is available at /root/.cache/ms-playwright/
+RUN npx -y playwright install chromium --with-deps
 
 # Set Playwright browser path
 ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
