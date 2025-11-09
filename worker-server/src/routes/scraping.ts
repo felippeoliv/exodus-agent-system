@@ -3,6 +3,7 @@ import { executeScraping } from "../services/scraping-agent.js";
 import { getCachedResult, setCachedResult } from "../services/cache.js";
 import { log } from "../utils/logger.js";
 import { createError } from "../utils/error-handler.js";
+import { tokenRateLimiter } from "../services/token-rate-limiter.js";
 
 export const scrapingRouter = Router();
 
@@ -18,7 +19,7 @@ scrapingRouter.post("/", async (req, res, next) => {
   const startTime = Date.now();
 
   try {
-    const { task, url, timeout = 120000, cache_ttl = 3600, bypass_cache = false }: ScrapingRequestBody = req.body;
+    const { task, url, timeout = 600000, cache_ttl = 3600, bypass_cache = false }: ScrapingRequestBody = req.body;
 
     // Validação
     if (!task) {
@@ -39,6 +40,22 @@ scrapingRouter.post("/", async (req, res, next) => {
       timeout,
       bypass_cache,
     });
+
+    // Check if we're critically low on tokens (>90% used)
+    // In this case, prioritize completing ongoing tasks over starting new ones
+    const tokenStats = tokenRateLimiter.getStats();
+    if (tokenStats.percent_used > 90) {
+      log.warn("Rejecting new request - token rate limit critical", {
+        percent_used: tokenStats.percent_used.toFixed(1),
+        available: tokenStats.available,
+      });
+      return next(
+        createError(
+          "Service temporarily unavailable - API rate limit reached. Please retry in 1 minute.",
+          503
+        )
+      );
+    }
 
     // Gerar cache key
     const cachePayload = { task, url };

@@ -7,6 +7,7 @@ import { log } from "./logger.js";
 class Mutex {
   private queue: Array<() => void> = [];
   private locked = false;
+  private readonly MUTEX_TIMEOUT = 720000; // 12 minutes (longer than request timeout)
 
   async acquire(): Promise<void> {
     if (!this.locked) {
@@ -17,8 +18,24 @@ class Mutex {
 
     log.info("Waiting for mutex...", { queueSize: this.queue.length });
 
-    return new Promise<void>((resolve) => {
-      this.queue.push(resolve);
+    return new Promise<void>((resolve, reject) => {
+      // Set timeout to prevent infinite waiting
+      const timeoutId = setTimeout(() => {
+        // Remove from queue
+        const index = this.queue.indexOf(resolve);
+        if (index > -1) {
+          this.queue.splice(index, 1);
+        }
+        reject(new Error("Mutex acquisition timeout - previous request may have failed to release lock"));
+      }, this.MUTEX_TIMEOUT);
+
+      // Wrapper to clear timeout when resolved
+      const wrappedResolve = () => {
+        clearTimeout(timeoutId);
+        resolve();
+      };
+
+      this.queue.push(wrappedResolve);
     });
   }
 

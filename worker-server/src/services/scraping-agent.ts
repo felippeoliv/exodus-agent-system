@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createMcpClient, closeMcpClient } from "./mcp-client.js";
 import { log } from "../utils/logger.js";
 import { browserMutex } from "../utils/mutex.js";
+import { tokenRateLimiter } from "./token-rate-limiter.js";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -23,6 +24,28 @@ DIRETRIZES:
 - Extraia APENAS os dados solicitados
 - Retorne JSON estruturado, nunca texto livre
 - Se encontrar erro, tente alternativas antes de falhar
+
+CONFIGURAÇÃO PUPPETEER (IMPORTANTE):
+Estamos rodando em ambiente Docker headless. SEMPRE use estas launch options em puppeteer_navigate:
+{
+  "launchOptions": {
+    "headless": true,
+    "args": [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu"
+    ]
+  },
+  "allowDangerous": true
+}
+
+Exemplo correto:
+puppeteer_navigate({
+  "url": "https://example.com",
+  "launchOptions": {"headless": true, "args": ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]},
+  "allowDangerous": true
+})
 
 FLUXO RECOMENDADO:
 1. puppeteer_navigate para a URL inicial
@@ -91,6 +114,15 @@ export async function executeScraping(
       log.info(`Iteration ${iteration}/${MAX_ITERATIONS}`);
 
       try {
+        // Check token rate limit before making API call
+        // Estimate: ~2000 tokens input + ~2000 tokens output = 4000 tokens per iteration
+        const waitedMs = await tokenRateLimiter.checkAndWait(4000);
+        if (waitedMs > 0) {
+          log.info("Resumed after rate limit wait", {
+            waited_seconds: (waitedMs / 1000).toFixed(1),
+          });
+        }
+
         // Chamar Claude com as ferramentas disponíveis
         const response = await anthropic.messages.create({
           model: "claude-sonnet-4-5-20250929",
@@ -99,6 +131,12 @@ export async function executeScraping(
           tools,
           messages,
         });
+
+        // Record actual token usage from response
+        tokenRateLimiter.recordTokenUsage(
+          response.usage.input_tokens,
+          response.usage.output_tokens
+        );
 
         log.info(`Claude response`, {
           iteration,

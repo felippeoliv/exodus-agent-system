@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { scrapingRouter } from "./routes/scraping.js";
 import { healthRouter } from "./routes/health.js";
+import { monitoringRouter } from "./routes/monitoring.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { errorHandler } from "./utils/error-handler.js";
 import { log } from "./utils/logger.js";
@@ -30,6 +31,9 @@ app.use((req, res, next) => {
 
 // Public routes
 app.use("/health", healthRouter);
+
+// Monitoring routes (protected)
+app.use("/monitoring", authMiddleware, monitoringRouter);
 
 // Protected routes
 app.use("/scrape", authMiddleware, scrapingRouter);
@@ -62,12 +66,18 @@ app.use((req, res) => {
 // Error handling
 app.use(errorHandler);
 
-// Start server
-app.listen(PORT, () => {
+// Start server with extended timeout for long scraping tasks
+const server = app.listen(PORT, () => {
   log.success(`Worker Server listening on port ${PORT}`, {
     env: process.env.NODE_ENV || "development",
   });
 });
+
+// Set timeout to 11 minutes (longer than scraping timeout)
+// This ensures HTTP connection doesn't close before scraping completes
+server.timeout = 660000; // 11 minutes
+server.keepAliveTimeout = 665000; // 11 minutes 5 seconds
+server.headersTimeout = 670000; // 11 minutes 10 seconds
 
 // Graceful shutdown
 process.on("SIGTERM", () => {

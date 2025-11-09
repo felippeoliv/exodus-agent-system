@@ -18,9 +18,10 @@ export async function createMcpClient(): Promise<{ client: Client; transport: St
       ],
       env: {
         ...process.env,
-        // Use the pre-installed Chrome from the Puppeteer image
-        PUPPETEER_EXECUTABLE_PATH: process.env.PUPPETEER_EXECUTABLE_PATH || "/usr/bin/google-chrome-stable",
+        // Use the pre-installed Chrome from the Puppeteer Docker image
+        // Chrome is at /home/pptruser/.cache/puppeteer
         PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true",
+        PUPPETEER_CACHE_DIR: "/home/pptruser/.cache/puppeteer",
       },
     });
 
@@ -42,6 +43,17 @@ export async function createMcpClient(): Promise<{ client: Client; transport: St
 
     // Get the child process reference for cleanup
     const childProcess = (transport as any)._process as ChildProcess;
+
+    // Suppress expected "Not connected" errors from stderr during shutdown
+    if (childProcess?.stderr) {
+      childProcess.stderr.on("data", (data: Buffer) => {
+        const errorText = data.toString();
+        // Only log errors that aren't the expected shutdown race condition
+        if (!errorText.includes("Not connected") && !errorText.includes("Error: Not connected")) {
+          log.warn("MCP stderr", { error: errorText.substring(0, 500) });
+        }
+      });
+    }
 
     log.success("MCP Puppeteer client connected", {
       pid: childProcess?.pid,
@@ -65,23 +77,45 @@ export async function closeMcpClient(
   try {
     const pid = process?.pid;
 
-    // Close client gracefully first
-    await client.close();
+    // Step 1: Try to close browser gracefully via MCP
+    // This prevents the "Not connected" race condition
+    try {
+      await client.callTool({
+        name: "puppeteer_close",
+        arguments: {},
+      });
+      log.info("Browser closed gracefully");
 
-    // Force kill the process to ensure browser is terminated
+      // Give time for events to flush
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    } catch (error) {
+      // Browser might already be closed or tool might not exist
+      // This is fine, we'll force kill anyway
+      log.info("Browser close via MCP failed (expected if already closed)");
+    }
+
+    // Step 2: Close MCP client connection
+    await client.close();
+    log.info("MCP client connection closed");
+
+    // Step 3: Force kill the process to ensure browser is terminated
     if (process && !process.killed) {
       log.info("Killing MCP process", { pid });
       process.kill("SIGKILL");
     }
 
-    // Wait a bit for process to die
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // Step 4: Wait for process to die
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
     log.success("MCP client and browser terminated", { pid });
   } catch (error) {
-    log.error("Failed to close MCP client", {
-      error: (error as Error).message,
-    });
+    // Suppress "Not connected" errors as they're expected during shutdown
+    const errorMessage = (error as Error).message;
+    if (!errorMessage.includes("Not connected")) {
+      log.error("Failed to close MCP client", {
+        error: errorMessage,
+      });
+    }
   }
 }
 

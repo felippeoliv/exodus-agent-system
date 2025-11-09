@@ -24,12 +24,14 @@ RUN npm run build
 RUN npm prune --production
 
 # Set environment variables for Puppeteer
-# Skip Chromium download since it's already in the image
+# Point to the pre-installed Chrome in the Docker image
+# Chrome is installed at /home/pptruser/.cache/puppeteer by the base image
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome-stable
+ENV PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer
 
-# Expose port
+# Expose port (Railway will set PORT env var dynamically)
 EXPOSE 3000
+ENV PORT=3000
 
 # Run as non-root user (pptruser is created by the base image)
 USER pptruser
