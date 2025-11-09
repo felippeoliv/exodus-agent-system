@@ -28,7 +28,7 @@ app.use((req, res, next) => {
 });
 
 // Public routes
-app.get("/health", healthRouter);
+app.use("/health", healthRouter);
 
 // Protected routes
 app.use("/scrape", authMiddleware, scrapingRouter);
