@@ -11,13 +11,14 @@ interface ScrapingRequestBody {
   url?: string;
   timeout?: number;
   cache_ttl?: number;
+  bypass_cache?: boolean; // Add this to skip cache for testing
 }
 
 scrapingRouter.post("/", async (req, res, next) => {
   const startTime = Date.now();
 
   try {
-    const { task, url, timeout = 120000, cache_ttl = 3600 }: ScrapingRequestBody = req.body;
+    const { task, url, timeout = 120000, cache_ttl = 3600, bypass_cache = false }: ScrapingRequestBody = req.body;
 
     // Validação
     if (!task) {
@@ -36,14 +37,15 @@ scrapingRouter.post("/", async (req, res, next) => {
       task: task.substring(0, 100),
       url,
       timeout,
+      bypass_cache,
     });
 
     // Gerar cache key
     const cachePayload = { task, url };
     const cacheKey = `scraping:${Buffer.from(JSON.stringify(cachePayload)).toString("base64")}`;
 
-    // Verificar cache
-    const cached = await getCachedResult(cacheKey);
+    // Verificar cache (skip if bypass_cache is true)
+    const cached = !bypass_cache ? await getCachedResult(cacheKey) : null;
     if (cached) {
       log.info("Returning cached result", {
         cacheKey: cacheKey.substring(0, 50),

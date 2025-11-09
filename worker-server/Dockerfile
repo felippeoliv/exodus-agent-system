@@ -1,5 +1,5 @@
-# Build stage
-FROM node:20-bookworm-slim AS builder
+# Use Microsoft's official Playwright image with Ubuntu 24.04 LTS
+FROM mcr.microsoft.com/playwright:v1.56.1-noble
 
 WORKDIR /app
 
@@ -16,53 +16,30 @@ COPY src ./src
 # Build TypeScript
 RUN npm run build
 
-# Production stage
-FROM node:20-bookworm-slim
+# Remove dev dependencies to reduce image size
+RUN npm prune --production
 
-WORKDIR /app
+# Install Playwright browsers (Chromium specifically for MCP)
+# This ensures browsers are available at runtime
+RUN npx playwright install chromium --with-deps
 
-# Install Playwright system dependencies
-RUN apt-get update && apt-get install -y \
-    fonts-liberation \
-    libnss3 \
-    libxss1 \
-    libasound2 \
-    libgbm1 \
-    libatk-bridge2.0-0 \
-    libatk1.0-0 \
-    libcups2 \
-    libdbus-1-3 \
-    libdrm2 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxfixes3 \
-    libxrandr2 \
-    libxkbcommon0 \
-    libpango-1.0-0 \
-    libcairo2 \
-    && rm -rf /var/lib/apt/lists/*
+# Verify installation
+RUN npx playwright install-deps chromium
 
-# Copy package files
-COPY package*.json ./
+# Set environment variables for headless operation
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV DISPLAY=:99
+ENV DEBIAN_FRONTEND=noninteractive
 
-# Install production dependencies only
-RUN npm ci --only=production
+# Install and configure Xvfb for virtual display
+RUN apt-get update && apt-get install -y xvfb && rm -rf /var/lib/apt/lists/*
 
-# Install Playwright browsers with system dependencies
-# This ensures chromium is available at /root/.cache/ms-playwright/
-RUN npx -y playwright install chromium --with-deps
-
-# Verify chromium was installed
-RUN ls -la /root/.cache/ms-playwright/ || echo "WARNING: Playwright cache directory not found"
-
-# Set Playwright browser path
-ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
-
-# Copy built files from builder
-COPY --from=builder /app/dist ./dist
+# Create startup script that runs Xvfb and the server
+RUN echo '#!/bin/bash\nXvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset &\nnode dist/server.js' > /start.sh && chmod +x /start.sh
 
 # Expose port
 EXPOSE 3000
 
-# Start server
-CMD ["node", "dist/server.js"]
+# Use --init flag to prevent zombie processes
+# Use --ipc=host when running: docker run --init --ipc=host
+CMD ["/start.sh"]

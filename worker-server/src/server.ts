@@ -5,6 +5,7 @@ import { healthRouter } from "./routes/health.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { errorHandler } from "./utils/error-handler.js";
 import { log } from "./utils/logger.js";
+import { clearAllCache } from "./services/cache.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -32,6 +33,23 @@ app.use("/health", healthRouter);
 
 // Protected routes
 app.use("/scrape", authMiddleware, scrapingRouter);
+
+// Cache management endpoint (protected)
+app.post("/cache/clear", authMiddleware, async (req, res) => {
+  try {
+    const keysDeleted = await clearAllCache();
+    res.json({
+      success: true,
+      message: "Cache cleared successfully",
+      keysDeleted,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: (error as Error).message,
+    });
+  }
+});
 
 // 404 handler
 app.use((req, res) => {

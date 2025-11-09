@@ -53,4 +53,23 @@ export async function setCachedResult(
   }
 }
 
+export async function clearAllCache(): Promise<number> {
+  try {
+    const keys = await redis.keys("scraping:*");
+    if (keys.length === 0) {
+      log.info("No cache keys to clear");
+      return 0;
+    }
+
+    await redis.del(...keys);
+    log.success("Cache cleared", { keysDeleted: keys.length });
+    return keys.length;
+  } catch (error) {
+    log.error("Cache clear failed", {
+      error: (error as Error).message,
+    });
+    throw error;
+  }
+}
+
 export default redis;

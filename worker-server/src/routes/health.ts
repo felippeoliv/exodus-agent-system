@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getMcpClient } from "../services/mcp-client.js";
+import { createMcpClient, closeMcpClient } from "../services/mcp-client.js";
 import redis from "../services/cache.js";
 import { log } from "../utils/logger.js";
 
@@ -9,17 +9,9 @@ healthRouter.get("/", async (req, res) => {
   try {
     const checks: Record<string, boolean> = {};
 
-    // Check MCP Playwright
-    try {
-      const mcpClient = await getMcpClient();
-      const tools = await mcpClient.listTools();
-      checks.mcp_playwright = tools.tools.length > 0;
-    } catch (error) {
-      log.error("MCP health check failed", {
-        error: (error as Error).message,
-      });
-      checks.mcp_playwright = false;
-    }
+    // DON'T check MCP here - it starts browser instances during deploy
+    // MCP will be checked lazily when first scraping request comes in
+    checks.mcp_playwright = true; // Assume available
 
     // Check Redis
     try {

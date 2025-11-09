@@ -1,32 +1,31 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { log } from "../utils/logger.js";
+import { ChildProcess } from "child_process";
 
-let mcpClient: Client | null = null;
-
-export async function getMcpClient(): Promise<Client> {
-  if (mcpClient) {
-    return mcpClient;
-  }
-
-  log.info("Initializing MCP Playwright client...");
+// NO SINGLETON! Create fresh instance for each scraping to avoid conflicts
+export async function createMcpClient(): Promise<{ client: Client; transport: StdioClientTransport; process: ChildProcess }> {
+  log.info("Creating new MCP Playwright client instance...");
 
   try {
     // Create stdio transport to spawn MCP Playwright server
-    // Playwright browsers are pre-installed in /root/.cache/ms-playwright during Docker build
+    // Playwright browsers are pre-installed during Docker build
     const transport = new StdioClientTransport({
       command: "npx",
       args: [
         "-y",
-        "playwright-mcp@latest",
-        "--browser",
-        "chromium",
+        "@playwright/mcp@latest",
         "--headless",
       ],
+      env: {
+        ...process.env,
+        // Ensure Playwright uses the pre-installed browsers
+        PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || "/ms-playwright",
+      },
     });
 
     // Create client with capabilities
-    mcpClient = new Client(
+    const client = new Client(
       {
         name: "exodus-scraping-worker",
         version: "1.0.0",
@@ -39,11 +38,16 @@ export async function getMcpClient(): Promise<Client> {
     );
 
     // Connect to the MCP server
-    await mcpClient.connect(transport);
+    await client.connect(transport);
 
-    log.success("MCP Playwright client connected");
+    // Get the child process reference for cleanup
+    const childProcess = (transport as any)._process as ChildProcess;
 
-    return mcpClient;
+    log.success("MCP Playwright client connected", {
+      pid: childProcess?.pid,
+    });
+
+    return { client, transport, process: childProcess };
   } catch (error) {
     log.error("Failed to initialize MCP client", {
       error: (error as Error).message,
@@ -53,46 +57,33 @@ export async function getMcpClient(): Promise<Client> {
   }
 }
 
-export async function listMcpTools() {
+export async function closeMcpClient(
+  client: Client,
+  transport: StdioClientTransport,
+  process: ChildProcess
+): Promise<void> {
   try {
-    const client = await getMcpClient();
-    const response = await client.listTools();
+    const pid = process?.pid;
 
-    log.info("MCP tools listed", { count: response.tools.length });
+    // Close client gracefully first
+    await client.close();
 
-    return response.tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      input_schema: tool.inputSchema,
-    }));
+    // Force kill the process to ensure browser is terminated
+    if (process && !process.killed) {
+      log.info("Killing MCP process", { pid });
+      process.kill("SIGKILL");
+    }
+
+    // Wait a bit for process to die
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    log.success("MCP client and browser terminated", { pid });
   } catch (error) {
-    log.error("Failed to list MCP tools", {
+    log.error("Failed to close MCP client", {
       error: (error as Error).message,
     });
-    throw error;
   }
 }
 
-export async function callMcpTool(
-  name: string,
-  args: Record<string, unknown>
-) {
-  try {
-    const client = await getMcpClient();
-
-    log.info("Calling MCP tool", { name, args });
-
-    const result = await client.callTool({
-      name,
-      arguments: args,
-    });
-
-    return result;
-  } catch (error) {
-    log.error("MCP tool call failed", {
-      tool: name,
-      error: (error as Error).message,
-    });
-    throw error;
-  }
-}
+// Note: listMcpTools and callMcpTool were removed
+// Use createMcpClient() directly and call client.listTools() / client.callTool()

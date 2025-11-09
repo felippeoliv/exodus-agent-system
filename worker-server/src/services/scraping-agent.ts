@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getMcpClient } from "./mcp-client.js";
+import { createMcpClient, closeMcpClient } from "./mcp-client.js";
 import { log } from "../utils/logger.js";
+import { browserMutex } from "../utils/mutex.js";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -12,11 +13,19 @@ Seu objetivo é executar tarefas de scraping de forma eficiente e retornar dados
 
 DIRETRIZES:
 - Use as ferramentas do Playwright (browser_navigate, browser_click, browser_evaluate, etc)
+- IMPORTANTE: NUNCA use a ferramenta "init-browser" - o browser já está inicializado em modo headless
+- Comece SEMPRE com browser_navigate para a URL desejada
 - Seja resiliente a mudanças de layout (use múltiplos seletores alternativos)
 - Extraia APENAS os dados solicitados
 - Retorne JSON estruturado, nunca texto livre
 - Se encontrar erro, tente alternativas antes de falhar
 - Limite-se a 10 tool calls por tarefa
+
+FLUXO RECOMENDADO:
+1. browser_navigate para a URL
+2. browser_evaluate para extrair dados ou verificar elementos
+3. browser_click se precisar interagir
+4. Retorne o JSON final
 
 FORMATO DE RESPOSTA:
 Sempre retorne JSON no formato:
@@ -38,66 +47,76 @@ export interface ScrapingTask {
 export async function executeScraping(
   task: ScrapingTask
 ): Promise<Record<string, unknown>> {
-  const startTime = Date.now();
-  const mcpClient = await getMcpClient();
+  // Use mutex to ensure only ONE scraping runs at a time
+  // This prevents browser instance conflicts
+  return browserMutex.runExclusive(async () => {
+    const startTime = Date.now();
 
-  // Buscar ferramentas disponíveis do MCP
-  const toolsResponse = await mcpClient.listTools();
-  const tools: Anthropic.Tool[] = toolsResponse.tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description || "",
-    input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
-  }));
-
-  log.info("Starting scraping task", {
-    task: task.task,
-    toolsAvailable: tools.length,
-  });
-
-  // Construir mensagem inicial
-  const messages: Anthropic.Messages.MessageParam[] = [
-    {
-      role: "user",
-      content: `TAREFA: ${task.task}${task.url ? `\nURL INICIAL: ${task.url}` : ""}`,
-    },
-  ];
-
-  let iteration = 0;
-  const MAX_ITERATIONS = 10;
-
-  while (iteration < MAX_ITERATIONS) {
-    iteration++;
-
-    log.info(`Iteration ${iteration}/${MAX_ITERATIONS}`);
+    // Create fresh MCP client instance for this scraping (no singleton!)
+    const { client: mcpClient, transport: mcpTransport, process: mcpProcess } = await createMcpClient();
 
     try {
-      // Chamar Claude com as ferramentas disponíveis
-      const response = await anthropic.messages.create({
-        model: "claude-sonnet-4-5-20250929",
-        max_tokens: 4096,
-        system: SYSTEM_PROMPT,
-        tools,
-        messages,
-      });
 
-      log.info(`Claude response`, {
-        iteration,
-        stop_reason: response.stop_reason,
-        content_blocks: response.content.length,
-      });
+    // Buscar ferramentas disponíveis do MCP
+    const toolsResponse = await mcpClient.listTools();
+    const tools: Anthropic.Tool[] = toolsResponse.tools
+      // Filter out init-browser since browser is already initialized in headless mode
+      .filter((tool) => tool.name !== "init-browser")
+      .map((tool) => ({
+        name: tool.name,
+        description: tool.description || "",
+        input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+      }));
 
-      // Adicionar resposta do Claude às mensagens
-      messages.push({
-        role: "assistant",
-        content: response.content,
-      });
+    log.info("Starting scraping task", {
+      task: task.task,
+      toolsAvailable: tools.length,
+    });
 
-      // Se Claude retornou resposta final
-      if (response.stop_reason === "end_turn") {
-        // Extrair JSON da resposta
-        const textContent = response.content.find((c) => c.type === "text");
-        if (textContent && textContent.type === "text") {
-          try {
+    // Construir mensagem inicial
+    const messages: Anthropic.Messages.MessageParam[] = [
+      {
+        role: "user",
+        content: `TAREFA: ${task.task}${task.url ? `\nURL INICIAL: ${task.url}` : ""}`,
+      },
+    ];
+
+    let iteration = 0;
+    const MAX_ITERATIONS = 50; // Increased for complex scraping tasks
+
+    while (iteration < MAX_ITERATIONS) {
+      iteration++;
+
+      log.info(`Iteration ${iteration}/${MAX_ITERATIONS}`);
+
+      try {
+        // Chamar Claude com as ferramentas disponíveis
+        const response = await anthropic.messages.create({
+          model: "claude-sonnet-4-5-20250929",
+          max_tokens: 4096,
+          system: SYSTEM_PROMPT,
+          tools,
+          messages,
+        });
+
+        log.info(`Claude response`, {
+          iteration,
+          stop_reason: response.stop_reason,
+          content_blocks: response.content.length,
+        });
+
+        // Adicionar resposta do Claude às mensagens
+        messages.push({
+          role: "assistant",
+          content: response.content,
+        });
+
+        // Se Claude retornou resposta final
+        if (response.stop_reason === "end_turn") {
+          // Extrair JSON da resposta
+          const textContent = response.content.find((c) => c.type === "text");
+          if (textContent && textContent.type === "text") {
+            try {
             // Tentar extrair JSON do texto (procura por blocos de código JSON primeiro)
             let jsonText = textContent.text.trim();
 
@@ -165,6 +184,10 @@ export async function executeScraping(
               iterations: iteration,
               execution_time_ms: Date.now() - startTime,
             });
+
+            // Close MCP client to release browser instance
+            await closeMcpClient(mcpClient, mcpTransport, mcpProcess);
+
             return result;
           } catch (e) {
             log.error("Failed to parse Claude response as JSON", {
@@ -240,5 +263,14 @@ export async function executeScraping(
     }
   }
 
-  throw new Error(`Max iterations (${MAX_ITERATIONS}) reached without completion`);
+      throw new Error(`Max iterations (${MAX_ITERATIONS}) reached without completion`);
+    } catch (error) {
+      // Always close MCP client on error
+      await closeMcpClient(mcpClient, mcpTransport, mcpProcess);
+      throw error;
+    } finally {
+      // Ensure cleanup even on success
+      await closeMcpClient(mcpClient, mcpTransport, mcpProcess);
+    }
+  });
 }
