@@ -23,7 +23,7 @@ export async function getCachedResult(
   key: string
 ): Promise<Record<string, unknown> | null> {
   try {
-    const cached = await redis.get(key);
+    const cached = await redis.get<string>(key);
     if (!cached) return null;
 
     log.info("Cache hit", { key });
