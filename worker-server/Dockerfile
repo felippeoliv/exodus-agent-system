@@ -52,6 +52,9 @@ RUN npm ci --only=production
 # This ensures chromium is available at /root/.cache/ms-playwright/
 RUN npx -y playwright install chromium --with-deps
 
+# Verify chromium was installed
+RUN ls -la /root/.cache/ms-playwright/ || echo "WARNING: Playwright cache directory not found"
+
 # Set Playwright browser path
 ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
