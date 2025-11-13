@@ -1,29 +1,17 @@
 # Exodus Scraping Worker
 
-Worker server for web scraping using Claude AI + MCP Playwright.
-
-## Architecture
-
-```
-Exodus Edge Function (web_scraping)
-      ↓ HTTP POST
-Worker Server (Node.js + Express)
-      ↓ Claude SDK
-Claude AI (Sonnet 3.5)
-      ↓ MCP stdio
-Playwright Browser
-      ↓ Web Scraping
-Target Websites
-```
+Worker server para web scraping com suporte **multi-modelo** (Claude, Gemini, GPT, Groq) usando Puppeteer MCP.
 
 ## Features
 
-- ✅ Claude AI powered scraping agent
-- ✅ MCP Playwright integration via stdio
-- ✅ Redis caching with TTL
+- ✅ **Multi-modelo** - Claude, Gemini, GPT, Groq (via LangChain)
+- ✅ **Configurável** - Troca de modelo via variáveis de ambiente
+- ✅ **Econômico** - Gemini 2.5 Pro grátis (economia de 97-100% vs Claude)
+- ✅ MCP Puppeteer integration
+- ✅ Redis caching com TTL
 - ✅ API key authentication
 - ✅ Structured logging
-- ✅ Timeout handling
+- ✅ Rate limiting
 - ✅ Health checks
 
 ## Setup
@@ -36,16 +24,42 @@ npm install
 
 ### 2. Configure Environment
 
-Copy `.env.example` to `.env` and fill in your values:
-
 ```bash
 cp .env.example .env
 ```
 
-Required variables:
-- `ANTHROPIC_API_KEY`: Your Claude API key
-- `API_KEY`: Secret key for authenticating requests from Exodus
-- `REDIS_URL`: Redis connection string (optional for local dev)
+**Para usar Gemini 2.5 Pro (GRÁTIS - Recomendado):**
+
+```env
+LLM_PROVIDER=google
+LLM_MODEL=gemini-2.5-pro-exp-0827
+GOOGLE_API_KEY=sua-chave-aqui
+```
+
+Obtenha sua chave em: https://aistudio.google.com/app/apikey
+
+**Outros modelos disponíveis:**
+
+```env
+# Claude (Anthropic)
+LLM_PROVIDER=anthropic
+LLM_MODEL=claude-sonnet-4-5-20250929
+ANTHROPIC_API_KEY=sua-chave
+
+# GPT (OpenAI)
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-4o
+OPENAI_API_KEY=sua-chave
+
+# Llama (Groq - GRÁTIS)
+LLM_PROVIDER=groq
+LLM_MODEL=llama-3.1-70b-versatile
+GROQ_API_KEY=sua-chave
+```
+
+**Outras variáveis:**
+- `API_KEY`: Secret key para autenticar requests
+- `UPSTASH_REDIS_URL`: Redis connection (opcional para dev)
 
 ### 3. Run Locally
 
@@ -135,12 +149,24 @@ curl http://localhost:3000/health
 ```bash
 curl -X POST http://localhost:3000/scrape \
   -H "Content-Type: application/json" \
-  -H "x-api-key: YOUR_API_KEY" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
   -d '{
-    "task": "Get the title of the Hacker News homepage",
-    "url": "https://news.ycombinator.com"
+    "task": "Extrair o título da página",
+    "url": "https://example.com"
   }'
 ```
+
+## Comparação de Custos
+
+**Estimativa para 1000 scraping tasks/mês (~4M tokens):**
+
+| Provider | Modelo | Custo/mês | vs Claude |
+|----------|--------|-----------|-----------|
+| **Google** | gemini-2.5-pro-exp | **$0** 🎉 | **100%** economia |
+| **Groq** | llama-3.1-70b | **$0** 🎉 | **100%** economia |
+| Google | gemini-1.5-flash | **$1.50** | **97%** economia |
+| OpenAI | gpt-4o-mini | $3.00 | 93% economia |
+| Anthropic | claude-sonnet-4-5 | **$72.00** | baseline |
 
 ## Deployment
 

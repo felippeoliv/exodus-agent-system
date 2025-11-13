@@ -17,7 +17,8 @@
       "Bash(gh run view:*)",
       "WebSearch",
       "Bash(cat:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "mcp__notion-pessoal__notion-create-pages"
     ],
     "deny": [],
     "ask": []

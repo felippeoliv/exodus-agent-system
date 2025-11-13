@@ -1,0 +1,417 @@
+// =============================================================================
+// LANGCHAIN ORCHESTRATOR - Substitui n8n para execução de agents
+// =============================================================================
+// Carrega configuração do banco (tabela prompts) e executa LangChain agent
+// com tools universais, memory PostgreSQL, e output estruturado.
+
+import { serve } from "std/http/server.ts";
+import { ChatOpenAI } from "npm:@langchain/openai@0.3.14";
+import { ChatAnthropic } from "npm:@langchain/anthropic@0.3.12";
+import { ChatGroq } from "npm:@langchain/groq@0.1.2";
+import { ChatGoogleGenerativeAI } from "npm:@langchain/google-genai@0.1.5";
+import { createReactAgent } from "npm:@langchain/langgraph/prebuilt@0.2.45";
+import { PostgresChatMessageHistory } from "npm:@langchain/community/stores/message/postgres@0.3.7";
+import { DynamicStructuredTool } from "npm:@langchain/core/tools@0.3.13";
+import { z } from "npm:zod@3.24.1";
+import { logger } from "../_shared/logger.ts";
+import { supabase } from "../_shared/supabase.ts";
+
+// =============================================================================
+// TYPES
+// =============================================================================
+
+interface OrchestratorRequest {
+  message: {
+    type: "audio" | "text" | "image";
+    text: string;
+    url?: string;
+  };
+  contact: {
+    id: string;
+    name: string;
+    phone: string;
+    email?: string;
+  };
+  agent: {
+    id: string;
+    name: string;
+  };
+  session: {
+    id: string;
+    status: string;
+  };
+  deal?: {
+    id: string;
+  };
+  business_id: string;
+  integration_id: string;
+}
+
+interface PromptConfig {
+  id: string;
+  agent_id: string;
+  provider: string;
+  model: string;
+  temperature: number;
+  top_p: number;
+  max_tokens: number;
+  frequency_penalty: number;
+  presence_penalty: number;
+  provider_fallback?: string;
+  model_fallback?: string;
+  content: string; // system prompt
+  enabled_tools: string[];
+  tool_config: Record<string, unknown>;
+  output_format: Record<string, unknown>;
+  memory_type: string;
+  memory_window: number;
+  memory_config: Record<string, unknown>;
+}
+
+// =============================================================================
+// TOOL REGISTRY - Universal tools disponíveis
+// =============================================================================
+
+const TOOL_DEFINITIONS: Record<
+  string,
+  {
+    description: string;
+    schema: z.ZodObject<any>;
+    endpoint: string;
+  }
+> = {
+  save_contact_data: {
+    description: "Salva dados estruturados do contato (consulta, ticket, etc)",
+    schema: z.object({
+      contact_id: z.string().describe("ID do contato"),
+      agent_id: z.string().describe("ID do agente"),
+      data_type: z.string().describe("Tipo de dado (consultation, ticket, etc)"),
+      data: z.record(z.any()).describe("Dados a serem salvos"),
+    }),
+    endpoint: "/functions/v1/save-contact-data",
+  },
+
+  add_contact_tag: {
+    description: "Adiciona uma tag ao contato",
+    schema: z.object({
+      contact_id: z.string().describe("ID do contato"),
+      tag_name: z.string().describe("Nome da tag"),
+    }),
+    endpoint: "/functions/v1/add-contact-tag",
+  },
+
+  update_deal: {
+    description: "Atualiza informações do deal/oportunidade",
+    schema: z.object({
+      deal_id: z.string().describe("ID do deal"),
+      qualification_status: z.enum(["qualified", "unqualified", "pending"]).optional()
+        .describe("Status de qualificação"),
+      qualification_summary: z.string().optional().describe("Resumo da qualificação"),
+      metadata: z.record(z.any()).optional().describe("Metadados adicionais"),
+    }),
+    endpoint: "/functions/v1/update-deal",
+  },
+
+  end_session: {
+    description: "Encerra a sessão de chat atual",
+    schema: z.object({
+      session_id: z.string().describe("ID da sessão"),
+    }),
+    endpoint: "/functions/v1/end-session", // Precisamos criar essa
+  },
+
+  web_scraper: {
+    description: "Faz scraping de uma URL para obter informações",
+    schema: z.object({
+      url: z.string().url().describe("URL a ser processada"),
+    }),
+    endpoint: "/functions/v1/web-scraping",
+  },
+
+  http_request: {
+    description: "Faz requisição HTTP externa genérica",
+    schema: z.object({
+      url: z.string().url().describe("URL de destino"),
+      method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
+      headers: z.record(z.string()).optional(),
+      body: z.any().optional(),
+    }),
+    endpoint: "/functions/v1/http-request",
+  },
+};
+
+// =============================================================================
+// HELPERS
+// =============================================================================
+
+async function loadAgentConfig(
+  agentId: string,
+): Promise<PromptConfig | null> {
+  const { data, error } = await supabase
+    .from("prompts")
+    .select("*")
+    .eq("agent_id", agentId)
+    .eq("is_active", true)
+    .order("version", { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !data) {
+    logger.error("Failed to load agent config", { agentId, error });
+    return null;
+  }
+
+  return data as PromptConfig;
+}
+
+function createLLM(config: PromptConfig) {
+  const baseConfig = {
+    model: config.model,
+    temperature: config.temperature,
+    maxTokens: config.max_tokens,
+    topP: config.top_p,
+    frequencyPenalty: config.frequency_penalty,
+    presencePenalty: config.presence_penalty,
+  };
+
+  switch (config.provider) {
+    case "openai":
+      return new ChatOpenAI({
+        ...baseConfig,
+        apiKey: Deno.env.get("OPENAI_API_KEY"),
+      });
+
+    case "anthropic":
+      return new ChatAnthropic({
+        ...baseConfig,
+        apiKey: Deno.env.get("ANTHROPIC_API_KEY"),
+      });
+
+    case "groq":
+      return new ChatGroq({
+        ...baseConfig,
+        apiKey: Deno.env.get("GROQ_API_KEY"),
+      });
+
+    case "google":
+      return new ChatGoogleGenerativeAI({
+        ...baseConfig,
+        apiKey: Deno.env.get("GOOGLE_API_KEY"),
+      });
+
+    default:
+      throw new Error(`Unknown provider: ${config.provider}`);
+  }
+}
+
+function createTools(
+  enabledTools: string[],
+  supabaseUrl: string,
+  serviceKey: string,
+  context: {
+    contactId: string;
+    agentId: string;
+    sessionId: string;
+    dealId?: string;
+  },
+) {
+  return enabledTools.map((toolName) => {
+    const toolDef = TOOL_DEFINITIONS[toolName];
+    if (!toolDef) {
+      logger.warn("Unknown tool requested", { toolName });
+      return null;
+    }
+
+    return new DynamicStructuredTool({
+      name: toolName,
+      description: toolDef.description,
+      schema: toolDef.schema,
+      func: async (input: Record<string, unknown>) => {
+        // Injeta IDs do contexto automaticamente
+        const payload = {
+          ...input,
+          contact_id: input.contact_id || context.contactId,
+          agent_id: input.agent_id || context.agentId,
+          session_id: input.session_id || context.sessionId,
+          deal_id: input.deal_id || context.dealId,
+        };
+
+        logger.info(`Calling tool: ${toolName}`, { payload });
+
+        const response = await fetch(`${supabaseUrl}${toolDef.endpoint}`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          logger.error(`Tool ${toolName} failed`, { result });
+          throw new Error(result.error || `Tool ${toolName} failed`);
+        }
+
+        logger.success(`Tool ${toolName} executed`, { result });
+        return JSON.stringify(result);
+      },
+    });
+  }).filter(Boolean) as DynamicStructuredTool[];
+}
+
+// =============================================================================
+// MAIN HANDLER
+// =============================================================================
+
+serve(async (req) => {
+  const start = performance.now();
+
+  try {
+    // CORS
+    if (req.method === "OPTIONS") {
+      return new Response("ok", {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers":
+            "authorization, x-client-info, apikey, content-type",
+        },
+      });
+    }
+
+    const payload: OrchestratorRequest = await req.json();
+
+    logger.info("LangChain orchestrator invoked", {
+      agentId: payload.agent.id,
+      contactId: payload.contact.id,
+      messageType: payload.message.type,
+    });
+
+    // 1. Load agent config
+    const config = await loadAgentConfig(payload.agent.id);
+    if (!config) {
+      throw new Error(`No active config found for agent ${payload.agent.id}`);
+    }
+
+    logger.info("Agent config loaded", {
+      provider: config.provider,
+      model: config.model,
+      tools: config.enabled_tools,
+    });
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    // 2. Create LLM
+    const llm = createLLM(config);
+
+    // 3. Create Memory
+    const history = new PostgresChatMessageHistory({
+      connectionString: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
+      sessionId: payload.session.id,
+      tableName: "chat_histories",
+    });
+
+    // 4. Create Tools
+    const tools = createTools(
+      config.enabled_tools,
+      supabaseUrl,
+      serviceKey,
+      {
+        contactId: payload.contact.id,
+        agentId: payload.agent.id,
+        sessionId: payload.session.id,
+        dealId: payload.deal?.id,
+      },
+    );
+
+    logger.info("Tools created", { count: tools.length });
+
+    // 5. Create Agent
+    const agent = createReactAgent({
+      llm,
+      tools,
+      messageModifier: config.content, // system prompt
+    });
+
+    // 6. Invoke Agent
+    const messages = await history.getMessages();
+    const userMessage = { role: "user", content: payload.message.text };
+
+    logger.info("Invoking agent", { messageCount: messages.length + 1 });
+
+    const result = await agent.invoke({
+      messages: [...messages, userMessage],
+    });
+
+    const aiResponse = result.messages[result.messages.length - 1].content;
+
+    // 7. Save to memory
+    await history.addUserMessage(payload.message.text);
+    await history.addAIMessage(aiResponse as string);
+
+    logger.success("Agent execution complete", {
+      responseLength: (aiResponse as string).length,
+    });
+
+    // 8. Send to prepare-message
+    const prepareResponse = await fetch(
+      `${supabaseUrl}/functions/v1/prepare-message`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          response: {
+            fullResponse: aiResponse,
+            responseMode: "text",
+            splitResponse: [aiResponse],
+          },
+          ...payload,
+        }),
+      },
+    );
+
+    if (!prepareResponse.ok) {
+      const error = await prepareResponse.json();
+      throw new Error(`prepare-message failed: ${error.error}`);
+    }
+
+    const elapsed = Math.round(performance.now() - start);
+
+    logger.success("Message prepared and sent", { elapsed_ms: elapsed });
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        elapsed_ms: elapsed,
+        response_preview: (aiResponse as string).substring(0, 100),
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+
+    logger.error("Orchestrator failed", { error: errorMessage });
+
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: errorMessage,
+        stack: errorStack,
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
+});
