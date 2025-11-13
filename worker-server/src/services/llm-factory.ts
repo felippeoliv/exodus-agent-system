@@ -42,7 +42,7 @@ export function createLLM(config: LLMConfig): BaseChatModel {
         temperature,
         maxOutputTokens: maxTokens,
         apiKey: process.env.GOOGLE_API_KEY,
-      });
+      }) as any; // Type assertion to avoid recursive type error
 
     case "openai":
       return new ChatOpenAI({
@@ -50,7 +50,7 @@ export function createLLM(config: LLMConfig): BaseChatModel {
         temperature,
         maxTokens,
         openAIApiKey: process.env.OPENAI_API_KEY,
-      });
+      }) as any; // Type assertion to avoid recursive type error
 
     case "groq":
       return new ChatOpenAI({
@@ -61,7 +61,7 @@ export function createLLM(config: LLMConfig): BaseChatModel {
         configuration: {
           baseURL: "https://api.groq.com/openai/v1",
         },
-      });
+      }) as any; // Type assertion to avoid recursive type error
 
     default:
       throw new Error(`Unsupported LLM provider: ${provider}`);

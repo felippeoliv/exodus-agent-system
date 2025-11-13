@@ -95,7 +95,9 @@ Response:
 }
 ```
 
-### Scraping
+### Scraping (Async Job Queue)
+
+**Step 1: Create scraping job (returns immediately)**
 
 ```bash
 POST /scrape
@@ -108,13 +110,41 @@ Body:
   "task": "Buscar preços de notebook Dell no Google Shopping",
   "url": "https://www.google.com/shopping",
   "timeout": 90000,
-  "cache_ttl": 3600
+  "callback_url": "https://your-n8n-webhook.com/scrape-complete" // optional
 }
 
-Response:
+Response (immediate, < 100ms):
 {
   "success": true,
-  "data": {
+  "job_id": "1736738260000-abc123",
+  "status": "pending",
+  "message": "Scraping job queued. Use GET /scrape/:job_id to check status.",
+  "execution_time_ms": 45
+}
+```
+
+**Step 2: Check job status (polling)**
+
+```bash
+GET /scrape/:job_id
+Headers:
+  x-api-key: sk_exodus_worker_your_secret_key_here
+
+Response (while processing):
+{
+  "success": true,
+  "job_id": "1736738260000-abc123",
+  "status": "processing",
+  "created_at": 1736738260000,
+  "started_at": 1736738261000
+}
+
+Response (when completed):
+{
+  "success": true,
+  "job_id": "1736738260000-abc123",
+  "status": "completed",
+  "result": {
     "success": true,
     "data": {
       "products": [
@@ -131,8 +161,24 @@ Response:
       "iterations": 5
     }
   },
-  "cached": false,
-  "execution_time_ms": 45350
+  "created_at": 1736738260000,
+  "started_at": 1736738261000,
+  "completed_at": 1736738305320
+}
+```
+
+**Step 3: Webhook callback (optional)**
+
+If you provide a `callback_url`, the worker will POST to it when the job completes:
+
+```bash
+POST https://your-n8n-webhook.com/scrape-complete
+
+Body:
+{
+  "job_id": "1736738260000-abc123",
+  "status": "completed",
+  "result": { ... }
 }
 ```
 
@@ -212,18 +258,46 @@ Required:
 Optional:
 - `LOG_LEVEL=info` (default)
 
-## How It Works
+## How It Works (Async Architecture)
 
-1. **Request arrives** at `/scrape` endpoint
+### Overview
+The worker uses an **async job queue** to handle long-running scraping tasks:
+
+```
+Client → POST /scrape → Job Queue (Redis) → Background Worker → Result
+         (< 100ms)          ↓                     ↓
+                     Returns job_id          Processes in background
+                            ↓                     ↓
+                     GET /scrape/:job_id    Saves result to Redis
+                     (polls for status)          ↓
+                                           Calls webhook (optional)
+```
+
+### Detailed Flow
+
+1. **Request arrives** at `POST /scrape`
 2. **Authentication** via API key in `x-api-key` header
 3. **Cache check** in Redis (hash of task + url)
 4. If not cached:
-   - **MCP Playwright** server spawned via stdio
-   - **Claude AI** receives task description
-   - **Tool calling loop**: Claude calls Playwright tools (navigate, click, evaluate)
-   - **JSON extraction** from Claude's final response
+   - **Job created** and added to Redis queue
+   - **job_id returned immediately** (< 100ms response)
+5. **Background worker** picks up job from queue:
+   - **MCP Puppeteer** server spawned via stdio
+   - **LLM (Gemini/Claude/GPT)** receives task description
+   - **Tool calling loop**: LLM calls Puppeteer tools (navigate, click, evaluate)
+   - **JSON extraction** from LLM's final response
+   - **Result saved** to job in Redis
    - **Result cached** in Redis with TTL
-5. **Response** returned with structured data
+   - **Webhook called** if callback_url provided
+6. **Client polls** `GET /scrape/:job_id` to check status
+7. **When completed**, client gets full result
+
+### Benefits
+- ✅ **No timeouts** - Jobs can take hours if needed
+- ✅ **N8N compatible** - Fast initial response, then poll
+- ✅ **Webhook support** - Get notified when job completes
+- ✅ **Better resource usage** - Queue prevents overload
+- ✅ **Job persistence** - Jobs survive server restarts (Redis)
 
 ## Troubleshooting
 

@@ -72,4 +72,8 @@ export async function clearAllCache(): Promise<number> {
   }
 }
 
+export function getRedisClient(): Redis {
+  return redis;
+}
+
 export default redis;

@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { executeScraping } from "../services/scraping-agent.js";
-import { getCachedResult, setCachedResult } from "../services/cache.js";
+import { createJob, getJobStatus } from "../services/job-queue.js";
+import { getCachedResult } from "../services/cache.js";
 import { log } from "../utils/logger.js";
 import { createError } from "../utils/error-handler.js";
 import { tokenRateLimiter } from "../services/token-rate-limiter.js";
@@ -12,14 +12,15 @@ interface ScrapingRequestBody {
   url?: string;
   timeout?: number;
   cache_ttl?: number;
-  bypass_cache?: boolean; // Add this to skip cache for testing
+  bypass_cache?: boolean;
+  callback_url?: string; // Optional webhook callback
 }
 
 scrapingRouter.post("/", async (req, res, next) => {
   const startTime = Date.now();
 
   try {
-    const { task, url, timeout = 600000, cache_ttl = 3600, bypass_cache = false }: ScrapingRequestBody = req.body;
+    const { task, url, timeout = 600000, cache_ttl = 3600, bypass_cache = false, callback_url }: ScrapingRequestBody = req.body;
 
     // Validação
     if (!task) {
@@ -39,10 +40,10 @@ scrapingRouter.post("/", async (req, res, next) => {
       url,
       timeout,
       bypass_cache,
+      callback_url: callback_url ? "provided" : "none",
     });
 
     // Check if we're critically low on tokens (>90% used)
-    // In this case, prioritize completing ongoing tasks over starting new ones
     const tokenStats = tokenRateLimiter.getStats();
     if (tokenStats.percent_used > 90) {
       log.warn("Rejecting new request - token rate limit critical", {
@@ -77,47 +78,68 @@ scrapingRouter.post("/", async (req, res, next) => {
       });
     }
 
-    // Executar scraping com timeout
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Scraping timeout")), timeout)
-    );
+    // Criar job e adicionar à fila
+    const jobId = await createJob(task, url, timeout, callback_url);
 
-    const result = (await Promise.race([
-      executeScraping({ task, url, timeout }),
-      timeoutPromise,
-    ])) as Record<string, unknown>;
-
-    // Adicionar timestamp ao cache
-    result.metadata = {
-      ...((result.metadata as object) || {}),
-      cached_at: Date.now(),
-    };
-
-    // Salvar em cache
-    await setCachedResult(cacheKey, result, cache_ttl);
-
-    log.success("Scraping completed", {
+    log.success("Job created", {
+      jobId,
       execution_time_ms: Date.now() - startTime,
-      cached: false,
     });
 
+    // Retornar job_id imediatamente
     res.json({
       success: true,
-      data: result,
-      cached: false,
+      job_id: jobId,
+      status: "pending",
+      message: "Scraping job queued. Use GET /scrape/:job_id to check status.",
       execution_time_ms: Date.now() - startTime,
     });
   } catch (error) {
     const errorMessage = (error as Error).message;
 
-    if (errorMessage.includes("timeout")) {
-      log.error("Scraping timeout", {
-        execution_time_ms: Date.now() - startTime,
-      });
-      return next(createError("Scraping timeout exceeded", 408));
+    log.error("Failed to create job", {
+      error: errorMessage,
+      execution_time_ms: Date.now() - startTime,
+    });
+
+    next(error);
+  }
+});
+
+// GET /scrape/:job_id - Check job status
+scrapingRouter.get("/:job_id", async (req, res, next) => {
+  const startTime = Date.now();
+
+  try {
+    const { job_id } = req.params;
+
+    const job = await getJobStatus(job_id);
+
+    if (!job) {
+      return next(createError("Job not found", 404));
     }
 
-    log.error("Scraping failed", {
+    log.info("Job status checked", {
+      job_id,
+      status: job.status,
+      execution_time_ms: Date.now() - startTime,
+    });
+
+    res.json({
+      success: true,
+      job_id: job.id,
+      status: job.status,
+      result: job.result,
+      error: job.error,
+      created_at: job.created_at,
+      started_at: job.started_at,
+      completed_at: job.completed_at,
+      execution_time_ms: Date.now() - startTime,
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+
+    log.error("Failed to get job status", {
       error: errorMessage,
       execution_time_ms: Date.now() - startTime,
     });

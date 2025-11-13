@@ -7,6 +7,7 @@ import { authMiddleware } from "./middleware/auth.js";
 import { errorHandler } from "./utils/error-handler.js";
 import { log } from "./utils/logger.js";
 import { clearAllCache } from "./services/cache.js";
+import { startBackgroundWorker } from "./services/background-worker.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -66,18 +67,20 @@ app.use((req, res) => {
 // Error handling
 app.use(errorHandler);
 
-// Start server with extended timeout for long scraping tasks
+// Start server (no need for extended timeout - jobs are async now!)
 const server = app.listen(PORT, () => {
   log.success(`Worker Server listening on port ${PORT}`, {
     env: process.env.NODE_ENV || "development",
   });
 });
 
-// Set timeout to 11 minutes (longer than scraping timeout)
-// This ensures HTTP connection doesn't close before scraping completes
-server.timeout = 660000; // 11 minutes
-server.keepAliveTimeout = 665000; // 11 minutes 5 seconds
-server.headersTimeout = 670000; // 11 minutes 10 seconds
+// Start background worker for processing jobs
+startBackgroundWorker().catch((error) => {
+  log.error("Background worker failed to start", {
+    error: (error as Error).message,
+  });
+  process.exit(1);
+});
 
 // Graceful shutdown
 process.on("SIGTERM", () => {

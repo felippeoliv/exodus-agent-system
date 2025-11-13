@@ -126,7 +126,9 @@ export async function executeScraping(
 
         if (toolCalls.length === 0) {
           // Sem tool calls = resposta final
-          const content = response.content as string;
+          const content = typeof response.content === 'string'
+            ? response.content
+            : JSON.stringify(response.content);
 
           try {
             // Tentar extrair JSON da resposta
