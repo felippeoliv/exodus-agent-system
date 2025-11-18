@@ -12,8 +12,8 @@ import { ChatAnthropic } from "npm:@langchain/anthropic@0.3.12";
 import { ChatGroq } from "npm:@langchain/groq@0.1.2";
 import { ChatGoogleGenerativeAI } from "npm:@langchain/google-genai@0.1.5";
 import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
-import { PostgresChatMessageHistory } from "npm:@langchain/community@0.3.7/stores/message/postgres";
-import { DynamicStructuredTool } from "npm:@langchain/core@0.3.13/tools";
+import { PostgresSaver } from "npm:@langchain/langgraph-checkpoint-postgres@0.0.11";
+import { tool } from "npm:@langchain/core@0.3.13/tools";
 import { z } from "npm:zod@3.24.1";
 import pg from "npm:pg@8.13.1";
 import { logger } from "../_shared/logger.ts";
@@ -290,50 +290,55 @@ function createTools(
     return [];
   }
 
-  return enabledTools.map((toolName) => {
-    const toolDef = TOOL_DEFINITIONS[toolName];
-    if (!toolDef) {
-      logger.warn("Unknown tool requested", { data: { toolName } });
-      return null;
-    }
+  return enabledTools
+    .map((toolName) => {
+      const toolDef = TOOL_DEFINITIONS[toolName];
+      if (!toolDef) {
+        logger.warn("Unknown tool requested", { data: { toolName } });
+        return null;
+      }
 
-    return new DynamicStructuredTool({
-      name: toolName,
-      description: toolDef.description,
-      schema: toolDef.schema,
-      func: async (input: any) => {
-        // Injeta IDs do contexto automaticamente
-        const payload = {
-          ...input,
-          contact_id: input.contact_id || context.contactId,
-          agent_id: input.agent_id || context.agentId,
-          session_id: input.session_id || context.sessionId,
-          deal_id: input.deal_id || context.dealId,
-        };
+      // Usa o helper tool() do LangChain
+      return tool(
+        async (input) => {
+          // Injeta IDs do contexto automaticamente
+          const payload = {
+            ...input,
+            contact_id: input.contact_id || context.contactId,
+            agent_id: input.agent_id || context.agentId,
+            session_id: input.session_id || context.sessionId,
+            deal_id: input.deal_id || context.dealId,
+          };
 
-        logger.info(`Calling tool: ${toolName}`, { data: { payload } });
+          logger.info(`Calling tool: ${toolName}`, { data: { payload } });
 
-        const response = await fetch(`${supabaseUrl}${toolDef.endpoint}`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${serviceKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        });
+          const response = await fetch(`${supabaseUrl}${toolDef.endpoint}`, {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${serviceKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+          });
 
-        const result = await response.json();
+          const result = await response.json();
 
-        if (!response.ok) {
-          logger.error(`Tool ${toolName} failed`, { data: { result } });
-          throw new Error(result.error || `Tool ${toolName} failed`);
-        }
+          if (!response.ok) {
+            logger.error(`Tool ${toolName} failed`, { data: { result } });
+            throw new Error(result.error || `Tool ${toolName} failed`);
+          }
 
-        logger.success(`Tool ${toolName} executed`, { data: { result } });
-        return JSON.stringify(result);
-      },
-    });
-  }).filter((tool): tool is DynamicStructuredTool<any> => tool !== null);
+          logger.success(`Tool ${toolName} executed`, { data: { result } });
+          return JSON.stringify(result);
+        },
+        {
+          name: toolName,
+          description: toolDef.description,
+          schema: toolDef.schema,
+        },
+      );
+    })
+    .filter((t) => t !== null);
 }
 
 // =============================================================================
@@ -387,16 +392,18 @@ serve(async (req) => {
     // 2. Create LLM
     const llm = createLLM(config);
 
-    // 3. Create Memory
-    const pool = new Pool({
-      connectionString: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
-    });
+    // 3. Create Checkpointer (Memory)
+    const checkpointer = PostgresSaver.fromConnString(
+      Deno.env.get("POSTGRES_CONNECTION_STRING")!,
+    );
 
-    const history = new PostgresChatMessageHistory({
-      pool,
-      sessionId: payload.session.id,
-      tableName: "chat_histories",
-    });
+    // Setup checkpointer (primeira vez que usa)
+    try {
+      await checkpointer.setup();
+    } catch (error) {
+      // Ignora erro se tabelas já existirem
+      logger.debug("Checkpointer already initialized", { error });
+    }
 
     // 4. Create Tools
     const tools = createTools(
@@ -413,31 +420,34 @@ serve(async (req) => {
 
     logger.info("Tools created", { data: { count: tools.length } });
 
-    // 5. Create Agent
+    // 5. Create Agent com checkpointer
     const agent = createReactAgent({
-      llm: llm as any, // Type incompatibility between LangChain versions
+      llm,
       tools,
+      checkpointSaver: checkpointer,
       messageModifier: config.content, // system prompt
     });
 
-    // 6. Invoke Agent
-    const messages = await history.getMessages();
-    const userMessage = { role: "user", content: payload.message.text };
+    // 6. Invoke Agent com thread_id para persistência
+    const agentConfig = {
+      configurable: {
+        thread_id: payload.session.id, // Usa session.id como thread_id
+      },
+    };
 
     logger.info("Invoking agent", {
       sessionId: payload.session.id,
-      data: { messageCount: messages.length + 1 },
+      data: { threadId: payload.session.id },
     });
 
-    const result = await agent.invoke({
-      messages: [...messages, userMessage],
-    });
+    const result = await agent.invoke(
+      {
+        messages: [{ role: "user", content: payload.message.text }],
+      },
+      agentConfig,
+    );
 
     const aiResponse = result.messages[result.messages.length - 1].content;
-
-    // 7. Save to memory
-    await history.addUserMessage(payload.message.text);
-    await history.addAIMessage(aiResponse as string);
 
     logger.success("Agent execution complete", {
       sessionId: payload.session.id,
