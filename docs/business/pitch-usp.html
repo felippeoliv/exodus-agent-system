@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Exodus - Pitch Deck</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.263.1/dist/umd/lucide.js"></script>
@@ -51,6 +51,7 @@
 
         .presentation {
             height: 100vh;
+            height: 100dvh; /* Use dynamic viewport height for mobile browsers */
             width: 100vw;
             overflow: hidden;
             position: relative;
@@ -70,6 +71,9 @@
             opacity: 0;
             visibility: hidden;
             transition: opacity 0.5s ease, visibility 0.5s ease;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
         }
 
         .slide.active {
@@ -466,6 +470,7 @@
         .nav-dots {
             position: fixed;
             bottom: 2rem;
+            bottom: max(2rem, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
             display: flex;
@@ -490,7 +495,9 @@
         .slide-counter {
             position: fixed;
             bottom: 2rem;
+            bottom: max(2rem, env(safe-area-inset-bottom));
             right: 2rem;
+            right: max(2rem, env(safe-area-inset-right));
             font-family: 'Space Mono', monospace;
             font-size: 0.875rem;
             color: var(--muted);
@@ -499,7 +506,9 @@
         .instructions {
             position: fixed;
             bottom: 2rem;
+            bottom: max(2rem, env(safe-area-inset-bottom));
             left: 2rem;
+            left: max(2rem, env(safe-area-inset-left));
             font-size: 0.75rem;
             color: var(--muted);
         }
@@ -510,7 +519,9 @@
             letter-spacing: 0.2em;
             position: fixed;
             top: 2rem;
+            top: max(2rem, env(safe-area-inset-top));
             left: 2rem;
+            left: max(2rem, env(safe-area-inset-left));
         }
 
         .whatsapp-badge {
@@ -742,9 +753,227 @@
             letter-spacing: 0.1em;
         }
 
+        /* Visual diagram for example flow */
+        .visual-flow {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 1.5rem;
+            align-items: center;
+            margin: 1.5rem 0;
+        }
+
+        .flow-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 0.125rem;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .flow-box.problem {
+            border-color: rgba(248, 113, 113, 0.5);
+            background: var(--danger-muted);
+        }
+
+        .flow-box.solution {
+            border-color: rgba(74, 222, 128, 0.5);
+            background: var(--success-muted);
+        }
+
+        .flow-box-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.75rem;
+            color: var(--muted);
+        }
+
+        .flow-box.problem .flow-box-title {
+            color: var(--danger);
+        }
+
+        .flow-box.solution .flow-box-title {
+            color: var(--success);
+        }
+
+        .flow-metric {
+            font-family: 'Space Mono', monospace;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .flow-box.problem .flow-metric {
+            color: var(--danger);
+        }
+
+        .flow-box.solution .flow-metric {
+            color: var(--success);
+        }
+
+        .flow-label {
+            font-size: 0.85rem;
+            color: var(--accent);
+        }
+
+        .flow-arrow-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .flow-arrow {
+            font-size: 2rem;
+            color: var(--success);
+        }
+
+        .flow-arrow-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--success);
+            writing-mode: horizontal-tb;
+            text-align: center;
+        }
+
+        .financial-impact {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 0.125rem;
+            padding: 1.25rem;
+            margin: 1.5rem 0;
+            text-align: center;
+        }
+
+        .financial-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .financial-row:last-child {
+            border-bottom: none;
+            padding-top: 1rem;
+            margin-top: 0.5rem;
+            border-top: 2px solid var(--success);
+        }
+
+        .financial-label {
+            font-size: 0.9rem;
+            color: var(--accent);
+        }
+
+        .financial-value {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+
+        .financial-value.positive {
+            color: var(--success);
+        }
+
+        .financial-value.negative {
+            color: var(--danger);
+        }
+
+        /* Market segmentation styles */
+        .market-segment {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 0.125rem;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .segment-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+        }
+
+        .segment-title {
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .segment-badge {
+            background: var(--success-muted);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+            padding: 0.35rem 0.75rem;
+            border-radius: 0.125rem;
+            font-size: 0.7rem;
+            color: var(--success);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .segment-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .segment-stat {
+            text-align: center;
+        }
+
+        .segment-stat-value {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--success);
+            margin-bottom: 0.25rem;
+        }
+
+        .segment-stat-label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .segment-timeline {
+            background: rgba(74, 222, 128, 0.05);
+            border-left: 3px solid var(--success);
+            padding: 0.75rem 1rem;
+            margin-top: 1rem;
+        }
+
+        .timeline-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .timeline-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .timeline-item i {
+            color: var(--success);
+            flex-shrink: 0;
+        }
+
+        .timeline-value {
+            font-family: 'Space Mono', monospace;
+            color: var(--success);
+            font-weight: 500;
+        }
+
         @media (max-width: 768px) {
             .slide {
-                padding: 2rem;
+                padding: 1rem 1.5rem;
+                justify-content: flex-start;
+                padding-top: 3.5rem; /* Space for logo */
+                padding-bottom: 3.5rem; /* Space for nav elements */
             }
 
             h1 {
@@ -755,28 +984,66 @@
                 font-size: 1.5rem;
             }
 
+            h3 {
+                font-size: 0.9rem;
+            }
+
             p {
                 font-size: 1rem;
             }
 
             .stat-grid {
                 grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 1rem 0;
             }
 
             .team-grid {
                 grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 1rem 0;
             }
 
             .comparison {
                 grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 1rem 0;
             }
 
             .ods-grid {
                 grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 1rem 0;
             }
 
             .insight-box {
                 grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 1rem 0;
+            }
+
+            .traction-grid {
+                gap: 0.75rem;
+                margin: 1rem 0;
+            }
+
+            .channel-grid {
+                gap: 0.75rem;
+                margin: 1rem 0;
+            }
+
+            .visual-flow {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .flow-arrow-container {
+                transform: rotate(90deg);
+            }
+
+            .segment-stats {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
             }
 
             .journey-flow {
@@ -793,6 +1060,346 @@
 
             .channel-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .example-box {
+                padding: 1.5rem;
+            }
+
+            .logo {
+                font-size: 0.875rem;
+                top: 1rem;
+                left: 1rem;
+            }
+
+            .instructions {
+                font-size: 0.65rem;
+                bottom: 1rem;
+                left: 1rem;
+            }
+
+            .slide-counter {
+                font-size: 0.75rem;
+                bottom: 1rem;
+                right: 1rem;
+            }
+        }
+
+        /* iPhone specific adjustments */
+        @media (max-width: 430px) {
+            .slide {
+                padding: 0.75rem 1rem;
+                padding-top: 3rem; /* Space for logo */
+                padding-bottom: 2.5rem; /* Space for nav elements */
+                justify-content: flex-start;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+                margin-bottom: 0.75rem;
+                letter-spacing: 0.05em;
+            }
+
+            h2 {
+                font-size: 1.1rem;
+                margin-bottom: 0.75rem;
+                line-height: 1.3;
+            }
+
+            h3 {
+                font-size: 0.7rem;
+                margin-bottom: 0.5rem;
+            }
+
+            p {
+                font-size: 0.85rem;
+                line-height: 1.4;
+                margin-bottom: 0.75rem;
+            }
+
+            .example-box {
+                padding: 0.75rem;
+                margin: 0.5rem 0;
+            }
+
+            .example-box p {
+                font-size: 0.8rem;
+            }
+
+            .example-icon {
+                gap: 0.5rem;
+                margin-bottom: 0.75rem;
+            }
+
+            .example-icon i,
+            .example-icon svg {
+                width: 20px !important;
+                height: 20px !important;
+            }
+
+            .stat-item {
+                padding: 0.75rem;
+            }
+
+            .stat-number {
+                font-size: 1.5rem;
+            }
+
+            .stat-label {
+                font-size: 0.7rem;
+            }
+
+            .team-member {
+                padding: 0.75rem;
+            }
+
+            .team-member h4 {
+                font-size: 0.9rem;
+            }
+
+            .team-member .role {
+                font-size: 0.65rem;
+            }
+
+            .team-member p {
+                font-size: 0.75rem;
+            }
+
+            .comparison-item,
+            .insight-item {
+                padding: 0.85rem;
+            }
+
+            .comparison-item li {
+                font-size: 0.8rem;
+            }
+
+            .insight-item p {
+                font-size: 0.85rem;
+            }
+
+            .journey-step {
+                padding: 0.5rem 0.7rem;
+                font-size: 0.7rem;
+            }
+
+            .journey-step i {
+                width: 12px !important;
+                height: 12px !important;
+            }
+
+            .ods-item {
+                padding: 0.75rem;
+            }
+
+            .ods-number {
+                width: 30px;
+                height: 30px;
+                font-size: 1rem;
+            }
+
+            .ods-item h4 {
+                font-size: 0.75rem;
+            }
+
+            .ods-item p {
+                font-size: 0.75rem;
+            }
+
+            .market-calc {
+                padding: 0.85rem;
+                margin: 0.5rem 0;
+            }
+
+            .formula {
+                font-size: 0.85rem;
+                line-height: 1.3;
+                word-break: break-word;
+            }
+
+            .market-slice {
+                font-size: 0.75rem;
+                padding: 0.35rem 0.6rem;
+            }
+
+            .traction-item {
+                padding: 0.75rem;
+            }
+
+            .traction-item p {
+                font-size: 0.8rem;
+            }
+
+            .traction-item i {
+                width: 18px !important;
+                height: 18px !important;
+            }
+
+            .prize-box {
+                padding: 1rem;
+                margin: 0.5rem 0;
+            }
+
+            .prize-amount {
+                font-size: 1.75rem;
+            }
+
+            .prize-label {
+                font-size: 0.75rem;
+            }
+
+            .ask-list {
+                margin: 0.5rem auto;
+            }
+
+            .ask-item {
+                font-size: 0.85rem;
+                gap: 0.6rem;
+                margin-bottom: 0.6rem;
+            }
+
+            .ask-item i {
+                width: 18px !important;
+                height: 18px !important;
+                flex-shrink: 0;
+            }
+
+            .whatsapp-badge {
+                font-size: 0.75rem;
+                padding: 0.35rem 0.6rem;
+            }
+
+            .channel-item {
+                padding: 0.7rem;
+            }
+
+            .channel-item span {
+                font-size: 0.7rem;
+            }
+
+            .channel-item i,
+            .channel-item svg {
+                width: 18px !important;
+                height: 18px !important;
+            }
+
+            .source {
+                font-size: 0.55rem;
+                margin-top: 0.5rem;
+            }
+
+            .stat-grid,
+            .team-grid,
+            .comparison,
+            .ods-grid,
+            .insight-box,
+            .traction-grid,
+            .channel-grid {
+                gap: 0.5rem;
+                margin: 0.5rem 0;
+            }
+
+            .visual-flow {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+                margin: 0.5rem 0;
+            }
+
+            .flow-box {
+                padding: 0.85rem;
+            }
+
+            .flow-metric {
+                font-size: 1.5rem;
+            }
+
+            .flow-label {
+                font-size: 0.75rem;
+            }
+
+            .flow-arrow {
+                font-size: 1.5rem;
+            }
+
+            .flow-arrow-label {
+                font-size: 0.65rem;
+            }
+
+            .financial-impact {
+                padding: 0.85rem;
+                margin: 0.5rem 0;
+            }
+
+            .financial-row {
+                padding: 0.5rem 0;
+            }
+
+            .financial-label {
+                font-size: 0.8rem;
+            }
+
+            .financial-value {
+                font-size: 0.95rem;
+            }
+
+            .market-segment {
+                padding: 1rem;
+                margin: 0.5rem 0;
+            }
+
+            .segment-stats {
+                grid-template-columns: 1fr;
+                gap: 0.5rem;
+                margin-bottom: 1rem;
+            }
+
+            .segment-stat-value {
+                font-size: 1.25rem;
+            }
+
+            .segment-stat-label {
+                font-size: 0.7rem;
+            }
+
+            .segment-timeline {
+                padding: 0.6rem 0.75rem;
+            }
+
+            .timeline-item {
+                font-size: 0.8rem;
+                gap: 0.5rem;
+            }
+
+            .logo {
+                font-size: 0.7rem;
+                top: 0.5rem;
+                top: max(0.5rem, calc(env(safe-area-inset-top) + 0.25rem));
+                left: 0.5rem;
+                left: max(0.5rem, calc(env(safe-area-inset-left) + 0.25rem));
+                letter-spacing: 0.15em;
+            }
+
+            .instructions {
+                display: none; /* Hide on small screens to save space */
+            }
+
+            .slide-counter {
+                font-size: 0.65rem;
+                bottom: 0.5rem;
+                bottom: max(0.5rem, calc(env(safe-area-inset-bottom) + 0.25rem));
+                right: 0.5rem;
+                right: max(0.5rem, calc(env(safe-area-inset-right) + 0.25rem));
+            }
+
+            .nav-dots {
+                bottom: 0.5rem;
+                bottom: max(0.5rem, calc(env(safe-area-inset-bottom) + 0.25rem));
+                gap: 0.35rem;
+            }
+
+            .nav-dot {
+                width: 5px;
+                height: 5px;
             }
         }
     </style>
@@ -821,25 +1428,48 @@
         <!-- Slide 3: Exemplo Específico -->
         <div class="slide" data-slide="3">
             <div class="slide-content">
-                <h3>EXEMPLO</h3>
-                <div class="example-box">
-                    <div class="example-icon">
-                        <i data-lucide="user-round" style="width: 24px; height: 24px;"></i>
-                        <p>Um produtor digital vende um <span class="highlight">curso de emagrecimento</span>.</p>
+                <h3>EXEMPLO REAL</h3>
+                <h2>Curso de Emagrecimento - 500 alunos/mês</h2>
+
+                <!-- Visual Flow Diagram -->
+                <div class="visual-flow">
+                    <div class="flow-box problem">
+                        <div class="flow-box-title">Sem Exodus</div>
+                        <div class="flow-metric">40%</div>
+                        <div class="flow-label">Taxa de conclusão</div>
                     </div>
-                    <div class="example-icon">
-                        <i data-lucide="alert-triangle" style="width: 24px; height: 24px; color: var(--danger);"></i>
-                        <p><span class="highlight-danger">60% dos alunos não terminam.</span> Não porque o conteúdo é ruim. Porque eles se perdem no caminho.</p>
+                    <div class="flow-arrow-container">
+                        <div class="flow-arrow">→</div>
+                        <div class="flow-arrow-label">Com Exodus</div>
                     </div>
-                    <div class="example-icon">
-                        <i data-lucide="sparkles" style="width: 24px; height: 24px; color: var(--success);"></i>
-                        <p>Com Exodus: dia 1 recebem boas-vindas. Dia 3, check-in automático. Dia 7, incentivo personalizado. O agente conversa, tira dúvidas, mantém engajado.</p>
-                    </div>
-                    <div class="example-icon">
-                        <i data-lucide="trending-up" style="width: 24px; height: 24px; color: var(--success);"></i>
-                        <p><span class="highlight-success">Resultado: churn cai drasticamente. LTV cresce.</span></p>
+                    <div class="flow-box solution">
+                        <div class="flow-box-title">Com Exodus</div>
+                        <div class="flow-metric">75%</div>
+                        <div class="flow-label">Taxa de conclusão</div>
                     </div>
                 </div>
+
+                <!-- Financial Impact -->
+                <div class="financial-impact">
+                    <div class="financial-row">
+                        <span class="financial-label">Receita mensal (500 × R$197)</span>
+                        <span class="financial-value">R$ 98.500</span>
+                    </div>
+                    <div class="financial-row">
+                        <span class="financial-label">Churn sem acompanhamento (60%)</span>
+                        <span class="financial-value negative">-R$ 59.100</span>
+                    </div>
+                    <div class="financial-row">
+                        <span class="financial-label">Churn com Exodus (25%)</span>
+                        <span class="financial-value negative">-R$ 24.625</span>
+                    </div>
+                    <div class="financial-row">
+                        <span class="financial-label"><strong>Ganho mensal com retenção</strong></span>
+                        <span class="financial-value positive"><strong>+R$ 34.475</strong></span>
+                    </div>
+                </div>
+
+                <p style="font-size: 0.9rem; margin-top: 1rem;">Resultado: <span class="highlight-success">+R$413k/ano</span> apenas retendo mais alunos. Sem vender mais.</p>
             </div>
         </div>
 
@@ -1066,23 +1696,52 @@
             </div>
         </div>
 
-        <!-- Slide 10: TAM -->
+        <!-- Slide 10: Estratégia de Mercado -->
         <div class="slide" data-slide="10">
             <div class="slide-content">
-                <h3>MERCADO</h3>
-                <h2>Produtores Digitais no Brasil</h2>
-                <div class="market-calc">
-                    <div class="formula">
-                        389k+ produtores × R$500/mês = <span class="highlight-success">R$194M+/mês</span>
+                <h3>ESTRATÉGIA DE GO-TO-MARKET</h3>
+                <h2>Foco: Produtores de SP nos próximos 12 meses</h2>
+
+                <div class="market-segment">
+                    <div class="segment-header">
+                        <span class="segment-title">Segmento Nichado</span>
+                        <span class="segment-badge">Alvo Q1-Q4 2025</span>
                     </div>
-                    <p style="font-size: 1rem; margin-bottom: 0;">Mercado de e-learning: US$3,5 bi em 2022, crescendo <span class="highlight">8,9% ao ano</span></p>
-                    <div class="market-slice">
-                        <i data-lucide="pie-chart" style="width: 20px; height: 20px;"></i>
-                        <span>Com apenas <span class="highlight-success">1% do mercado</span> = R$1,9M/mês em receita potencial</span>
+
+                    <div class="segment-stats">
+                        <div class="segment-stat">
+                            <div class="segment-stat-value">12.000</div>
+                            <div class="segment-stat-label">Produtores em SP</div>
+                        </div>
+                        <div class="segment-stat">
+                            <div class="segment-stat-value">3%</div>
+                            <div class="segment-stat-label">Meta de penetração</div>
+                        </div>
+                        <div class="segment-stat">
+                            <div class="segment-stat-value">360</div>
+                            <div class="segment-stat-label">Clientes alvo</div>
+                        </div>
+                    </div>
+
+                    <p style="font-size: 0.9rem; margin-bottom: 1rem;"><span class="highlight">Perfil do cliente:</span> Produtores faturando R$30k-150k/mês com churn acima de 35% e base de 200+ clientes ativos</p>
+
+                    <div class="segment-timeline">
+                        <div class="timeline-item">
+                            <i data-lucide="target" style="width: 16px; height: 16px;"></i>
+                            <span>Q1-Q2: <span class="timeline-value">50 clientes</span> → R$50k MRR (ticket médio R$1.000)</span>
+                        </div>
+                        <div class="timeline-item">
+                            <i data-lucide="trending-up" style="width: 16px; height: 16px;"></i>
+                            <span>Q3-Q4: <span class="timeline-value">200 clientes</span> → R$200k MRR</span>
+                        </div>
+                        <div class="timeline-item">
+                            <i data-lucide="map-pin" style="width: 16px; height: 16px;"></i>
+                            <span>2026: Expansão para RJ, MG e RS</span>
+                        </div>
                     </div>
                 </div>
-                <p>Foco inicial: produtores faturando R$20k-100k/mês com churn elevado</p>
-                <p class="source">Fontes: FGV/Hotmart 2024; Statista Market Insights</p>
+
+                <p style="font-size: 0.85rem; color: var(--muted); margin-top: 1rem;">TAM Brasil: 389k produtores (FGV/Hotmart 2024) | SP representa ~31% do mercado</p>
             </div>
         </div>
 
