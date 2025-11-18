@@ -5,6 +5,13 @@
     "fmt:check": "deno fmt --check supabase/functions/",
     "test": "deno test --allow-all supabase/functions/"
   },
+  "imports": {
+    "std/": "https://deno.land/std@0.168.0/",
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2",
+    "@upstash/redis": "https://esm.sh/@upstash/redis@1.31.6",
+    "@/shared/": "./supabase/functions/_shared/",
+    "@/types": "./supabase/functions/_shared/types/index.ts"
+  },
   "lint": {
     "files": {
       "include": ["supabase/functions/"]
@@ -29,6 +36,5 @@
   "compilerOptions": {
     "lib": ["deno.ns", "dom"],
     "strict": true
-  },
-  "importMap": "./supabase/functions/import_map.json"
+  }
 }
