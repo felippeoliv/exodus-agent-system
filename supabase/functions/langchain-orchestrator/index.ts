@@ -87,7 +87,9 @@ const TOOL_DEFINITIONS: Record<
     schema: z.object({
       contact_id: z.string().describe("ID do contato"),
       agent_id: z.string().describe("ID do agente"),
-      data_type: z.string().describe("Tipo de dado (consultation, ticket, etc)"),
+      data_type: z.string().describe(
+        "Tipo de dado (consultation, ticket, etc)",
+      ),
       data: z.record(z.any()).describe("Dados a serem salvos"),
     }),
     endpoint: "/functions/v1/save-contact-data",
@@ -106,9 +108,12 @@ const TOOL_DEFINITIONS: Record<
     description: "Atualiza informações do deal/oportunidade",
     schema: z.object({
       deal_id: z.string().describe("ID do deal"),
-      qualification_status: z.enum(["qualified", "unqualified", "pending"]).optional()
+      qualification_status: z.enum(["qualified", "unqualified", "pending"])
+        .optional()
         .describe("Status de qualificação"),
-      qualification_summary: z.string().optional().describe("Resumo da qualificação"),
+      qualification_summary: z.string().optional().describe(
+        "Resumo da qualificação",
+      ),
       metadata: z.record(z.any()).optional().describe("Metadados adicionais"),
     }),
     endpoint: "/functions/v1/update-deal",

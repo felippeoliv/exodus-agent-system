@@ -798,7 +798,10 @@ serve(async (req) => {
         },
         body: JSON.stringify(n8nPayload),
       }).catch((err) => {
-        logger.error("LangChain orchestrator failed", { ...logCtx, error: err });
+        logger.error("LangChain orchestrator failed", {
+          ...logCtx,
+          error: err,
+        });
       });
     } else {
       // Rota para N8N (legacy)
