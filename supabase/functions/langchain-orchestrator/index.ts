@@ -15,6 +15,7 @@ import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
 import { PostgresChatMessageHistory } from "npm:@langchain/community@0.3.7/stores/message/postgres";
 import { DynamicStructuredTool } from "npm:@langchain/core@0.3.13/tools";
 import { z } from "npm:zod@3.24.1";
+import "npm:pg@8.13.1"; // PostgreSQL client peer dependency
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 
