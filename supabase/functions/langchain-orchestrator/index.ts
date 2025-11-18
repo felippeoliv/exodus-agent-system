@@ -15,9 +15,11 @@ import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
 import { PostgresChatMessageHistory } from "npm:@langchain/community@0.3.7/stores/message/postgres";
 import { DynamicStructuredTool } from "npm:@langchain/core@0.3.13/tools";
 import { z } from "npm:zod@3.24.1";
-import "npm:pg@8.13.1"; // PostgreSQL client peer dependency
+import pg from "npm:pg@8.13.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
+
+const { Pool } = pg;
 
 // =============================================================================
 // TYPES
@@ -322,8 +324,12 @@ serve(async (req) => {
     const llm = createLLM(config);
 
     // 3. Create Memory
+    const pool = new Pool({
+      connectionString: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
+    });
+
     const history = new PostgresChatMessageHistory({
-      pool: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
+      pool,
       sessionId: payload.session.id,
       tableName: "chat_histories",
     });
