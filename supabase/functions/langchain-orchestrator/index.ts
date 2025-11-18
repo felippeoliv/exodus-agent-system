@@ -124,27 +124,29 @@ const TOOL_DEFINITIONS: Record<
     schema: z.object({
       session_id: z.string().describe("ID da sessão"),
     }),
-    endpoint: "/functions/v1/end-session", // Precisamos criar essa
+    endpoint: "/functions/v1/end-session",
   },
 
-  web_scraper: {
-    description: "Faz scraping de uma URL para obter informações",
-    schema: z.object({
-      url: z.string().url().describe("URL a ser processada"),
-    }),
-    endpoint: "/functions/v1/web-scraping",
-  },
+  // DISABLED: web_scraper - não está pronto ainda
+  // web_scraper: {
+  //   description: "Faz scraping de uma URL para obter informações",
+  //   schema: z.object({
+  //     url: z.string().url().describe("URL a ser processada"),
+  //   }),
+  //   endpoint: "/functions/v1/web-scraping",
+  // },
 
-  http_request: {
-    description: "Faz requisição HTTP externa genérica",
-    schema: z.object({
-      url: z.string().url().describe("URL de destino"),
-      method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
-      headers: z.record(z.string()).optional(),
-      body: z.any().optional(),
-    }),
-    endpoint: "/functions/v1/http-request",
-  },
+  // DISABLED: http_request - não está pronto ainda
+  // http_request: {
+  //   description: "Faz requisição HTTP externa genérica",
+  //   schema: z.object({
+  //     url: z.string().url().describe("URL de destino"),
+  //     method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
+  //     headers: z.record(z.string()).optional(),
+  //     body: z.any().optional(),
+  //   }),
+  //   endpoint: "/functions/v1/http-request",
+  // },
 };
 
 // =============================================================================
