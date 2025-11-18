@@ -155,6 +155,63 @@ const TOOL_DEFINITIONS: Record<
 // HELPERS
 // =============================================================================
 
+/**
+ * Quebra uma mensagem longa em partes menores
+ * Tenta quebrar em parágrafos ou sentenças para melhor legibilidade
+ */
+function splitMessage(text: string, maxLength = 4000): string[] {
+  if (!text || text.length <= maxLength) {
+    return [text];
+  }
+
+  const parts: string[] = [];
+  const paragraphs = text.split(/\n\n+/); // Quebra por parágrafos
+
+  let currentPart = "";
+
+  for (const paragraph of paragraphs) {
+    // Se o parágrafo sozinho é maior que maxLength, quebra por sentenças
+    if (paragraph.length > maxLength) {
+      const sentences = paragraph.split(/(?<=[.!?])\s+/);
+
+      for (const sentence of sentences) {
+        if ((currentPart + sentence).length > maxLength) {
+          if (currentPart) {
+            parts.push(currentPart.trim());
+            currentPart = "";
+          }
+          // Se uma sentença é maior que maxLength, quebra forçadamente
+          if (sentence.length > maxLength) {
+            for (let i = 0; i < sentence.length; i += maxLength) {
+              parts.push(sentence.slice(i, i + maxLength).trim());
+            }
+          } else {
+            currentPart = sentence;
+          }
+        } else {
+          currentPart += (currentPart ? " " : "") + sentence;
+        }
+      }
+    } else {
+      // Parágrafo normal
+      if ((currentPart + "\n\n" + paragraph).length > maxLength) {
+        if (currentPart) {
+          parts.push(currentPart.trim());
+        }
+        currentPart = paragraph;
+      } else {
+        currentPart += (currentPart ? "\n\n" : "") + paragraph;
+      }
+    }
+  }
+
+  if (currentPart) {
+    parts.push(currentPart.trim());
+  }
+
+  return parts.filter((p) => p.length > 0);
+}
+
 async function loadAgentConfig(
   agentId: string,
 ): Promise<PromptConfig | null> {
@@ -226,6 +283,13 @@ function createTools(
     dealId?: string;
   },
 ) {
+  if (!enabledTools || !Array.isArray(enabledTools)) {
+    logger.warn("No enabled tools provided or invalid format", {
+      data: { enabledTools },
+    });
+    return [];
+  }
+
   return enabledTools.map((toolName) => {
     const toolDef = TOOL_DEFINITIONS[toolName];
     if (!toolDef) {
@@ -380,29 +444,32 @@ serve(async (req) => {
       data: { responseLength: (aiResponse as string).length },
     });
 
-    // 8. Send to prepare-message
-    const prepareResponse = await fetch(
-      `${supabaseUrl}/functions/v1/prepare-message`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${serviceKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+    // 8. Quebrar mensagem se necessário
+    const splitResponse = splitMessage(aiResponse as string, 4000);
+
+    logger.info("Message split complete", {
+      sessionId: payload.session.id,
+      data: {
+        originalLength: (aiResponse as string).length,
+        parts: splitResponse.length,
+      },
+    });
+
+    // 9. Send to prepare-message usando supabase.functions.invoke
+    const { data: prepareData, error: prepareError } = await supabase.functions
+      .invoke("prepare-message", {
+        body: {
           response: {
             fullResponse: aiResponse,
             responseMode: "text",
-            splitResponse: [aiResponse],
+            splitResponse: splitResponse,
           },
           ...payload,
-        }),
-      },
-    );
+        },
+      });
 
-    if (!prepareResponse.ok) {
-      const error = await prepareResponse.json();
-      throw new Error(`prepare-message failed: ${error.error}`);
+    if (prepareError) {
+      throw new Error(`prepare-message failed: ${prepareError.message}`);
     }
 
     const elapsed = Math.round(performance.now() - start);
