@@ -4,14 +4,16 @@
 // Carrega configuração do banco (tabela prompts) e executa LangChain agent
 // com tools universais, memory PostgreSQL, e output estruturado.
 
+// deno-lint-ignore-file no-import-prefix no-explicit-any
+
 import { serve } from "std/http/server.ts";
 import { ChatOpenAI } from "npm:@langchain/openai@0.3.14";
 import { ChatAnthropic } from "npm:@langchain/anthropic@0.3.12";
 import { ChatGroq } from "npm:@langchain/groq@0.1.2";
 import { ChatGoogleGenerativeAI } from "npm:@langchain/google-genai@0.1.5";
-import { createReactAgent } from "npm:@langchain/langgraph/prebuilt@0.2.45";
-import { PostgresChatMessageHistory } from "npm:@langchain/community/stores/message/postgres@0.3.7";
-import { DynamicStructuredTool } from "npm:@langchain/core/tools@0.3.13";
+import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
+import { PostgresChatMessageHistory } from "npm:@langchain/community@0.3.7/stores/message/postgres";
+import { DynamicStructuredTool } from "npm:@langchain/core@0.3.13/tools";
 import { z } from "npm:zod@3.24.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
@@ -218,7 +220,7 @@ function createTools(
   return enabledTools.map((toolName) => {
     const toolDef = TOOL_DEFINITIONS[toolName];
     if (!toolDef) {
-      logger.warn("Unknown tool requested", { toolName });
+      logger.warn("Unknown tool requested", { data: { toolName } });
       return null;
     }
 
@@ -236,7 +238,7 @@ function createTools(
           deal_id: input.deal_id || context.dealId,
         };
 
-        logger.info(`Calling tool: ${toolName}`, { payload });
+        logger.info(`Calling tool: ${toolName}`, { data: { payload } });
 
         const response = await fetch(`${supabaseUrl}${toolDef.endpoint}`, {
           method: "POST",
@@ -250,11 +252,11 @@ function createTools(
         const result = await response.json();
 
         if (!response.ok) {
-          logger.error(`Tool ${toolName} failed`, { result });
+          logger.error(`Tool ${toolName} failed`, { data: { result } });
           throw new Error(result.error || `Tool ${toolName} failed`);
         }
 
-        logger.success(`Tool ${toolName} executed`, { result });
+        logger.success(`Tool ${toolName} executed`, { data: { result } });
         return JSON.stringify(result);
       },
     });
@@ -285,8 +287,10 @@ serve(async (req) => {
 
     logger.info("LangChain orchestrator invoked", {
       agentId: payload.agent.id,
-      contactId: payload.contact.id,
-      messageType: payload.message.type,
+      data: {
+        contactId: payload.contact.id,
+        messageType: payload.message.type,
+      },
     });
 
     // 1. Load agent config
@@ -296,9 +300,12 @@ serve(async (req) => {
     }
 
     logger.info("Agent config loaded", {
-      provider: config.provider,
-      model: config.model,
-      tools: config.enabled_tools,
+      agentId: payload.agent.id,
+      data: {
+        provider: config.provider,
+        model: config.model,
+        tools: config.enabled_tools,
+      },
     });
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -309,7 +316,7 @@ serve(async (req) => {
 
     // 3. Create Memory
     const history = new PostgresChatMessageHistory({
-      connectionString: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
+      pool: Deno.env.get("POSTGRES_CONNECTION_STRING")!,
       sessionId: payload.session.id,
       tableName: "chat_histories",
     });
@@ -327,11 +334,11 @@ serve(async (req) => {
       },
     );
 
-    logger.info("Tools created", { count: tools.length });
+    logger.info("Tools created", { data: { count: tools.length } });
 
     // 5. Create Agent
     const agent = createReactAgent({
-      llm,
+      llm: llm as any, // Type incompatibility between LangChain versions
       tools,
       messageModifier: config.content, // system prompt
     });
@@ -340,7 +347,10 @@ serve(async (req) => {
     const messages = await history.getMessages();
     const userMessage = { role: "user", content: payload.message.text };
 
-    logger.info("Invoking agent", { messageCount: messages.length + 1 });
+    logger.info("Invoking agent", {
+      sessionId: payload.session.id,
+      data: { messageCount: messages.length + 1 },
+    });
 
     const result = await agent.invoke({
       messages: [...messages, userMessage],
@@ -353,7 +363,8 @@ serve(async (req) => {
     await history.addAIMessage(aiResponse as string);
 
     logger.success("Agent execution complete", {
-      responseLength: (aiResponse as string).length,
+      sessionId: payload.session.id,
+      data: { responseLength: (aiResponse as string).length },
     });
 
     // 8. Send to prepare-message
@@ -383,7 +394,10 @@ serve(async (req) => {
 
     const elapsed = Math.round(performance.now() - start);
 
-    logger.success("Message prepared and sent", { elapsed_ms: elapsed });
+    logger.success("Message prepared and sent", {
+      sessionId: payload.session.id,
+      durationMs: elapsed,
+    });
 
     return new Response(
       JSON.stringify({
