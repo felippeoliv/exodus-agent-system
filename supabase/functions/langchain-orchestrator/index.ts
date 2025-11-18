@@ -179,7 +179,6 @@ function createLLM(config: PromptConfig) {
   const baseConfig = {
     model: config.model,
     temperature: config.temperature,
-    maxTokens: config.max_tokens,
     topP: config.top_p,
     frequencyPenalty: config.frequency_penalty,
     presencePenalty: config.presence_penalty,
@@ -189,6 +188,7 @@ function createLLM(config: PromptConfig) {
     case "openai":
       return new ChatOpenAI({
         ...baseConfig,
+        maxCompletionTokens: config.max_tokens, // OpenAI usa maxCompletionTokens ao invés de maxTokens
         apiKey: Deno.env.get("OPENAI_API_KEY"),
       });
 
