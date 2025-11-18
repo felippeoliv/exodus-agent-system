@@ -780,28 +780,49 @@ serve(async (req) => {
       },
     };
 
-    const n8nWebhookUrl = context.agent.brain_webhook_url ||
-      context.agent.webhook_url;
+    // Detecta se agent usa LangChain (brain_webhook_url vazio = usa langchain)
+    const useLangChain = !context.agent.brain_webhook_url;
 
-    if (!n8nWebhookUrl) {
-      logger.warn("No webhook configured", logCtx);
+    if (useLangChain) {
+      logger.info("Routing to LangChain orchestrator", logCtx);
 
-      return new Response(
-        JSON.stringify({
-          success: true,
-          session_id: sessionId,
-          messages_processed: parsedMessages.length,
-          skipped_reason: "no_webhook_configured",
-        }),
-        {
-          headers: { "Content-Type": "application/json" },
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+      // Fire-and-forget call to langchain-orchestrator
+      fetch(`${supabaseUrl}/functions/v1/langchain-orchestrator`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(n8nPayload),
+      }).catch((err) => {
+        logger.error("LangChain orchestrator failed", { ...logCtx, error: err });
+      });
+    } else {
+      // Rota para N8N (legacy)
+      const n8nWebhookUrl = context.agent.brain_webhook_url;
+
+      if (!n8nWebhookUrl) {
+        logger.warn("No webhook configured", logCtx);
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            session_id: sessionId,
+            messages_processed: parsedMessages.length,
+            skipped_reason: "no_webhook_configured",
+          }),
+          {
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      }
+
+      logger.info("Sending to n8n brain (fire-and-forget)", logCtx);
+      postToN8NFireAndForget(n8nWebhookUrl, n8nPayload, logCtx);
     }
-
-    logger.info("Sending to n8n brain (fire-and-forget)", logCtx);
-
-    postToN8NFireAndForget(n8nWebhookUrl, n8nPayload, logCtx);
 
     const elapsed = Math.round(performance.now() - start);
 

@@ -151,8 +151,8 @@ async function loadAgentConfig(
     .from("prompts")
     .select("*")
     .eq("agent_id", agentId)
-    .eq("is_active", true)
-    .order("version", { ascending: false })
+    .eq("status", "active")
+    .order("prompt_version", { ascending: false })
     .limit(1)
     .single();
 
