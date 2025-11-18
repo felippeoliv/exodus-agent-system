@@ -1905,10 +1905,15 @@
 
             // Keyboard navigation
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowRight' || e.key === ' ') {
+                // Next slide: ArrowRight, Space, PageDown, ArrowDown, Enter
+                if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' ||
+                    e.key === 'ArrowDown' || e.key === 'Enter') {
                     e.preventDefault();
                     nextSlide();
-                } else if (e.key === 'ArrowLeft') {
+                }
+                // Previous slide: ArrowLeft, PageUp, ArrowUp, Backspace
+                else if (e.key === 'ArrowLeft' || e.key === 'PageUp' ||
+                         e.key === 'ArrowUp' || e.key === 'Backspace') {
                     e.preventDefault();
                     prevSlide();
                 }
