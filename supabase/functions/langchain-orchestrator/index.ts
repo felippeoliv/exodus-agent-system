@@ -15,11 +15,8 @@ import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
 import { PostgresSaver } from "npm:@langchain/langgraph-checkpoint-postgres@0.0.11";
 import { tool } from "npm:@langchain/core@0.3.13/tools";
 import { z } from "npm:zod@3.24.1";
-import pg from "npm:pg@8.13.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-
-const { Pool } = pg;
 
 // =============================================================================
 // TYPES
@@ -466,7 +463,7 @@ serve(async (req) => {
     });
 
     // 9. Send to prepare-message usando supabase.functions.invoke
-    const { data: prepareData, error: prepareError } = await supabase.functions
+    const { data: _prepareData, error: prepareError } = await supabase.functions
       .invoke("prepare-message", {
         body: {
           response: {
