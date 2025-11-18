@@ -234,7 +234,7 @@ function createTools(
       name: toolName,
       description: toolDef.description,
       schema: toolDef.schema,
-      func: async (input: Record<string, unknown>) => {
+      func: async (input: any) => {
         // Injeta IDs do contexto automaticamente
         const payload = {
           ...input,
@@ -266,7 +266,7 @@ function createTools(
         return JSON.stringify(result);
       },
     });
-  }).filter(Boolean) as DynamicStructuredTool[];
+  }).filter((tool): tool is DynamicStructuredTool<any> => tool !== null);
 }
 
 // =============================================================================

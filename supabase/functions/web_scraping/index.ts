@@ -98,8 +98,8 @@ serve(async (req) => {
       workerApiKey = integration.credentials.api_key;
     } else {
       // Usar Worker Server padrão das variáveis de ambiente
-      workerUrl = Deno.env.get("WORKER_SERVER_URL");
-      workerApiKey = Deno.env.get("WORKER_SERVER_API_KEY");
+      workerUrl = Deno.env.get("WORKER_SERVER_URL") || "";
+      workerApiKey = Deno.env.get("WORKER_SERVER_API_KEY") || "";
 
       if (!workerUrl || !workerApiKey) {
         return new Response(
@@ -160,10 +160,14 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error in web_scraping function:", error);
 
+    const errorMessage = error instanceof Error
+      ? error.message
+      : "Internal server error";
+
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message || "Internal server error",
+        error: errorMessage,
       }),
       {
         status: 500,
