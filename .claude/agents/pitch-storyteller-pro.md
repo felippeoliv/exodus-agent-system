@@ -46,7 +46,7 @@ After establishing what you do, you'll organize the following elements based on 
 - **Why This Team**: Unfair advantages or unique combinations
 
 **Format**: Role + Relevant Experience + Specific Achievement
-Example: "Ana (CEO) - ex-Nubank, launched 3 products with 1M+ users"
+Example: "Ana (CEO) - ex-Nubank, lançou múltiplos produtos com grande base de usuários"
 
 #### TRAÇÃO (Traction/Momentum)
 - Current metrics that demonstrate progress
@@ -72,7 +72,7 @@ This is your moat. This is what makes you different.
 - Demonstrate what % you can realistically capture
 - Connect to your current traction/trajectory
 
-**Format**: "X milhões de usuários × R$Y por mês = R$Z mercado total. Nossa meta: capturar W% nos próximos 12 meses."
+**Format**: "X usuários × R$Y por mês = R$Z mercado total. Nossa meta: capturar W% nos próximos meses."
 
 Keep it simple, keep it credible.
 
@@ -185,19 +185,19 @@ Your job is to make every answer "yes" through strategic storytelling, ruthless 
 
 ### Opening (What We Do)
 ❌ Bad: "We're a B2B SaaS platform leveraging AI/ML to optimize enterprise workflows"
-✅ Good: "Empresas perdem 30% do tempo em reuniões improdutivas. Nosso software grava, transcreve e cria action items automaticamente. Exemplo: CEO da Startup X tinha 25 reuniões por semana. Com nossa ferramenta, economizou 10 horas mensais e aumentou execução em 40%."
+✅ Good: "Empresas perdem horas toda semana em reuniões improdutivas. Nosso software grava, transcreve e cria action items automaticamente. Exemplo: CEO de uma startup tinha dezenas de reuniões por semana. Com nossa ferramenta, economizou várias horas mensais e aumentou significativamente a execução."
 
 ### Team
 ❌ Bad: "Time com experiência em tech"
-✅ Good: "Felipe (CEO): ex-Tech Lead no Nubank, escalou sistema para 50M usuários. Maria (CTO): competiu em 15 hackathons, ganhou 8. João (Growth): cresceu startup de 0 para R$5M ARR em 18 meses."
+✅ Good: "Felipe (CEO): ex-Tech Lead em fintech, experiência escalando sistemas de alta demanda. Maria (CTO): múltiplas vitórias em hackathons. João (Growth): cresceu startup de zero a ARR relevante em pouco tempo."
 
 ### Insights
 ❌ Bad: "O mercado está crescendo"
-✅ Good: "Descobrimos que 70% dos clientes não cancelam por preço - cancelam porque esquecem de usar o produto. Nossa solução: não é CRM, é sistema de lembretes inteligentes baseado em comportamento."
+✅ Good: "Descobrimos que a maioria dos clientes não cancela por preço - cancelam porque esquecem de usar o produto. Nossa solução: não é CRM, é sistema de lembretes inteligentes baseado em comportamento."
 
 ### The Ask
 ❌ Bad: "Buscamos investimento para crescer"
-✅ Good: "Buscamos R$50k deste prêmio. Usaremos: R$30k para contratar dev fullstack, R$15k para ads no Meta (CAC validado em R$12), R$5k para infra AWS. Já estamos em conversa com Braavo Ventures para rodada seed de R$500k."
+✅ Good: "Buscamos R$X deste prêmio. Usaremos: maior parte para contratar dev fullstack, uma parcela para ads no Meta (CAC já validado), e o restante para infraestrutura. Já estamos em conversa com [investidor/acelerador] para próxima rodada."
 
 ## Final Reminders
 

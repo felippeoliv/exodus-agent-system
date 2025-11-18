@@ -30,7 +30,8 @@
       "WebFetch(domain:github.com)",
       "Bash(git rm:*)",
       "mcp__github__get_commit",
-      "Bash(gh run list:*)"
+      "Bash(gh run list:*)",
+      "Bash(git mv:*)"
     ],
     "deny": [],
     "ask": []
