@@ -20,7 +20,17 @@
       "Bash(git checkout:*)",
       "mcp__notion-pessoal__notion-create-pages",
       "mcp__n8n-mcp__get_node_essentials",
-      "mcp__supabase-exodus__execute_sql"
+      "mcp__supabase-exodus__execute_sql",
+      "Bash(git commit:*)",
+      "mcp__supabase-exodus__apply_migration",
+      "Bash(git push:*)",
+      "WebFetch(domain:js.langchain.com)",
+      "WebFetch(domain:docs.langchain.com)",
+      "WebFetch(domain:api.js.langchain.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(git rm:*)",
+      "mcp__github__get_commit",
+      "Bash(gh run list:*)"
     ],
     "deny": [],
     "ask": []

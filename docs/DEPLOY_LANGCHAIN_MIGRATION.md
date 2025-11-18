@@ -47,6 +47,7 @@ GOOGLE_API_KEY=AIza... (opcional)
 3. Formato: `postgres://postgres.[project-ref]:[password]@[host]:6543/postgres`
 4. Adicione essa variável no Edge Functions (Settings → Edge Functions)
 
+
 ### ⚠️ Como obter o GROQ_API_KEY (GRÁTIS!)
 
 1. Acesse https://console.groq.com/

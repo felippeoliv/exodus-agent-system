@@ -7,13 +7,14 @@
 // deno-lint-ignore-file no-import-prefix no-explicit-any
 
 import { serve } from "std/http/server.ts";
-import { ChatOpenAI } from "npm:@langchain/openai@1.1.2";
+import { ChatOpenAI } from "npm:@langchain/openai@0.3.14";
 import { ChatAnthropic } from "npm:@langchain/anthropic@0.3.12";
 import { ChatGroq } from "npm:@langchain/groq@0.1.2";
 import { ChatGoogleGenerativeAI } from "npm:@langchain/google-genai@0.1.5";
 import { createReactAgent } from "npm:@langchain/langgraph@0.2.45/prebuilt";
-import { PostgresSaver } from "npm:@langchain/langgraph-checkpoint-postgres@0.0.11";
+import { PostgresSaver } from "npm:@langchain/langgraph-checkpoint-postgres@0.0.1";
 import { tool } from "npm:@langchain/core@0.3.13/tools";
+import { BaseChatModel } from "npm:@langchain/core@0.3.13/language_models/chat_models";
 import { z } from "npm:zod@3.24.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
@@ -229,7 +230,7 @@ async function loadAgentConfig(
   return data as PromptConfig;
 }
 
-function createLLM(config: PromptConfig) {
+function createLLM(config: PromptConfig): BaseChatModel {
   const baseConfig = {
     model: config.model,
     temperature: config.temperature,
@@ -244,25 +245,25 @@ function createLLM(config: PromptConfig) {
       return new ChatOpenAI({
         ...baseConfig,
         apiKey: Deno.env.get("OPENAI_API_KEY"),
-      });
+      }) as unknown as BaseChatModel;
 
     case "anthropic":
       return new ChatAnthropic({
         ...baseConfig,
         apiKey: Deno.env.get("ANTHROPIC_API_KEY"),
-      });
+      }) as unknown as BaseChatModel;
 
     case "groq":
       return new ChatGroq({
         ...baseConfig,
         apiKey: Deno.env.get("GROQ_API_KEY"),
-      });
+      }) as unknown as BaseChatModel;
 
     case "google":
       return new ChatGoogleGenerativeAI({
         ...baseConfig,
         apiKey: Deno.env.get("GOOGLE_API_KEY"),
-      });
+      }) as unknown as BaseChatModel;
 
     default:
       throw new Error(`Unknown provider: ${config.provider}`);
@@ -297,7 +298,7 @@ function createTools(
 
       // Usa o helper tool() do LangChain
       return tool(
-        async (input) => {
+        async (input: Record<string, any>) => {
           // Injeta IDs do contexto automaticamente
           const payload = {
             ...input,
