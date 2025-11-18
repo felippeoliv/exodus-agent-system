@@ -1,9 +1,0 @@
-{
-  "imports": {
-    "std/": "https://deno.land/std@0.168.0/",
-    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2",
-    "@upstash/redis": "https://esm.sh/@upstash/redis@1.31.6",
-    "@/shared/": "./_shared/",
-    "@/types": "./_shared/types/index.ts"
-  }
-}
