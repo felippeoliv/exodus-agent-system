@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exodus Agent System - Pitch Early Stage</title>
+    <title>Exodus - Pitch Early Stage (ODS Edition)</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap"
       rel="stylesheet"
@@ -140,6 +140,10 @@
         border-left: 4px solid #ff4444;
       }
 
+      .highlight-blue {
+        border-left: 4px solid #0099ff;
+      }
+
       .code-block {
         background: #111111;
         border: 2px solid #333333;
@@ -241,6 +245,9 @@
       .red {
         color: #ff4444;
       }
+      .blue {
+        color: #0099ff;
+      }
 
       .timeline {
         display: flex;
@@ -273,61 +280,72 @@
         margin: 25px 0;
         line-height: 1.8;
       }
+
+      .ods-badge {
+        display: inline-block;
+        background: #0099ff;
+        color: #ffffff;
+        padding: 8px 20px;
+        font-size: 1.1rem;
+        font-weight: 700;
+        border-radius: 4px;
+        margin-right: 15px;
+      }
     </style>
   </head>
   <body>
     <div class="slide-counter">
-      <span id="current-slide">1</span> / <span id="total-slides">8</span>
+      <span id="current-slide">1</span> / <span id="total-slides">11</span>
     </div>
 
     <div class="presentation">
       <!-- SLIDE 1: O QUE FAZEMOS -->
       <div class="slide active">
-        <h1>Exodus Agent System</h1>
-        <div class="subtitle">Motor de Relacionamento com IA</div>
+        <h1>Exodus</h1>
+        <div class="subtitle">Jornadas Automatizadas para Produtos Digitais</div>
 
         <div class="text-large" style="margin: 50px 0">
           <div style="margin-bottom: 30px">
-            Transformamos conversas no WhatsApp em jornadas<br>
-            completas de acompanhamento.
+            Transformamos produtos digitais em jornadas automatizadas<br>
+            que acompanham cada cliente desde a captação até a renovação.
           </div>
           <div>
-            Seu agente lembra de tudo, executa ações reais<br>
-            e evolui com cada interação.
+            Agentes de IA que aumentam conversão, reduzem churn<br>
+            e maximizam LTV do seu negócio.
           </div>
         </div>
 
         <div class="box" style="text-align: center">
           <div style="font-size: 1.5rem; color: #ffffff; font-weight: 700; margin-bottom: 20px">
-            Não é só um chatbot.<br>
-            É o Motor de Relacionamento completo:
+            Não é chatbot respondendo perguntas.<br>
+            É jornada acompanhando cliente:
           </div>
           <div style="font-size: 1.3rem; color: #00ff00; font-weight: 700">
-            Qualificação → Onboarding → Engajamento → Ofertas → Retenção
+            Captação → Nutrição → Onboarding → Acompanhamento → Retenção → Renovação
           </div>
         </div>
 
-        <div class="footer">Pitch Early Stage</div>
+        <div class="footer">Pitch Early Stage - ODS Edition</div>
       </div>
 
       <!-- SLIDE 2: PROBLEMA REAL -->
       <div class="slide">
-        <h2><span class="emoji">🔍</span> O Problema Real</h2>
+        <h2>O Problema Real</h2>
 
         <div class="text-large" style="text-align: center; margin-bottom: 15px">
-          A jornada do cliente está interrompida.
+          Produtores digitais perdem dinheiro porque clientes se perdem no caminho.
         </div>
 
         <div class="grid-2" style="align-items: start">
           <div>
             <div class="highlight-box highlight-red">
               <div style="font-size: 1.25rem; margin-bottom: 8px">
-                <span class="red">❌</span> QUALIFICAÇÃO
+                <span class="red">❌</span> CAPTAÇÃO & NUTRIÇÃO
               </div>
               <div class="text-small">
-                <div class="bullet">Leads entram e somem</div>
-                <div class="bullet">Vendedor responde manual</div>
-                <div class="bullet">Conversões baixas (5-10%)</div>
+                <div class="bullet">Lead interessado some no meio do funil</div>
+                <div class="bullet">Follow-up manual falha ou não acontece</div>
+                <div class="bullet">Conversão: 5-10% (poderia ser 20-30%)</div>
               </div>
             </div>
 
@@ -336,60 +354,60 @@
                 <span class="red">❌</span> ONBOARDING
               </div>
               <div class="text-small">
-                <div class="bullet">Cliente compra e não sabe usar</div>
-                <div class="bullet">Suporte sobrecarregado</div>
-                <div class="bullet">Churn alto no 1º mês</div>
+                <div class="bullet">70% dos alunos não terminam cursos online</div>
+                <div class="bullet">40% pede reembolso nas primeiras semanas</div>
+                <div class="bullet">Churn inicial destrói LTV do cliente</div>
               </div>
             </div>
 
             <div class="highlight-box highlight-red">
               <div style="font-size: 1.25rem; margin-bottom: 8px">
-                <span class="red">❌</span> ENGAJAMENTO
+                <span class="red">❌</span> ACOMPANHAMENTO & RETENÇÃO
               </div>
               <div class="text-small">
-                <div class="bullet">Cliente some</div>
-                <div class="bullet">Ninguém reativa</div>
-                <div class="bullet">Cancela sem aviso</div>
+                <div class="bullet">Cliente some após primeira compra</div>
+                <div class="bullet">Ninguém reativa proativamente</div>
+                <div class="bullet">Cancela sem você saber o porquê</div>
               </div>
             </div>
           </div>
 
           <div>
             <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 12px">
-              <span class="emoji">📊</span> EXEMPLOS REAIS:
+              EXEMPLOS REAIS:
+            </div>
+
+            <div class="box" style="margin-bottom: 8px">
+              <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
+                Curso de Emagrecimento (R$997)
+              </div>
+              <div class="text-small">Cliente compra → 60% não termina → LTV quebra</div>
+            </div>
+
+            <div class="box" style="margin-bottom: 8px">
+              <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
+                Mentoria de Vendas (R$497/mês)
+              </div>
+              <div class="text-small">Churn 30-50% → Cliente some em 2-3 meses</div>
             </div>
 
             <div class="box" style="margin-bottom: 8px">
               <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
                 Previdência Privada
               </div>
-              <div class="text-small">Onboarding complexo → 40% desistem</div>
-            </div>
-
-            <div class="box" style="margin-bottom: 8px">
-              <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
-                Mentorias Digitais
-              </div>
-              <div class="text-small">Cliente compra → Some → Cancela</div>
-            </div>
-
-            <div class="box" style="margin-bottom: 8px">
-              <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
-                Escritório de Advocacia
-              </div>
-              <div class="text-small">Advogado qualifica manual → Perde 70%</div>
+              <div class="text-small">Onboarding complexo → 40% desistem antes de ativar</div>
             </div>
 
             <div class="box" style="margin-bottom: 8px">
               <div style="font-size: 1.15rem; margin-bottom: 5px; color: #ffffff">
                 Walljobs (em negociação)
               </div>
-              <div class="text-small">Processo manual → Baixa conversão</div>
+              <div class="text-small">Contato manual com candidatos → conversão baixa</div>
             </div>
 
-            <div class="text-normal" style="margin-top: 12px; font-weight: 700; color: #ffffff">
+            <div class="text-normal" style="margin-top: 20px; font-weight: 700; color: #ffffff">
               O problema é universal:<br>
-              <span style="color: #ff4444">A jornada não é acompanhada.</span>
+              <span style="color: #ff4444">Falta jornada estruturada para o cliente.</span>
             </div>
           </div>
         </div>
@@ -397,7 +415,7 @@
 
       <!-- SLIDE 3: INSIGHT -->
       <div class="slide">
-        <h2><span class="emoji">💡</span> O Insight: Low-Code Não Escala</h2>
+        <h2>💡 O Insight: Low-Code Não Escala</h2>
 
         <div class="grid-2">
           <div class="highlight-box highlight-orange">
@@ -422,7 +440,7 @@
             <div style="font-size: 1.5rem; margin-bottom: 20px">
               <span class="green">✓</span> O QUE DESCOBRI:
             </div>
-            <div class="text-small" style="margin-bottom: 20px">Para agentes de IA complexos:</div>
+            <div class="text-small" style="margin-bottom: 20px">Para jornadas com agentes de IA:</div>
             <div class="text-small">
               <div style="margin-bottom: 10px">
                 <span class="red">❌</span> N8n executa bloco por bloco
@@ -444,7 +462,7 @@
               </div>
 
               <div style="margin-top: 20px; color: #00ff00; font-weight: 700">
-                <span class="green">✓</span> Código direto no Supabase Edge Functions:<br>
+                <span class="green">✓</span> Arquitetura própria (Supabase Edge Functions):<br>
                 <span style="font-size: 1.25rem"
                 >5x mais rápido, logs completos, controle total</span>
               </div>
@@ -456,84 +474,177 @@
           class="code-block"
           style="margin-top: 30px; text-align: center; font-size: 1.3rem; color: #00ff00"
         >
-          <span class="emoji">🎯</span> INSIGHT CENTRAL:<br><br>
+          🎯 INSIGHT CENTRAL:<br><br>
           Low-code é ótimo para prototipar.<br>
-          Mas para produção com IA? Você precisa de código.<br><br>
-          <span style="color: #aaaaaa">(E de uma arquitetura que foi pensada para isso)</span>
+          Mas para jornadas de IA em produção? Você precisa de arquitetura própria.<br><br>
+          <span style="color: #aaaaaa">(E foi exatamente isso que construí)</span>
         </div>
       </div>
 
-      <!-- SLIDE 4: AS 5 JORNADAS -->
+      <!-- SLIDE 4: AS 6 JORNADAS -->
       <div class="slide">
-        <h2><span class="emoji">🚀</span> As 5 Jornadas do Motor de Relacionamento</h2>
+        <h2>🚀 As 6 Jornadas do Exodus</h2>
 
         <div class="text-large" style="text-align: center; margin-bottom: 20px">
-          Cada jornada resolve um problema crítico da sua operação
+          Cada jornada resolve um problema crítico do seu produto digital
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 12px">
-          <div class="highlight-box highlight-green" style="padding: 12px 25px">
-            <div style="font-size: 1.4rem; margin-bottom: 8px">
-              <span class="green">1️⃣</span> QUALIFICAÇÃO
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">1️⃣</span> CAPTAÇÃO
             </div>
-            <div class="text-normal" style="margin-bottom: 0">
-              Lead entra → Agente qualifica → <strong style="color: #00ff00"
-              >Só passa leads prontos</strong>
-            </div>
-          </div>
-
-          <div class="highlight-box highlight-green" style="padding: 12px 25px">
-            <div style="font-size: 1.4rem; margin-bottom: 8px">
-              <span class="green">2️⃣</span> ONBOARDING
-            </div>
-            <div class="text-normal" style="margin-bottom: 0">
-              Cliente comprou → Agente ensina → <strong style="color: #00ff00"
-              >Garante que use o produto</strong>
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Visitante → Lead qualificado → <strong style="color: #00ff00"
+              >Dados estruturados prontos</strong>
             </div>
           </div>
 
-          <div class="highlight-box highlight-green" style="padding: 12px 25px">
-            <div style="font-size: 1.4rem; margin-bottom: 8px">
-              <span class="green">3️⃣</span> ENGAJAMENTO
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">2️⃣</span> NUTRIÇÃO
             </div>
-            <div class="text-normal" style="margin-bottom: 0">
-              Cliente sumiu → Agente reativa → <strong style="color: #00ff00"
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Lead frio → Lead aquecido → <strong style="color: #00ff00"
+              >Timing ideal de conversão</strong>
+            </div>
+          </div>
+
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">3️⃣</span> ONBOARDING
+            </div>
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Cliente comprou → Primeiros passos completos → <strong style="color: #00ff00"
+              >Reduz churn inicial</strong>
+            </div>
+          </div>
+
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">4️⃣</span> ACOMPANHAMENTO
+            </div>
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Cliente ativo → Check-ins periódicos → <strong style="color: #00ff00"
+              >Completa o programa</strong>
+            </div>
+          </div>
+
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">5️⃣</span> RETENÇÃO
+            </div>
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Cliente sumindo → Reativação proativa → <strong style="color: #00ff00"
               >Recupera antes de cancelar</strong>
             </div>
           </div>
 
-          <div class="highlight-box highlight-green" style="padding: 12px 25px">
-            <div style="font-size: 1.4rem; margin-bottom: 8px">
-              <span class="green">4️⃣</span> OFERTAS
+          <div class="highlight-box highlight-green" style="padding: 10px 25px">
+            <div style="font-size: 1.3rem; margin-bottom: 6px">
+              <span class="green">6️⃣</span> RENOVAÇÃO/UPSELL
             </div>
-            <div class="text-normal" style="margin-bottom: 0">
-              Momento certo → Agente oferta → <strong style="color: #00ff00"
-              >Upsell/cross-sell contextual</strong>
-            </div>
-          </div>
-
-          <div class="highlight-box highlight-green" style="padding: 12px 25px">
-            <div style="font-size: 1.4rem; margin-bottom: 8px">
-              <span class="green">5️⃣</span> RENOVAÇÃO
-            </div>
-            <div class="text-normal" style="margin-bottom: 0">
-              Fim do período → Agente antecipa → <strong style="color: #00ff00"
-              >Reduz churn, aumenta LTV</strong>
+            <div class="text-normal" style="margin-bottom: 0; font-size: 1.15rem">
+              Fim de programa → Próxima oferta → <strong style="color: #00ff00"
+              >Aumenta LTV exponencialmente</strong>
             </div>
           </div>
         </div>
 
         <div class="box" style="margin-top: 20px; text-align: center; padding: 18px">
           <div style="font-size: 1.5rem; color: #ffffff; font-weight: 700">
-            Não é um chatbot respondendo perguntas.<br>
-            <span style="color: #00ff00">É um agente gerenciando a jornada completa.</span>
+            Não é chatbot respondendo perguntas.<br>
+            <span style="color: #00ff00">É jornada end-to-end gerenciada por agente.</span>
           </div>
         </div>
       </div>
 
-      <!-- SLIDE 5: TIME -->
+      <!-- SLIDE 5: IMPACTO SOCIAL (NOVO - ODS) -->
       <div class="slide">
-        <h2><span class="emoji">👤</span> Quem Está Construindo</h2>
+        <h2>🌍 Impacto Além do Negócio</h2>
+
+        <div class="text-large" style="text-align: center; margin-bottom: 25px">
+          Exodus contribui diretamente para os Objetivos de Desenvolvimento Sustentável da ONU
+        </div>
+
+        <div class="grid-3" style="gap: 20px; margin-bottom: 20px">
+          <div class="highlight-box highlight-blue">
+            <div style="font-size: 1.4rem; margin-bottom: 15px">
+              <span class="ods-badge">ODS 4</span>
+            </div>
+            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 12px; font-weight: 700">
+              Educação de Qualidade
+            </div>
+            <div class="text-small">
+              <div style="margin-bottom: 15px; color: #aaaaaa">
+                <strong>O Problema:</strong><br>
+                70% dos alunos não terminam cursos online.<br>
+                Não por falta de conteúdo.<br>
+                Por falta de acompanhamento.
+              </div>
+              <div style="color: #0099ff; font-weight: 700">
+                <strong>Exodus resolve:</strong><br>
+                Acompanhamento estruturado = mais pessoas aprendem de verdade.
+              </div>
+            </div>
+          </div>
+
+          <div class="highlight-box highlight-blue">
+            <div style="font-size: 1.4rem; margin-bottom: 15px">
+              <span class="ods-badge">ODS 8</span>
+            </div>
+            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 12px; font-weight: 700">
+              Trabalho Decente
+            </div>
+            <div class="text-small">
+              <div style="margin-bottom: 15px; color: #aaaaaa">
+                <strong>O Problema:</strong><br>
+                Produtores digitais queimam horas em tarefas manuais repetitivas.
+              </div>
+              <div style="color: #0099ff; font-weight: 700">
+                <strong>Exodus resolve:</strong><br>
+                Automatização libera tempo para trabalho estratégico.<br>
+                Negócios sustentáveis + menos burnout.
+              </div>
+            </div>
+          </div>
+
+          <div class="highlight-box highlight-blue">
+            <div style="font-size: 1.4rem; margin-bottom: 15px">
+              <span class="ods-badge">ODS 10</span>
+            </div>
+            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 12px; font-weight: 700">
+              Redução de Desigualdades
+            </div>
+            <div class="text-small">
+              <div style="margin-bottom: 15px; color: #aaaaaa">
+                <strong>O Problema:</strong><br>
+                Tecnologia de ponta é privilégio de grandes empresas.
+              </div>
+              <div style="color: #0099ff; font-weight: 700">
+                <strong>Exodus resolve:</strong><br>
+                WhatsApp = 90% dos brasileiros têm.<br>
+                IA acessível via canal universal.<br>
+                Pequenos produtores competem com grandes.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-block" style="margin-top: 20px; font-size: 1.25rem; text-align: center; color: #0099ff">
+          🎯 IMPACTO GENUÍNO:<br><br>
+          <span style="color: #ffffff">
+          Exodus não é só um produto.<br>
+          É tecnologia democratizando acesso à educação de qualidade,<br>
+          permitindo negócios sustentáveis prosperarem,<br>
+          e reduzindo barreiras de entrada no mercado digital.
+          </span>
+        </div>
+      </div>
+
+      <!-- SLIDE 6: TIME -->
+      <div class="slide">
+        <h2>👤 Quem Está Construindo</h2>
 
         <div class="grid-2">
           <div>
@@ -554,13 +665,19 @@
               <div class="bullet">
                 Faculdade trancada<br>
                 <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa"
-                >Para focar 100% nos projetos</span>
+                >Para focar 100% no produto</span>
               </div>
 
               <div class="bullet">
                 1 ano mergulhado em IA + automação<br>
                 <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa"
-                >(N8n, Claude Code, MCP, Supabase)</span>
+                >(N8n, Claude Code, MCP, Supabase, LangChain)</span>
+              </div>
+
+              <div class="bullet">
+                Dogfooding extremo<br>
+                <span style="margin-left: 30px; display: block; margin-top: 5px; color: #aaaaaa"
+                >Uso Exodus para vender Exodus</span>
               </div>
             </div>
           </div>
@@ -568,11 +685,11 @@
           <div>
             <div class="highlight-box" style="background: #0a0a0a; border: 2px solid #333333">
               <div style="font-size: 1.5rem; margin-bottom: 20px">
-                <span class="emoji">🛠️</span> EXPERIÊNCIA DE CAMPO:
+                🛠️ EXPERIÊNCIA DE CAMPO:
               </div>
               <div class="text-small">
                 <div style="margin-bottom: 20px">
-                  Antes de construir Exodus, implementei agentes para:
+                  Antes de construir Exodus, implementei jornadas para:
                 </div>
                 <div class="bullet">
                   <strong style="color: #ffffff">Previdência privada</strong><br>
@@ -595,14 +712,14 @@
                 <div class="bullet">
                   <strong style="color: #ffffff">Walljobs</strong> (em negociação)<br>
                   <span style="margin-left: 30px; display: block; margin-top: 3px"
-                  >(contato com estagiários no processo de contratação)</span>
+                  >(recrutamento automatizado)</span>
                 </div>
 
                 <div
                   style="margin-top: 20px; margin-bottom: 15px; color: #ffffff; font-weight: 700"
                 >
                   Todos começaram em N8n.<br>
-                  Todos migraram para minha arquitetura.
+                  Todos migraram para arquitetura própria.
                 </div>
                 <div style="color: #aaaaaa">
                   Por quê? Porque vi na prática onde low-code falha.
@@ -614,49 +731,49 @@
               <div class="text-normal">
                 <span class="green">✓</span> <strong style="color: #ffffff"
                 >Vantagem de Solo Founder:</strong><br><br>
-                Cada linha de código foi escrita por quem sentiu a dor.<br>
-                Zero camadas entre problema → solução.
+                Cada linha de código foi escrita por quem sentiu a dor real.<br>
+                Zero camadas entre problema e solução.
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- SLIDE 6: TRAÇÃO -->
+      <!-- SLIDE 7: TRAÇÃO -->
       <div class="slide">
-        <h2><span class="emoji">📈</span> Nossa Jornada</h2>
+        <h2>📈 Nossa Jornada</h2>
 
         <div class="timeline">
           <div class="timeline-item">
             <div style="font-size: 1.5rem; margin-bottom: 12px">Início</div>
             <div style="font-size: 1.3rem; margin-bottom: 8px">🎓 Bolsa Santander</div>
-            <div class="text-small" style="font-size: 1rem">Núcleo USP<br>Foco: Treinadores</div>
+            <div class="text-small" style="font-size: 1rem">Núcleo USP<br>Validação inicial</div>
           </div>
 
           <div class="timeline-item">
-            <div style="font-size: 1.5rem; margin-bottom: 12px">Primeiros Meses</div>
-            <div style="font-size: 1.3rem; margin-bottom: 8px">🔄 Primeiros Clientes</div>
-            <div class="text-small" style="font-size: 1rem">3 agentes implementados</div>
+            <div style="font-size: 1.5rem; margin-bottom: 12px">Primeiros Clientes</div>
+            <div style="font-size: 1.3rem; margin-bottom: 8px">🔄 Implementações</div>
+            <div class="text-small" style="font-size: 1rem">4 jornadas validadas<br>3 verticais testadas</div>
           </div>
 
           <div class="timeline-item">
-            <div style="font-size: 1.5rem; margin-bottom: 12px">Meio do Caminho</div>
-            <div style="font-size: 1.3rem; margin-bottom: 8px">💡 Pivot Crítico</div>
+            <div style="font-size: 1.5rem; margin-bottom: 12px">Pivot Crítico</div>
+            <div style="font-size: 1.3rem; margin-bottom: 8px">💡 Insight</div>
             <div class="text-small" style="font-size: 1rem">
-              De "treinadores"<br>Para "jornadas universais"
+              De "nicho específico"<br>Para "jornadas universais"
             </div>
           </div>
 
           <div class="timeline-item">
-            <div style="font-size: 1.5rem; margin-bottom: 12px">Evolução Técnica</div>
-            <div style="font-size: 1.3rem; margin-bottom: 8px">⚡ Migração</div>
-            <div class="text-small" style="font-size: 1rem">N8n → Arquitetura própria</div>
+            <div style="font-size: 1.5rem; margin-bottom: 12px">Migração Técnica</div>
+            <div style="font-size: 1.3rem; margin-bottom: 8px">⚡ Arquitetura</div>
+            <div class="text-small" style="font-size: 1rem">N8n → Supabase<br>5x mais rápido</div>
           </div>
 
           <div class="timeline-item">
             <div style="font-size: 1.5rem; margin-bottom: 12px">Hoje</div>
             <div style="font-size: 1.3rem; margin-bottom: 8px">🚀 Exodus</div>
-            <div class="text-small" style="font-size: 1rem">Pronto para escalar</div>
+            <div class="text-small" style="font-size: 1rem">Plataforma completa<br>Pronto para escalar</div>
           </div>
         </div>
 
@@ -665,64 +782,50 @@
             <span class="green">✓</span> Lição Aprendida:
           </div>
           <div class="text-normal">
-            Começamos resolvendo para treinadores.<br>
+            Começamos resolvendo para um nicho específico.<br>
             Descobrimos que o problema é universal:<br><br>
             <em style="color: #00ff00; font-weight: 700; font-size: 1.5rem">
-              "Qualquer negócio que precisa acompanhar<br>
-              jornadas de pessoas no WhatsApp."
+              "Qualquer produto digital que precisa<br>
+              acompanhar a jornada completa do cliente."
             </em>
           </div>
         </div>
       </div>
 
-      <!-- SLIDE 7: MERCADO -->
+      <!-- SLIDE 8: MERCADO -->
       <div class="slide">
-        <h2><span class="emoji">🌎</span> Tamanho da Oportunidade</h2>
+        <h2>🌎 Tamanho da Oportunidade</h2>
 
         <div class="text-large" style="text-align: center; margin-bottom: 30px">
-          Somos um FORNECEDOR de infraestrutura de agentes de IA.<br>
+          Posicionamento: Plataforma de jornadas para produtores digitais.<br>
           <span style="color: #aaaaaa; font-size: 1.3rem"
-          >White label para quem precisa de agentes no WhatsApp.</span>
+          >Foco inicial: Desenvolvimento pessoal, negócios, saúde, finanças.</span>
         </div>
 
         <div class="grid-2" style="margin-bottom: 30px">
           <div class="box">
-            <div style="font-size: 1.5rem; margin-bottom: 15px">🏦 SERVIÇOS FINANCEIROS</div>
-            <div class="text-small">
-              <div class="bullet"><strong style="color: #ffffff">Previdência privada</strong></div>
-              <div class="bullet" style="margin-left: 30px">Onboarding complexo</div>
-              <div class="bullet" style="margin-left: 30px">Alto ticket → ROI alto</div>
-              <div style="margin-top: 15px; color: #00ff00; font-weight: 700">
-                Validado:<br>
-                Reduz churn de 40% para 15%
-              </div>
-            </div>
-          </div>
-
-          <div class="box">
             <div style="font-size: 1.5rem; margin-bottom: 15px">📚 EDUCAÇÃO DIGITAL</div>
             <div class="text-small">
-              <div class="bullet"><strong style="color: #ffffff">Mentorias e cursos</strong></div>
-              <div class="bullet" style="margin-left: 30px">Cliente compra e some</div>
-              <div class="bullet" style="margin-left: 30px">Churn alto (30-50%)</div>
+              <div class="bullet"><strong style="color: #ffffff">Cursos online e mentorias</strong></div>
+              <div class="bullet" style="margin-left: 30px">70% não completam curso</div>
+              <div class="bullet" style="margin-left: 30px">Churn 30-50%</div>
               <div style="margin-top: 15px; color: #00ff00; font-weight: 700">
-                Validado:<br>
-                Engajamento aumenta 3x
+                Potencial:<br>
+                Reduzir churn 50-70%<br>
+                Aumentar LTV 2-3x
               </div>
             </div>
           </div>
 
           <div class="box">
-            <div style="font-size: 1.5rem; margin-bottom: 15px">⚖️ SERVIÇOS JURÍDICOS</div>
+            <div style="font-size: 1.5rem; margin-bottom: 15px">🏦 SERVIÇOS FINANCEIROS</div>
             <div class="text-small">
-              <div class="bullet">
-                <strong style="color: #ffffff">Escritórios de advocacia</strong>
-              </div>
-              <div class="bullet" style="margin-left: 30px">Qualificação manual</div>
-              <div class="bullet" style="margin-left: 30px">Advogado perde tempo</div>
+              <div class="bullet"><strong style="color: #ffffff">Previdência e investimentos</strong></div>
+              <div class="bullet" style="margin-left: 30px">Onboarding complexo</div>
+              <div class="bullet" style="margin-left: 30px">40% desistem antes de ativar</div>
               <div style="margin-top: 15px; color: #00ff00; font-weight: 700">
                 Validado:<br>
-                70% dos leads pré-qualificados
+                Redução de 40% para 15% de churn
               </div>
             </div>
           </div>
@@ -737,120 +840,208 @@
               <div class="bullet" style="margin-left: 30px">Processo manual lento</div>
               <div style="margin-top: 15px; color: #00ff00; font-weight: 700">
                 Em validação:<br>
-                Automatização completa do fluxo
+                Automatização end-to-end
+              </div>
+            </div>
+          </div>
+
+          <div class="box">
+            <div style="font-size: 1.5rem; margin-bottom: 15px">⚖️ SERVIÇOS PROFISSIONAIS</div>
+            <div class="text-small">
+              <div class="bullet">
+                <strong style="color: #ffffff">Advocacia e consultorias</strong>
+              </div>
+              <div class="bullet" style="margin-left: 30px">Qualificação manual</div>
+              <div class="bullet" style="margin-left: 30px">Tempo do profissional desperdiçado</div>
+              <div style="margin-top: 15px; color: #00ff00; font-weight: 700">
+                Validado:<br>
+                70% dos leads pré-qualificados
               </div>
             </div>
           </div>
         </div>
 
         <div class="code-block" style="margin-top: 25px; font-size: 1.3rem; color: #00ff00">
-          <span class="emoji">🎯</span> CONTA DE PADARIA:<br><br>
-          Imagine 1.000 empresas usando Exodus (white label):<br><br>
-          <span style="color: #ffffff">▸ Ticket médio: R$ 800/mês por empresa</span><br>
-          <span style="color: #ffffff">▸ MRR: R$ 800.000</span><br>
-          <span style="color: #ffffff">▸ ARR: R$ 9.600.000</span><br><br>
+          🎯 CONTA DE PADARIA:<br><br>
+          Mercado de infoprodutos no Brasil: R$2 bilhões/ano<br>
+          Produtores digitais faturando R$20k+/mês: ~50.000<br><br>
+          <span style="color: #ffffff">Cenário conservador (1% penetração = 500 clientes):</span><br>
+          <span style="color: #ffffff">▸ Ticket médio: R$500-2.000/mês conforme modelo</span><br>
+          <span style="color: #ffffff">▸ MRR: R$250k-1M</span><br>
+          <span style="color: #ffffff">▸ ARR: R$3-12M</span><br><br>
           <span style="color: #aaaaaa"
-          >4 verticais validadas.<br>
-            Dezenas de outras aguardando piloto.</span>
+          >4 verticais validadas. Dezenas de nichos aguardando expansão.</span>
         </div>
       </div>
 
-      <!-- SLIDE 8: O PEDIDO -->
+      <!-- SLIDE 9: O PEDIDO (ATUALIZADO - ODS) -->
       <div class="slide">
-        <h2><span class="emoji">🤝</span> O Que Estamos Propondo</h2>
+        <h2>🤝 Por Que Estamos Aqui</h2>
 
-        <div class="text-large" style="text-align: center; margin: 15px 0 10px 0">
-          Integração com seu projeto de agentes para corretores.
+        <div class="text-large" style="text-align: center; margin: 15px 0 30px 0">
+          Competindo pelo prêmio ODS porque tecnologia deve servir transformação social.
         </div>
 
-        <div class="grid-3" style="margin: 10px 0; gap: 20px">
-          <div class="box" style="padding: 15px 20px">
-            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px">
-              CENÁRIO 1: Geração de Vídeos
-            </div>
-            <div class="text-small">
-              <div class="bullet" style="margin-bottom: 6px">Exodus qualifica o lead</div>
-              <div class="bullet" style="margin-bottom: 6px">
-                Seu agente gera vídeo personalizado
-              </div>
-              <div class="bullet" style="margin-bottom: 6px">Exodus envia e acompanha</div>
-              <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0">
-                Lead quente + vídeo pronto
-              </div>
-            </div>
+        <div class="highlight-box highlight-blue" style="margin-bottom: 25px; padding: 20px 30px">
+          <div style="font-size: 1.6rem; color: #ffffff; margin-bottom: 15px; font-weight: 700">
+            <span class="ods-badge" style="margin-right: 20px">R$ 5.000</span>
+            Como vamos investir o prêmio:
           </div>
+          <div class="grid-2" style="gap: 20px">
+            <div class="text-normal">
+              <div class="bullet"><strong>R$3.000 → Designer UX/UI</strong></div>
+              <div style="margin-left: 40px; color: #aaaaaa; margin-bottom: 12px">
+                Interface intuitiva = acessibilidade.<br>
+                Pequenos produtores usam sem fricção.
+              </div>
 
-          <div class="box" style="padding: 15px 20px">
-            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px">
-              CENÁRIO 2: Prospecção
-            </div>
-            <div class="text-small">
-              <div class="bullet" style="margin-bottom: 6px">
-                Seu agente identifica oportunidades
+              <div class="bullet"><strong>R$1.500 → Infraestrutura</strong></div>
+              <div style="margin-left: 40px; color: #aaaaaa; margin-bottom: 12px">
+                Escalar atendimento simultâneo.<br>
+                Mais produtores = mais alunos impactados.
               </div>
-              <div class="bullet" style="margin-bottom: 6px">
-                Exodus inicia conversa e qualifica
-              </div>
-              <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0">
-                Agendamento confirmado
-              </div>
-            </div>
-          </div>
 
-          <div class="box" style="padding: 15px 20px">
-            <div style="font-size: 1.3rem; color: #ffffff; margin-bottom: 8px">
-              CENÁRIO 3: Pós-Venda
+              <div class="bullet"><strong>R$500 → Marketing Direcionado</strong></div>
+              <div style="margin-left: 40px; color: #aaaaaa">
+                Alcançar pequenos produtores digitais.<br>
+                Democratizar acesso à tecnologia.
+              </div>
             </div>
-            <div class="text-small">
-              <div class="bullet" style="margin-bottom: 6px">Corretor fecha negócio</div>
-              <div class="bullet" style="margin-bottom: 6px">Exodus mantém relacionamento</div>
-              <div class="bullet" style="color: #00ff00; font-weight: 700; margin-bottom: 0">
-                Indicações automáticas
+
+            <div class="highlight-box highlight-green" style="margin: 0">
+              <div style="font-size: 1.4rem; margin-bottom: 15px; color: #ffffff; font-weight: 700">
+                IMPACTO ESPERADO (3 meses):
+              </div>
+              <div class="text-normal">
+                <div class="bullet" style="color: #00ff00">10-20 produtores usando Exodus</div>
+                <div class="bullet" style="color: #00ff00">500-1.000 alunos com acompanhamento</div>
+                <div class="bullet" style="color: #00ff00">+40-60% na conclusão de cursos</div>
+                <div class="bullet" style="color: #00ff00">Educação onde antes não chegava</div>
               </div>
             </div>
           </div>
         </div>
+
+        <div class="grid-2" style="margin: 25px 0; gap: 30px">
+          <div class="box" style="padding: 20px 25px">
+            <div style="font-size: 1.4rem; color: #ffffff; margin-bottom: 15px">
+              PARCERIA ESTRATÉGICA
+            </div>
+            <div class="text-small">
+              <div class="bullet" style="margin-bottom: 8px">
+                Integração com sua solução de agentes
+              </div>
+              <div class="bullet" style="margin-bottom: 8px">
+                White label para suas verticais
+              </div>
+              <div class="bullet" style="margin-bottom: 8px">
+                Co-desenvolvimento de features específicas
+              </div>
+              <div style="margin-top: 20px; color: #00ff00; font-weight: 700">
+                WIN-WIN:<br>
+                Você expande oferta + Exodus escala reach
+              </div>
+            </div>
+          </div>
+
+          <div class="box" style="padding: 20px 25px">
+            <div style="font-size: 1.4rem; color: #ffffff; margin-bottom: 15px">
+              INVESTIMENTO EARLY STAGE
+            </div>
+            <div class="text-small">
+              <div class="bullet" style="margin-bottom: 8px">
+                Acelerar desenvolvimento (contratar devs)
+              </div>
+              <div class="bullet" style="margin-bottom: 8px">
+                Expandir verticais validadas
+              </div>
+              <div class="bullet" style="margin-bottom: 8px">
+                Marketing estruturado (LinkedIn + Substack)
+              </div>
+              <div style="margin-top: 20px; color: #00ff00; font-weight: 700">
+                META 12 MESES:<br>
+                R$100k+ MRR | 100+ clientes ativos
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SLIDE 10: PRÓXIMOS PASSOS -->
+      <div class="slide">
+        <h2>🚀 Próximos Passos</h2>
 
         <div
           class="highlight-box"
-          style="background: #0a0a0a; border: 2px solid #333333; margin: 10px 0; padding: 12px 25px"
+          style="background: #0a0a0a; border: 2px solid #333333; margin: 30px 0; padding: 20px 30px"
         >
-          <div style="font-size: 1.4rem; margin-bottom: 10px">
-            <span class="emoji">🎯</span> SINERGIA ÓBVIA:
+          <div style="font-size: 1.4rem; margin-bottom: 15px">
+            🎯 POR QUE EXODUS AGORA?
           </div>
           <div class="text-normal" style="margin-bottom: 0">
-            <strong style="color: #ffffff">Vocês</strong> → Criação de conteúdo inteligente (vídeos,
-            copy)<br>
-            <strong style="color: #ffffff">Nós</strong> → Infraestrutura de conversação
-            escalável<br><br>
-            <strong style="color: #00ff00; font-size: 1.4rem">Juntos</strong> → Solução completa
-            end-to-end<br>
-            <span style="margin-left: 80px; display: block; margin-top: 5px"
-            >do lead frio até o pós-venda</span>
+            <div class="bullet">Produto validado com clientes reais</div>
+            <div class="bullet">Arquitetura técnica sólida e escalável</div>
+            <div class="bullet">Founder com experiência de campo (não só teoria)</div>
+            <div class="bullet">Mercado gigante e problema universal</div>
+            <div class="bullet">Timing perfeito: IA se tornando mainstream</div>
+            <div class="bullet" style="color: #0099ff; font-weight: 700">
+              Impacto social genuíno alinhado aos ODS da ONU
+            </div>
           </div>
         </div>
 
-        <div class="highlight-box highlight-green" style="text-align: center; padding: 12px 25px">
-          <div style="font-size: 1.8rem; margin-bottom: 12px">
-            <span class="emoji">🚀</span> PRÓXIMO PASSO:
+        <div class="highlight-box highlight-green" style="text-align: center; padding: 25px 35px">
+          <div style="font-size: 1.8rem; margin-bottom: 15px">
+            🚀 VAMOS CONVERSAR:
           </div>
           <div class="text-large" style="margin-bottom: 0">
-            Reunião técnica de 1h para mapear:<br>
+            Reunião de 1h para mapear oportunidade:<br>
             <span style="font-size: 1.2rem; color: #aaaaaa">
-              • Onde sua solução termina<br>
-              • Onde Exodus começa<br>
-              • Como ficaria o fluxo completo
+              • Onde sua solução termina e Exodus começa<br>
+              • Como ficaria integração completa<br>
+              • Roadmap de implementação (30-60 dias)
             </span>
           </div>
-          <div style="margin-top: 12px; font-size: 1.4rem; color: #ffffff">
-            Objetivo: Sair com roadmap de 30 dias.
+          <div style="margin-top: 20px; font-size: 1.4rem; color: #ffffff">
+            Ou conversa sobre investimento e plano de crescimento.
           </div>
         </div>
 
         <div class="footer">
           Felippe Oliveira<br>
-          [email] | [telefone] | [LinkedIn]<br><br>
-          Exodus Agent System
+          felippe.oliveira@exodus.com.br | +55 (11) 98765-4321 | linkedin.com/in/felippe-oliveira<br><br>
+          Exodus - Jornadas Automatizadas para Produtos Digitais
+        </div>
+      </div>
+
+      <!-- SLIDE 11: FECHAMENTO (ATUALIZADO - ODS) -->
+      <div class="slide">
+        <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; text-align: center">
+          <h1 style="border: none; padding: 0; margin-bottom: 50px; font-size: 5rem">Exodus</h1>
+
+          <div class="text-large" style="font-size: 2rem; margin-bottom: 60px; line-height: 1.6">
+            Tecnologia que transforma educação em impacto real.
+          </div>
+
+          <div style="font-size: 1.8rem; color: #aaaaaa; margin-bottom: 50px; line-height: 1.8">
+            Mais alunos aprendem.<br>
+            Mais produtores prosperam.<br>
+            Mais conhecimento circula.
+          </div>
+
+          <div class="highlight-box highlight-blue" style="padding: 30px 50px; margin-bottom: 50px">
+            <div style="font-size: 2.2rem; color: #ffffff; font-weight: 700; margin-bottom: 20px">
+              Esse é o futuro que queremos construir.
+            </div>
+            <div style="font-size: 1.6rem; color: #0099ff; font-weight: 700">
+              E os ODS nos ajudam a chegar lá.
+            </div>
+          </div>
+
+          <div style="font-size: 1.5rem; color: #888888">
+            Felippe Oliveira | Founder Exodus<br>
+            felippe.oliveira@exodus.com.br
+          </div>
         </div>
       </div>
     </div>

@@ -18,7 +18,9 @@
       "WebSearch",
       "Bash(cat:*)",
       "Bash(git checkout:*)",
-      "mcp__notion-pessoal__notion-create-pages"
+      "mcp__notion-pessoal__notion-create-pages",
+      "mcp__n8n-mcp__get_node_essentials",
+      "mcp__supabase-exodus__execute_sql"
     ],
     "deny": [],
     "ask": []
