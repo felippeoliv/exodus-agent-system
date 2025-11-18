@@ -126,7 +126,6 @@ const TOOL_DEFINITIONS: Record<
     }),
     endpoint: "/functions/v1/end-session",
   },
-
   // DISABLED: web_scraper - não está pronto ainda
   // web_scraper: {
   //   description: "Faz scraping de uma URL para obter informações",
