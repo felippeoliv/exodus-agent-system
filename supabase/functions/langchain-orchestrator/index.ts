@@ -127,6 +127,32 @@ const TOOL_DEFINITIONS: Record<
     }),
     endpoint: "/functions/v1/end-session",
   },
+
+  start_journey: {
+    description: "Inicia uma journey (sequência automatizada) para o contato",
+    schema: z.object({
+      contact_id: z.string().describe("ID do contato"),
+      journey_id: z.string().describe("ID da journey a ser iniciada"),
+      agent_id: z.string().describe("ID do agente"),
+      business_id: z.string().describe("ID do negócio"),
+      scheduled_start_date: z.string().optional().describe(
+        "Data de início agendada (ISO timestamp) - opcional",
+      ),
+    }),
+    endpoint: "/functions/v1/start-journey",
+  },
+
+  http_request: {
+    description: "Faz requisição HTTP externa genérica",
+    schema: z.object({
+      url: z.string().url().describe("URL de destino"),
+      method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
+      headers: z.record(z.string()).optional(),
+      body: z.any().optional(),
+    }),
+    endpoint: "/functions/v1/http-request",
+  },
+
   // DISABLED: web_scraper - não está pronto ainda
   // web_scraper: {
   //   description: "Faz scraping de uma URL para obter informações",
@@ -134,18 +160,6 @@ const TOOL_DEFINITIONS: Record<
   //     url: z.string().url().describe("URL a ser processada"),
   //   }),
   //   endpoint: "/functions/v1/web-scraping",
-  // },
-
-  // DISABLED: http_request - não está pronto ainda
-  // http_request: {
-  //   description: "Faz requisição HTTP externa genérica",
-  //   schema: z.object({
-  //     url: z.string().url().describe("URL de destino"),
-  //     method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
-  //     headers: z.record(z.string()).optional(),
-  //     body: z.any().optional(),
-  //   }),
-  //   endpoint: "/functions/v1/http-request",
   // },
 };
 
@@ -234,7 +248,7 @@ function createLLM(config: PromptConfig): BaseChatModel {
   const baseConfig = {
     model: config.model,
     temperature: config.temperature,
-    maxTokens: config.max_tokens,
+    maxCompletionTokens: config.max_tokens,
     topP: config.top_p,
     frequencyPenalty: config.frequency_penalty,
     presencePenalty: config.presence_penalty,
