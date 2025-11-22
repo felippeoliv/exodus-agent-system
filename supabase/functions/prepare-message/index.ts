@@ -380,7 +380,6 @@ serve(async (req) => {
         body: JSON.stringify({
           number: payload.contact.phone,
           presence: "paused",
-          delay: 300000, // 5 minutos (máximo permitido)
         }),
       }).catch(() => {}); // Ignora erro
       logger.debug("Presence 'paused' sent", logCtx);

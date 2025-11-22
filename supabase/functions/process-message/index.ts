@@ -785,6 +785,10 @@ serve(async (req) => {
       integration?.credentials?.url && integration?.credentials?.token &&
       integration.service === "uazapi"
     ) {
+      // Estima delay baseado no orchestrator (gpt-4.1-mini ~5s + overhead ~5s = 10s)
+      // Adiciona buffer de 50% para segurança = 15s
+      const estimatedDelay = 15000; // 15 segundos
+
       fetch(`${integration.credentials.url}/message/presence`, {
         method: "POST",
         headers: {
@@ -794,10 +798,13 @@ serve(async (req) => {
         body: JSON.stringify({
           number: context.contact.phone,
           presence: "composing",
-          delay: 300000, // 5 minutos (máximo permitido)
+          delay: estimatedDelay,
         }),
       }).catch(() => {}); // Ignora erro
-      logger.debug("Presence 'composing' sent", logCtx);
+      logger.debug("Presence 'composing' sent", {
+        ...logCtx,
+        data: { ...logCtx.data, delayMs: estimatedDelay }
+      });
     }
 
     // Detecta se agent usa LangChain (brain_webhook_url vazio = usa langchain)
