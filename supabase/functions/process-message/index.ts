@@ -789,6 +789,9 @@ serve(async (req) => {
       // Adiciona buffer de 50% para segurança = 15s
       const estimatedDelay = 15000; // 15 segundos
 
+      // Remove '+' do início do número (BD tem formato +5511..., API precisa 5511...)
+      const cleanNumber = context.contact.phone.replace(/^\+/, '');
+
       fetch(`${integration.credentials.url}/message/presence`, {
         method: "POST",
         headers: {
@@ -796,14 +799,14 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          number: context.contact.phone,
+          number: cleanNumber,
           presence: "composing",
           delay: estimatedDelay,
         }),
       }).catch(() => {}); // Ignora erro
       logger.debug("Presence 'composing' sent", {
         ...logCtx,
-        data: { ...logCtx.data, delayMs: estimatedDelay }
+        data: { ...logCtx.data, delayMs: estimatedDelay, number: cleanNumber }
       });
     }
 

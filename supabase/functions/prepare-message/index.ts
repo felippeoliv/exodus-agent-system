@@ -371,6 +371,9 @@ serve(async (req) => {
       integration?.credentials?.url && integration?.credentials?.token &&
       integration.service === "uazapi"
     ) {
+      // Remove '+' do início do número (BD tem formato +5511..., API precisa 5511...)
+      const cleanNumber = payload.contact.phone.replace(/^\+/, '');
+
       fetch(`${integration.credentials.url}/message/presence`, {
         method: "POST",
         headers: {
@@ -378,11 +381,14 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          number: payload.contact.phone,
+          number: cleanNumber,
           presence: "paused",
         }),
       }).catch(() => {}); // Ignora erro
-      logger.debug("Presence 'paused' sent", logCtx);
+      logger.debug("Presence 'paused' sent", {
+        ...logCtx,
+        data: { ...logCtx.data, number: cleanNumber }
+      });
     }
 
     // STEP 6: Invocar send-message (fire-and-forget)
