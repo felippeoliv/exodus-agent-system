@@ -17,6 +17,7 @@ export interface Agent {
   status: string;
   buffer_time: number;
   message_style: "split" | "full";
+  message_delay?: number; // Delay em ms entre mensagens splitadas (default: 1000)
   voice_enabled: boolean;
   voice_id?: string;
   voice_settings?: VoiceSettings;

@@ -86,6 +86,7 @@ export interface Agent {
   status: string;
   buffer_time: number;
   message_style: "split" | "full";
+  message_delay?: number; // Delay em ms entre mensagens splitadas (default: 1000)
   voice_enabled: boolean;
   voice_id?: string;
   voice_settings?: VoiceSettings;
@@ -550,6 +551,8 @@ export interface PrepareMessagePayload {
   session: Session;
   deal?: Deal | null;
   platform: Integration; // ✅ Objeto completo da integration (mudado de string)
+  integration_id: string; // ID da integração principal (WhatsApp)
+  business_id: string; // ID do business
   conversationHistory: ConversationHistoryItem[];
   metadata: {
     processedAt: string;

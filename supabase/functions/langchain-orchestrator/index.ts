@@ -145,7 +145,6 @@ const TOOL_DEFINITIONS: Record<
     }),
     endpoint: "/functions/v1/http-request",
   },
-
   // DISABLED: web_scraper - não está pronto ainda
   // web_scraper: {
   //   description: "Faz scraping de uma URL para obter informações",
@@ -159,63 +158,6 @@ const TOOL_DEFINITIONS: Record<
 // =============================================================================
 // HELPERS
 // =============================================================================
-
-/**
- * Quebra uma mensagem longa em partes menores
- * Tenta quebrar em parágrafos ou sentenças para melhor legibilidade
- */
-function splitMessage(text: string, maxLength = 4000): string[] {
-  if (!text || text.length <= maxLength) {
-    return [text];
-  }
-
-  const parts: string[] = [];
-  const paragraphs = text.split(/\n\n+/); // Quebra por parágrafos
-
-  let currentPart = "";
-
-  for (const paragraph of paragraphs) {
-    // Se o parágrafo sozinho é maior que maxLength, quebra por sentenças
-    if (paragraph.length > maxLength) {
-      const sentences = paragraph.split(/(?<=[.!?])\s+/);
-
-      for (const sentence of sentences) {
-        if ((currentPart + sentence).length > maxLength) {
-          if (currentPart) {
-            parts.push(currentPart.trim());
-            currentPart = "";
-          }
-          // Se uma sentença é maior que maxLength, quebra forçadamente
-          if (sentence.length > maxLength) {
-            for (let i = 0; i < sentence.length; i += maxLength) {
-              parts.push(sentence.slice(i, i + maxLength).trim());
-            }
-          } else {
-            currentPart = sentence;
-          }
-        } else {
-          currentPart += (currentPart ? " " : "") + sentence;
-        }
-      }
-    } else {
-      // Parágrafo normal
-      if ((currentPart + "\n\n" + paragraph).length > maxLength) {
-        if (currentPart) {
-          parts.push(currentPart.trim());
-        }
-        currentPart = paragraph;
-      } else {
-        currentPart += (currentPart ? "\n\n" : "") + paragraph;
-      }
-    }
-  }
-
-  if (currentPart) {
-    parts.push(currentPart.trim());
-  }
-
-  return parts.filter((p) => p.length > 0);
-}
 
 async function loadAgentConfig(
   agentId: string,
@@ -428,12 +370,33 @@ serve(async (req) => {
 
     logger.info("Tools created", { data: { count: tools.length } });
 
-    // 5. Create Agent com checkpointer
+    // 5. Create Agent com checkpointer e structured output instructions
+    const systemPromptWithOutput = `${config.content}
+
+IMPORTANTE: Você DEVE retornar sua resposta SEMPRE no seguinte formato JSON:
+{
+  "fullResponse": "sua resposta completa aqui",
+  "responseMode": "text",
+  "splitResponse": ["parte 1", "parte 2", ...]
+}
+
+Regras para splitResponse:
+- Se a resposta for curta (até 4000 caracteres), coloque tudo em um único elemento
+- Se for longa, divida em partes de até 4000 caracteres respeitando parágrafos e sentenças
+- Cada parte deve fazer sentido isoladamente mas manter continuidade
+
+Regras para responseMode:
+- "text": resposta em texto (padrão)
+- "audio": se quiser que a resposta seja enviada como mensagem de voz
+- "undefined": mantém o modo atual
+
+SEMPRE retorne apenas o JSON, sem texto adicional antes ou depois.`;
+
     const agent = createReactAgent({
       llm,
       tools,
       checkpointSaver: checkpointer,
-      messageModifier: config.content, // system prompt
+      messageModifier: systemPromptWithOutput,
     });
 
     // 6. Invoke Agent com thread_id para persistência
@@ -455,33 +418,73 @@ serve(async (req) => {
       agentConfig,
     );
 
-    const aiResponse = result.messages[result.messages.length - 1].content;
+    // Extrai resposta estruturada do último mensagem
+    const lastMessage = result.messages[result.messages.length - 1];
+    let structuredResponse: {
+      fullResponse: string;
+      responseMode: "text" | "audio" | "undefined";
+      splitResponse: string[];
+    };
+
+    const textContent = String(lastMessage.content);
+
+    // Tenta fazer parse do JSON
+    try {
+      // Remove markdown code blocks se existirem
+      const cleanedContent = textContent
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/, "")
+        .replace(/\s*```$/, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedContent);
+
+      // Valida estrutura
+      if (
+        parsed.fullResponse &&
+        typeof parsed.fullResponse === "string" &&
+        Array.isArray(parsed.splitResponse)
+      ) {
+        structuredResponse = {
+          fullResponse: parsed.fullResponse,
+          responseMode: parsed.responseMode || "text",
+          splitResponse: parsed.splitResponse,
+        };
+
+        logger.success("Structured output parsed successfully", {
+          sessionId: payload.session.id,
+        });
+      } else {
+        throw new Error("Invalid JSON structure");
+      }
+    } catch (parseError) {
+      // Fallback: trata como string simples
+      logger.warn("Failed to parse structured output, using fallback", {
+        sessionId: payload.session.id,
+        error: parseError instanceof Error ? parseError.message : String(parseError),
+      });
+
+      structuredResponse = {
+        fullResponse: textContent,
+        responseMode: "text",
+        splitResponse: [textContent],
+      };
+    }
 
     logger.success("Agent execution complete", {
       sessionId: payload.session.id,
-      data: { responseLength: (aiResponse as string).length },
-    });
-
-    // 8. Quebrar mensagem se necessário
-    const splitResponse = splitMessage(aiResponse as string, 4000);
-
-    logger.info("Message split complete", {
-      sessionId: payload.session.id,
       data: {
-        originalLength: (aiResponse as string).length,
-        parts: splitResponse.length,
+        responseLength: structuredResponse.fullResponse.length,
+        responseMode: structuredResponse.responseMode,
+        splitParts: structuredResponse.splitResponse.length,
       },
     });
 
-    // 9. Send to prepare-message usando supabase.functions.invoke
+    // 8. Send to prepare-message usando supabase.functions.invoke
     const { data: _prepareData, error: prepareError } = await supabase.functions
       .invoke("prepare-message", {
         body: {
-          response: {
-            fullResponse: aiResponse,
-            responseMode: "text",
-            splitResponse: splitResponse,
-          },
+          response: structuredResponse,
           ...payload,
         },
       });
@@ -501,7 +504,9 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         elapsed_ms: elapsed,
-        response_preview: (aiResponse as string).substring(0, 100),
+        response_preview: structuredResponse.fullResponse.substring(0, 100),
+        response_mode: structuredResponse.responseMode,
+        split_parts: structuredResponse.splitResponse.length,
       }),
       {
         status: 200,

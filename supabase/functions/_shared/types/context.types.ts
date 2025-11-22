@@ -50,6 +50,8 @@ export interface PrepareMessagePayload {
   session: Session;
   deal?: Deal | null;
   platform: Integration; // ✅ Objeto completo da integration (mudado de string)
+  integration_id: string; // ID da integração principal (WhatsApp)
+  business_id: string; // ID do business
   conversationHistory: unknown[];
   metadata: {
     processedAt: string;

@@ -15,45 +15,9 @@ import { supabase } from "../_shared/supabase.ts";
 import type { PrepareMessagePayload } from "@/types";
 
 // ==================== CONFIG ====================
-const MESSAGE_SPLIT_DELAY_MS = 1000; // Delay entre mensagens splitadas
+const DEFAULT_MESSAGE_DELAY_MS = 1000; // Delay padrão entre mensagens splitadas
 
 // ==================== HELPER FUNCTIONS ====================
-
-/**
- * Escolhe o tipo de output baseado no responseMode
- */
-function chooseOutputType(
-  responseMode: string | undefined,
-  currentOutputType: string,
-): string {
-  const normalizedMode = responseMode === "undefined" ||
-      responseMode === undefined ||
-      responseMode === null ||
-      typeof responseMode === "undefined"
-    ? undefined
-    : responseMode;
-
-  if (normalizedMode === "audio" || normalizedMode === "text") {
-    return normalizedMode;
-  }
-
-  return currentOutputType || "text";
-}
-
-/**
- * Determina se a mensagem deve ser enviada em partes
- */
-function determineSplitMessage(
-  agentMessageStyle: string,
-  splitResponse: string[],
-): "split" | "full" {
-  if (
-    agentMessageStyle === "split" && splitResponse && splitResponse.length > 1
-  ) {
-    return "split";
-  }
-  return "full";
-}
 
 /**
  * Gera áudio usando ElevenLabs e faz upload no Cloudinary
@@ -286,19 +250,17 @@ serve(async (req) => {
       },
     });
 
-    // STEP 1: Determinar outputType
-    const currentOutputType = payload.message?.outputType ??
-      payload.message?.type;
-    let finalOutputType = chooseOutputType(
-      payload.response.responseMode,
-      currentOutputType,
-    );
+    // STEP 1: Determinar outputType baseado no responseMode do LangChain
+    const normalizedResponseMode = payload.response.responseMode === "undefined"
+      ? "text"
+      : payload.response.responseMode;
+
+    let finalOutputType = normalizedResponseMode || "text";
 
     logger.info("Output type determined", {
       ...logCtx,
       data: {
         ...logCtx.data,
-        original: currentOutputType,
         responseMode: payload.response.responseMode,
         final: finalOutputType,
       },
@@ -319,18 +281,19 @@ serve(async (req) => {
       }
     }
 
-    // STEP 3: Determinar splitMessage
-    const splitMessageType = determineSplitMessage(
-      payload.agent?.message_style,
-      payload.response.splitResponse || [],
-    );
+    // STEP 3: Determinar se deve enviar em partes
+    // Usa splitResponse do LangChain + message_style do agent
+    const shouldSplit = payload.agent?.message_style === "split" &&
+      Array.isArray(payload.response.splitResponse) &&
+      payload.response.splitResponse.length > 1;
 
-    logger.info("Split message type determined", {
+    logger.info("Split determination", {
       ...logCtx,
       data: {
         ...logCtx.data,
-        type: splitMessageType,
-        parts: payload.response.splitResponse?.length || 1,
+        shouldSplit,
+        messageStyle: payload.agent?.message_style,
+        splitParts: payload.response.splitResponse?.length || 1,
       },
     });
 
@@ -372,7 +335,7 @@ serve(async (req) => {
       integration.service === "uazapi"
     ) {
       // Remove '+' do início do número (BD tem formato +5511..., API precisa 5511...)
-      const cleanNumber = payload.contact.phone.replace(/^\+/, '');
+      const cleanNumber = payload.contact.phone.replace(/^\+/, "");
 
       fetch(`${integration.credentials.url}/message/presence`, {
         method: "POST",
@@ -387,7 +350,7 @@ serve(async (req) => {
       }).catch(() => {}); // Ignora erro
       logger.debug("Presence 'paused' sent", {
         ...logCtx,
-        data: { ...logCtx.data, number: cleanNumber }
+        data: { ...logCtx.data, number: cleanNumber },
       });
     }
 
@@ -395,13 +358,11 @@ serve(async (req) => {
     logger.info("Dispatching to send-message (fire-and-forget)", logCtx);
 
     let messagesToSend = 0;
+    const messageDelay = payload.agent?.message_delay ||
+      DEFAULT_MESSAGE_DELAY_MS;
 
     // Se for mensagem splitada
-    if (
-      splitMessageType === "split" &&
-      Array.isArray(payload.response.splitResponse) &&
-      payload.response.splitResponse.length > 1
-    ) {
+    if (shouldSplit && payload.response.splitResponse) {
       const validParts = payload.response.splitResponse.filter((part: string) =>
         part && part.trim().length > 0
       );
@@ -414,6 +375,7 @@ serve(async (req) => {
           ...logCtx.data,
           totalParts: validParts.length,
           splitGroupId,
+          messageDelay,
         },
       });
 
@@ -466,9 +428,7 @@ serve(async (req) => {
 
           // Delay entre mensagens (exceto na última)
           if (index < validParts.length - 1) {
-            await new Promise((resolve) =>
-              setTimeout(resolve, MESSAGE_SPLIT_DELAY_MS)
-            );
+            await new Promise((resolve) => setTimeout(resolve, messageDelay));
           }
         }
       })();
@@ -515,9 +475,10 @@ serve(async (req) => {
         success: true,
         message: "Message prepared and dispatched (fire-and-forget)",
         session_id: payload.session?.id,
-        split_mode: splitMessageType,
+        split_mode: shouldSplit ? "split" : "full",
         audio_generated: !!audioUrl,
         messages_dispatched: messagesToSend,
+        message_delay_ms: messageDelay,
         elapsed_ms: elapsed,
       }),
       {
