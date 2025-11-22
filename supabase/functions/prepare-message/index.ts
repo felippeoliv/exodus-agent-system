@@ -360,7 +360,32 @@ serve(async (req) => {
       },
     };
 
-    // STEP 5: Invocar send-message (fire-and-forget)
+    // STEP 5: Parar "escrevendo..." antes de enviar (fire-and-forget)
+    const { data: integration } = await supabase
+      .from("integrations")
+      .select("credentials, service")
+      .eq("id", payload.integration_id)
+      .single();
+
+    if (
+      integration?.credentials?.url && integration?.credentials?.token &&
+      integration.service === "uazapi"
+    ) {
+      fetch(`${integration.credentials.url}/message/presence`, {
+        method: "POST",
+        headers: {
+          "token": integration.credentials.token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone: payload.contact.phone,
+          presence: "paused",
+        }),
+      }).catch(() => {}); // Ignora erro
+      logger.debug("Presence 'paused' sent", logCtx);
+    }
+
+    // STEP 6: Invocar send-message (fire-and-forget)
     logger.info("Dispatching to send-message (fire-and-forget)", logCtx);
 
     let messagesToSend = 0;

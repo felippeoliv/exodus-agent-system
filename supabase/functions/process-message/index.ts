@@ -780,6 +780,25 @@ serve(async (req) => {
       },
     };
 
+    // ✅ Mostrar "escrevendo..." antes de processar (fire-and-forget)
+    if (
+      integration?.credentials?.url && integration?.credentials?.token &&
+      integration.service === "uazapi"
+    ) {
+      fetch(`${integration.credentials.url}/message/presence`, {
+        method: "POST",
+        headers: {
+          "token": integration.credentials.token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone: context.contact.phone,
+          presence: "composing",
+        }),
+      }).catch(() => {}); // Ignora erro
+      logger.debug("Presence 'composing' sent", logCtx);
+    }
+
     // Detecta se agent usa LangChain (brain_webhook_url vazio = usa langchain)
     const useLangChain = !context.agent.brain_webhook_url;
 
