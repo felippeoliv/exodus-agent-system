@@ -378,8 +378,9 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          phone: payload.contact.phone,
+          number: payload.contact.phone,
           presence: "paused",
+          delay: 300000, // 5 minutos (máximo permitido)
         }),
       }).catch(() => {}); // Ignora erro
       logger.debug("Presence 'paused' sent", logCtx);

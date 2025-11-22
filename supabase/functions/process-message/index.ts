@@ -792,8 +792,9 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          phone: context.contact.phone,
+          number: context.contact.phone,
           presence: "composing",
+          delay: 300000, // 5 minutos (máximo permitido)
         }),
       }).catch(() => {}); // Ignora erro
       logger.debug("Presence 'composing' sent", logCtx);
