@@ -448,6 +448,34 @@ serve(async (req) => {
       data: { threadId: payload.session.id },
     });
 
+    // ✅ Buscar credenciais da integração para mostrar "escrevendo..."
+    const { data: integration } = await supabase
+      .from("integrations")
+      .select("credentials, service")
+      .eq("id", payload.integration_id)
+      .single();
+
+    // ✅ Mostrar "escrevendo..." antes do agent pensar (fire-and-forget)
+    if (
+      integration?.credentials?.url && integration?.credentials?.token &&
+      integration.service === "uazapi"
+    ) {
+      fetch(`${integration.credentials.url}/message/presence`, {
+        method: "POST",
+        headers: {
+          "token": integration.credentials.token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone: payload.contact.phone,
+          presence: "composing",
+        }),
+      }).catch(() => {}); // Ignora erro
+      logger.debug("Presence 'composing' sent", {
+        sessionId: payload.session.id,
+      });
+    }
+
     const result = await agent.invoke(
       {
         messages: [{ role: "user", content: payload.message.text }],
@@ -456,6 +484,27 @@ serve(async (req) => {
     );
 
     const aiResponse = result.messages[result.messages.length - 1].content;
+
+    // ✅ Parar "escrevendo..." após agent terminar (fire-and-forget)
+    if (
+      integration?.credentials?.url && integration?.credentials?.token &&
+      integration.service === "uazapi"
+    ) {
+      fetch(`${integration.credentials.url}/message/presence`, {
+        method: "POST",
+        headers: {
+          "token": integration.credentials.token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone: payload.contact.phone,
+          presence: "paused",
+        }),
+      }).catch(() => {}); // Ignora erro
+      logger.debug("Presence 'paused' sent", {
+        sessionId: payload.session.id,
+      });
+    }
 
     logger.success("Agent execution complete", {
       sessionId: payload.session.id,

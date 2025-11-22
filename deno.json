@@ -3,7 +3,9 @@
     "lint": "deno lint supabase/functions/",
     "fmt": "deno fmt supabase/functions/",
     "fmt:check": "deno fmt --check supabase/functions/",
-    "test": "deno test --allow-all supabase/functions/"
+    "test": "deno test --allow-all supabase/functions/",
+    "test:prod": "deno run --allow-net --allow-env --allow-read --allow-run supabase/functions/_tests/run-tests.ts",
+    "test:prod:verbose": "deno run --allow-net --allow-env --allow-read --allow-run supabase/functions/_tests/run-tests.ts --verbose"
   },
   "imports": {
     "std/": "https://deno.land/std@0.168.0/",

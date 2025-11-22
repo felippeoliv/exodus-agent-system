@@ -31,7 +31,11 @@
       "Bash(git rm:*)",
       "mcp__github__get_commit",
       "Bash(gh run list:*)",
-      "Bash(git mv:*)"
+      "Bash(git mv:*)",
+      "mcp__github__get_me",
+      "mcp__github__list_pull_requests",
+      "mcp__github__pull_request_read",
+      "Bash(deno task test:prod:*)"
     ],
     "deny": [],
     "ask": []
