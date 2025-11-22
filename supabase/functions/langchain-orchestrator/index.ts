@@ -86,8 +86,6 @@ const TOOL_DEFINITIONS: Record<
   save_contact_data: {
     description: "Salva dados estruturados do contato (consulta, ticket, etc)",
     schema: z.object({
-      contact_id: z.string().describe("ID do contato"),
-      agent_id: z.string().describe("ID do agente"),
       data_type: z.string().describe(
         "Tipo de dado (consultation, ticket, etc)",
       ),
@@ -99,7 +97,6 @@ const TOOL_DEFINITIONS: Record<
   add_contact_tag: {
     description: "Adiciona uma tag ao contato",
     schema: z.object({
-      contact_id: z.string().describe("ID do contato"),
       tag_name: z.string().describe("Nome da tag"),
     }),
     endpoint: "/functions/v1/add-contact-tag",
@@ -108,34 +105,28 @@ const TOOL_DEFINITIONS: Record<
   update_deal: {
     description: "Atualiza informações do deal/oportunidade",
     schema: z.object({
-      deal_id: z.string().describe("ID do deal"),
       qualification_status: z.enum(["qualified", "unqualified", "pending"])
-        .optional()
+        .nullable()
         .describe("Status de qualificação"),
-      qualification_summary: z.string().optional().describe(
+      qualification_summary: z.string().nullable().describe(
         "Resumo da qualificação",
       ),
-      metadata: z.record(z.any()).optional().describe("Metadados adicionais"),
+      metadata: z.record(z.any()).nullable().describe("Metadados adicionais"),
     }),
     endpoint: "/functions/v1/update-deal",
   },
 
   end_session: {
     description: "Encerra a sessão de chat atual",
-    schema: z.object({
-      session_id: z.string().describe("ID da sessão"),
-    }),
+    schema: z.object({}),
     endpoint: "/functions/v1/end-session",
   },
 
   start_journey: {
     description: "Inicia uma journey (sequência automatizada) para o contato",
     schema: z.object({
-      contact_id: z.string().describe("ID do contato"),
       journey_id: z.string().describe("ID da journey a ser iniciada"),
-      agent_id: z.string().describe("ID do agente"),
-      business_id: z.string().describe("ID do negócio"),
-      scheduled_start_date: z.string().optional().describe(
+      scheduled_start_date: z.string().nullable().describe(
         "Data de início agendada (ISO timestamp) - opcional",
       ),
     }),
@@ -146,9 +137,11 @@ const TOOL_DEFINITIONS: Record<
     description: "Faz requisição HTTP externa genérica",
     schema: z.object({
       url: z.string().url().describe("URL de destino"),
-      method: z.enum(["GET", "POST", "PUT", "DELETE"]).default("GET"),
-      headers: z.record(z.string()).optional(),
-      body: z.any().optional(),
+      method: z.enum(["GET", "POST", "PUT", "DELETE"]).nullable().describe(
+        "Método HTTP (padrão: GET)",
+      ),
+      headers: z.record(z.string()).nullable().describe("Headers HTTP"),
+      body: z.any().nullable().describe("Body da requisição"),
     }),
     endpoint: "/functions/v1/http-request",
   },
@@ -292,6 +285,7 @@ function createTools(
     contactId: string;
     agentId: string;
     sessionId: string;
+    businessId: string;
     dealId?: string;
   },
 ) {
@@ -316,10 +310,11 @@ function createTools(
           // Injeta IDs do contexto automaticamente
           const payload = {
             ...input,
-            contact_id: input.contact_id || context.contactId,
-            agent_id: input.agent_id || context.agentId,
-            session_id: input.session_id || context.sessionId,
-            deal_id: input.deal_id || context.dealId,
+            contact_id: context.contactId,
+            agent_id: context.agentId,
+            session_id: context.sessionId,
+            business_id: context.businessId,
+            deal_id: context.dealId,
           };
 
           logger.info(`Calling tool: ${toolName}`, { data: { payload } });
@@ -426,6 +421,7 @@ serve(async (req) => {
         contactId: payload.contact.id,
         agentId: payload.agent.id,
         sessionId: payload.session.id,
+        businessId: payload.business_id,
         dealId: payload.deal?.id,
       },
     );
