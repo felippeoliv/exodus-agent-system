@@ -502,10 +502,9 @@ serve(async (req) => {
       businessId: context.contact.business_id,
       sessionId: context.session.id,
       contactPhone: context.contact.phone,
-      platform:
-        typeof context.platform === "string"
-          ? context.platform
-          : context.platform.service,
+      platform: typeof context.platform === "string"
+        ? context.platform
+        : context.platform.service,
     };
 
     logger.info("Processing message", {
@@ -646,14 +645,12 @@ serve(async (req) => {
       platform: context.platform.service,
       platform_message_id: context.messageId,
 
-      was_transcribed:
-        context.message.type === "audio" &&
+      was_transcribed: context.message.type === "audio" &&
         !!processedMessage &&
         !processedMessage.includes("não pôde"),
-      was_analyzed:
-        ["image", "video", "document", "sticker"].includes(
-          context.message.type,
-        ) &&
+      was_analyzed: ["image", "video", "document", "sticker"].includes(
+        context.message.type,
+      ) &&
         !!processedMessage &&
         !processedMessage.includes("não pôde"),
       audio_generated: false,

@@ -126,7 +126,8 @@ serve(async (req) => {
         newAgentId,
         newAgentName: newAgent.name,
         elapsed_ms: elapsed,
-        message: `Transferência concluída. A próxima mensagem do usuário será processada pelo agente "${newAgent.name}".`,
+        message:
+          `Transferência concluída. A próxima mensagem do usuário será processada pelo agente "${newAgent.name}".`,
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );

@@ -534,7 +534,8 @@ function createTools(
         });
         return JSON.stringify({
           success: false,
-          error: `Limite de ${MAX_MESSAGES_PER_TURN} mensagens por turno atingido`,
+          error:
+            `Limite de ${MAX_MESSAGES_PER_TURN} mensagens por turno atingido`,
         });
       }
 
@@ -588,9 +589,14 @@ function createTools(
     },
     {
       name: "send_message",
-      description: `Envia uma mensagem para o usuário no WhatsApp. Use esta tool para TODA comunicação com o usuário.
+      description:
+        `Envia uma mensagem para o usuário no WhatsApp. Use esta tool para TODA comunicação com o usuário.
 Você pode chamar múltiplas vezes para enviar mensagens em sequência (conversacional).
-Mensagens curtas (1-3 frases) são mais naturais.${ctx.agent.voice_enabled ? " Você pode usar type='audio' para enviar mensagens de voz." : ""}`,
+Mensagens curtas (1-3 frases) são mais naturais.${
+          ctx.agent.voice_enabled
+            ? " Você pode usar type='audio' para enviar mensagens de voz."
+            : ""
+        }`,
       schema: SEND_MESSAGE_SCHEMA,
     },
   );
