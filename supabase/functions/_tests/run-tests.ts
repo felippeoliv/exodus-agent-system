@@ -78,8 +78,9 @@ if (args.env) {
     }
 
     console.log(`✅ Loaded environment from ${args.env}\n`);
-  } catch (error) {
-    console.error(`❌ Error loading ${args.env}:`, error.message);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`❌ Error loading ${args.env}:`, message);
     console.error(`\nPlease create ${args.env} from .env.test.example\n`);
     Deno.exit(1);
   }
