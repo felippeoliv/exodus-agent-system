@@ -27,4 +27,5 @@ jobs:
         run: deno task lint
 
       - name: Run type check
-        run: deno check supabase/functions/**/*.ts
+        working-directory: supabase/functions
+        run: deno check **/*.ts
