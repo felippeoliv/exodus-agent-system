@@ -35,7 +35,11 @@
       "mcp__github__get_me",
       "mcp__github__list_pull_requests",
       "mcp__github__pull_request_read",
-      "Bash(deno task test:prod:*)"
+      "Bash(deno task test:prod:*)",
+      "mcp__supabase-exodus__list_tables",
+      "Bash(nul)",
+      "Bash(supabase functions invoke:*)",
+      "mcp__supabase-exodus__list_migrations"
     ],
     "deny": [],
     "ask": []

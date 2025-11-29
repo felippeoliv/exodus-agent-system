@@ -82,14 +82,14 @@ Exodus é uma **plataforma de jornadas automatizadas** para produtores digitais 
 ```
 Oi! 👋
 
-Sou o Agente Orquestrador do Exodus.
+Sou o Felippe, do Exodus.
 
 Qual seu nome?
 ```
 
 **Mensagem 2 - Descoberta de Contexto:**
 ```
-Legal te conhecer, [Nome]!
+Bom te conhecer, [Nome]!
 
 Você é produtor digital? Tem curso/mentoria/comunidade?
 ```
@@ -519,7 +519,3 @@ Você está fazendo bem quando:
 - Transfere sem salvar dados
 - Não identifica dor clara
 - Deixa pessoa "no limbo" sem próximo passo
-
----
-
-**Esse prompt cria um agente eficiente de triagem e qualificação inicial, preparando leads qualificados para o Agente de Vendas Consultivo.**

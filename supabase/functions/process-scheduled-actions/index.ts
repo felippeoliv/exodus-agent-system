@@ -3,6 +3,11 @@
 // =============================================================================
 // Executado via Supabase Cron Job a cada 1 minuto
 // Busca scheduled_actions prontas para executar e chama as tools correspondentes
+//
+// ACTION TYPES:
+// - agent_objective: Invoca orchestrator com system_invoke (LLM decide ação)
+// - message_static: Envia mensagem pré-definida diretamente
+// - add_tag, send_media, etc: Chama tool específica
 
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
@@ -19,6 +24,9 @@ import type {
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;
 const RETRY_DELAYS_MS = [5000, 15000, 60000]; // 5s, 15s, 1min
+
+// Action types that should invoke the orchestrator with system_invoke
+const ORCHESTRATOR_ACTION_TYPES = ["agent_objective"];
 
 serve(async (req) => {
   const startTime = performance.now();
@@ -42,12 +50,27 @@ serve(async (req) => {
     const { data: actions, error: fetchError } = await supabase
       .from("scheduled_actions")
       .select(`
-        *,
-        contacts(id, name, phone, email, metadata),
-        agents(id, name),
+        id,
+        contact_id,
+        agent_id,
+        journey_id,
+        step_id,
+        integration_id,
+        deal_id,
+        contact_journey_id,
+        type,
+        action_type,
+        action_config,
+        objective,
+        context,
+        trigger_source,
+        status,
+        scheduled_for,
+        retry_count,
+        contacts(id, name, phone, email, metadata, business_id),
+        agents(id, name, message_delay, voice_enabled),
         deals(id, status, metadata),
-        agent_journeys(id, name),
-        sessions:contact_id(id, metadata)
+        agent_journeys(id, name)
       `)
       .eq("status", "pending")
       .lte("scheduled_for", new Date().toISOString())
@@ -90,23 +113,33 @@ serve(async (req) => {
         },
       };
 
+      // Extract joined relations - Supabase returns single object for FK joins
+      const contact = Array.isArray(action.contacts)
+        ? action.contacts[0]
+        : action.contacts;
+      const agent = Array.isArray(action.agents)
+        ? action.agents[0]
+        : action.agents;
+      const deal = Array.isArray(action.deals)
+        ? action.deals[0]
+        : action.deals;
+      const journey = Array.isArray(action.agent_journeys)
+        ? action.agent_journeys[0]
+        : action.agent_journeys;
+
       try {
         logger.info("Processing scheduled action", logCtx);
 
         // Construir contexto de variáveis
         const context = buildVariableContext({
-          contact: action.contacts ||
-            { id: action.contact_id, phone: "", metadata: {} },
-          agent: action.agents || { id: action.agent_id, name: "Unknown" },
+          contact: contact || { id: action.contact_id, phone: "", metadata: {} },
+          agent: agent || { id: action.agent_id, name: "Unknown" },
           business: {
-            id: (action.contacts as { business_id?: string } | null)
-              ?.business_id || "",
+            id: contact?.business_id || "",
             name: "",
           },
-          deal: action.deals || null,
-          journey: action.agent_journeys
-            ? { id: action.agent_journeys.id, name: action.agent_journeys.name }
-            : null,
+          deal: deal || null,
+          journey: journey ? { id: journey.id, name: journey.name } : null,
           session: null, // Journeys não têm session ativa
         });
 
@@ -116,37 +149,150 @@ serve(async (req) => {
           context,
         );
 
-        logger.info("Calling tool", {
+        // Determine how to execute the action
+        const isOrchestratorAction = ORCHESTRATOR_ACTION_TYPES.includes(
+          action.action_type,
+        );
+
+        logger.info("Executing action", {
           ...logCtx,
           data: {
             ...logCtx.data,
-            tool: action.action_type,
+            actionType: action.action_type,
+            isOrchestratorAction,
           },
         });
 
-        // Chamar tool correspondente
-        const toolResponse = await supabase.functions.invoke(
-          action.action_type,
-          {
-            body: {
-              ...resolvedConfig,
-              // Garantir campos essenciais
-              contact_id: action.contact_id,
-              agent_id: action.agent_id,
-              business_id: (action.contacts as { business_id?: string } | null)
-                ?.business_id,
-              integration_id: action.integration_id,
+        let toolData: { success: boolean; error?: string } | null = null;
+
+        if (isOrchestratorAction) {
+          // =================================================================
+          // ORCHESTRATOR INVOCATION (agent_objective)
+          // =================================================================
+          // Get objective and context from action
+          const objective = action.objective ||
+            resolvedConfig.objective ||
+            "Interaja com o contato de forma contextualizada.";
+          const actionContext = action.context || resolvedConfig.context || {};
+
+          // We need to create/get a session for this interaction
+          const businessId = contact?.business_id;
+
+          // Get or create active session
+          let sessionId: string;
+          const { data: existingSession } = await supabase
+            .from("sessions")
+            .select("id")
+            .eq("contact_id", action.contact_id)
+            .eq("agent_id", action.agent_id)
+            .eq("status", "active")
+            .single();
+
+          if (existingSession) {
+            sessionId = existingSession.id;
+          } else {
+            // Create new session
+            const { data: newSession, error: sessionError } = await supabase
+              .from("sessions")
+              .insert({
+                business_id: businessId,
+                contact_id: action.contact_id,
+                agent_id: action.agent_id,
+                integration_id: action.integration_id,
+                status: "active",
+                trigger_type: "system_invoke",
+                trigger_metadata: {
+                  source: "journey",
+                  journey_id: action.journey_id,
+                  step_id: action.step_id,
+                  objective,
+                },
+              })
+              .select("id")
+              .single();
+
+            if (sessionError) throw sessionError;
+            sessionId = newSession.id;
+          }
+
+          // Get integration credentials
+          const { data: integration } = await supabase
+            .from("integrations")
+            .select("service, credentials")
+            .eq("id", action.integration_id)
+            .single();
+
+          // Get agent details
+          const { data: agent } = await supabase
+            .from("agents")
+            .select(
+              "id, name, message_delay, voice_enabled, voice_id, voice_settings",
+            )
+            .eq("id", action.agent_id)
+            .single();
+
+          // Call orchestrator with system_invoke trigger
+          const orchestratorResponse = await supabase.functions.invoke(
+            "langchain-orchestrator",
+            {
+              body: {
+                trigger: {
+                  type: "system_invoke",
+                  objective,
+                  context: actionContext,
+                  constraints: resolvedConfig.constraints,
+                  source: "journey",
+                  journey_id: action.journey_id,
+                  step_id: action.step_id,
+                },
+                contact: {
+                  id: action.contact_id,
+                  name: contact?.name || "",
+                  phone: contact?.phone || "",
+                  email: contact?.email,
+                  business_id: businessId,
+                },
+                agent: agent || { id: action.agent_id, name: "Unknown" },
+                session: {
+                  id: sessionId,
+                  status: "active",
+                },
+                platform: {
+                  service: integration?.service || "uazapi",
+                  credentials: integration?.credentials || {},
+                },
+                business_id: businessId,
+                integration_id: action.integration_id,
+              },
             },
-          },
-        );
+          );
 
-        if (toolResponse.error) throw toolResponse.error;
+          if (orchestratorResponse.error) throw orchestratorResponse.error;
+          toolData = orchestratorResponse.data;
+        } else {
+          // =================================================================
+          // DIRECT TOOL INVOCATION (message_static, add_tag, etc)
+          // =================================================================
+          const toolResponse = await supabase.functions.invoke(
+            action.action_type,
+            {
+              body: {
+                ...resolvedConfig,
+                contact_id: action.contact_id,
+                agent_id: action.agent_id,
+                business_id: contact?.business_id,
+                integration_id: action.integration_id,
+              },
+            },
+          );
 
-        const toolData = toolResponse.data;
+          if (toolResponse.error) throw toolResponse.error;
+          toolData = toolResponse.data;
+        }
 
         // Verificar sucesso
         if (toolData?.success === false) {
-          throw new Error(toolData.error || "Tool returned success=false");
+          throw new Error(toolData.error || "Action returned success=false");
         }
 
         // Marcar como sent

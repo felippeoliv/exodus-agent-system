@@ -4,6 +4,10 @@
 // Carrega configuração do banco (tabela prompts) e executa LangChain agent
 // com tools universais incluindo send_message para envio direto de mensagens.
 // O agent controla QUANDO e O QUE enviar, tornando conversas mais naturais.
+//
+// TRIGGER TYPES:
+// - user_message: Mensagem do usuário (reativo)
+// - system_invoke: Ação proativa do sistema (jornada, webhook, API)
 
 // deno-lint-ignore-file no-import-prefix no-explicit-any
 
@@ -25,8 +29,70 @@ import { saveToChatHistory } from "../_shared/chat-history.ts";
 // TYPES
 // =============================================================================
 
+/** Tipos de trigger suportados */
+type TriggerType = "user_message" | "system_invoke";
+
+/** Informação de trigger para invocação do agent */
+interface TriggerInfo {
+  type: TriggerType;
+  /** Para user_message: a mensagem do usuário */
+  message?: {
+    type: "audio" | "text" | "image";
+    text: string;
+    url?: string;
+  };
+  /** Para system_invoke: objetivo que o agent deve cumprir */
+  objective?: string;
+  /** Contexto adicional injetado no agent */
+  context?: Record<string, any>;
+  /** Restrições para a execução */
+  constraints?: string[];
+  /** Origem da invocação (journey, api, webhook, etc) */
+  source?: string;
+  /** ID da jornada (se aplicável) */
+  journey_id?: string;
+  /** ID do step da jornada (se aplicável) */
+  step_id?: string;
+}
+
+/** Contexto do contato carregado do banco */
+interface ContactContext {
+  contact: {
+    id: string;
+    name: string | null;
+    phone: string;
+    email: string | null;
+    status: string;
+    metadata: Record<string, any>;
+    created_at: string;
+  };
+  tags: string[];
+  contact_data: Array<{
+    data_type: string;
+    data: Record<string, any>;
+    created_at: string;
+  }>;
+  deal?: {
+    id: string;
+    status: string;
+    stage_name: string;
+    pipeline_name: string;
+    qualification_status: string;
+    qualification_summary: string | null;
+  };
+  recent_messages: Array<{
+    direction: string;
+    content: string;
+    created_at: string;
+  }>;
+  summary?: string;
+}
+
 interface OrchestratorRequest {
-  message: {
+  /** Trigger info (novo formato preferido) */
+  trigger?: TriggerInfo;
+  /** @deprecated Use trigger.message instead */
+  message?: {
     type: "audio" | "text" | "image";
     text: string;
     url?: string;
@@ -425,6 +491,17 @@ const REMOTE_TOOL_DEFINITIONS: Record<
     endpoint: "/functions/v1/start-journey",
   },
 
+  "get-contact-context": {
+    description:
+      "Consulta informações detalhadas do contato: histórico de dados salvos, mensagens recentes, tags e deal. Use quando precisar de mais detalhes além do contexto básico injetado.",
+    schema: z.object({
+      include_history: z.boolean().nullable().describe(
+        "Incluir histórico de mensagens (padrão: true)",
+      ),
+    }),
+    endpoint: "/functions/v1/get-contact-context",
+  },
+
   http_request: {
     description: "Faz requisição HTTP externa genérica",
     schema: z.object({
@@ -471,6 +548,216 @@ async function loadAgentConfig(
   }
 
   return data as PromptConfig;
+}
+
+// =============================================================================
+// CONTACT CONTEXT LOADER
+// =============================================================================
+
+async function loadContactContext(
+  contactId: string,
+  agentId: string,
+  includeHistory = true,
+): Promise<ContactContext | null> {
+  try {
+    // 1. Load contact with tags
+    const { data: contact, error: contactError } = await supabase
+      .from("contacts")
+      .select(`
+        id, name, phone, email, status, metadata, created_at,
+        contact_tags(tag:tags(name))
+      `)
+      .eq("id", contactId)
+      .single();
+
+    if (contactError || !contact) {
+      logger.warn("Contact not found", { data: { contactId } });
+      return null;
+    }
+
+    // Extract tag names
+    const tags = (contact.contact_tags || [])
+      .map((ct: any) => ct.tag?.name)
+      .filter(Boolean);
+
+    // 2. Load recent contact_data (last 5)
+    const { data: contactData } = await supabase
+      .from("contact_data")
+      .select("data_type, data, created_at")
+      .eq("contact_id", contactId)
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    // 3. Load open deal (if agent uses CRM)
+    let deal: ContactContext["deal"] | undefined;
+    const { data: agentPipeline } = await supabase
+      .from("agent_pipelines")
+      .select("pipeline_id")
+      .eq("agent_id", agentId)
+      .eq("is_active", true)
+      .limit(1)
+      .single();
+
+    if (agentPipeline) {
+      const { data: openDeal } = await supabase
+        .from("deals")
+        .select(`
+          id, status, qualification_status, qualification_summary,
+          stage:stages(name),
+          pipeline:pipelines(name)
+        `)
+        .eq("contact_id", contactId)
+        .eq("agent_id", agentId)
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      if (openDeal) {
+        deal = {
+          id: openDeal.id,
+          status: openDeal.status,
+          stage_name: (openDeal.stage as any)?.name || "",
+          pipeline_name: (openDeal.pipeline as any)?.name || "",
+          qualification_status: openDeal.qualification_status,
+          qualification_summary: openDeal.qualification_summary,
+        };
+      }
+    }
+
+    // 4. Load recent messages (last 10)
+    let recentMessages: ContactContext["recent_messages"] = [];
+    if (includeHistory) {
+      const { data: messages } = await supabase
+        .from("messages")
+        .select("direction, content, created_at")
+        .eq("contact_id", contactId)
+        .eq("agent_id", agentId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      recentMessages = (messages || []).reverse();
+    }
+
+    const result: ContactContext = {
+      contact: {
+        id: contact.id,
+        name: contact.name,
+        phone: contact.phone,
+        email: contact.email,
+        status: contact.status,
+        metadata: contact.metadata || {},
+        created_at: contact.created_at,
+      },
+      tags,
+      contact_data: contactData || [],
+      deal,
+      recent_messages: recentMessages,
+    };
+
+    logger.debug("Contact context loaded", {
+      data: {
+        contactId,
+        hasName: !!contact.name,
+        tagsCount: tags.length,
+        dataCount: contactData?.length || 0,
+        hasDeal: !!deal,
+        messagesCount: recentMessages.length,
+      },
+    });
+
+    return result;
+  } catch (error) {
+    logger.error("Failed to load contact context", {
+      error: error instanceof Error ? error.message : String(error),
+      data: { contactId },
+    });
+    return null;
+  }
+}
+
+// =============================================================================
+// CONTEXT INJECTION BUILDER
+// =============================================================================
+
+function buildContextInjection(
+  contactContext: ContactContext | null,
+  trigger: TriggerInfo,
+): string {
+  const sections: string[] = [];
+
+  // 1. Contact info (always inject if available)
+  if (contactContext) {
+    const { contact, tags, contact_data, deal } = contactContext;
+
+    let contactSection = `## CONTEXTO DO CONTATO\n\n`;
+    contactSection += `- **Nome**: ${contact.name || "Não informado"}\n`;
+    contactSection += `- **Telefone**: ${contact.phone}\n`;
+    if (contact.email) contactSection += `- **Email**: ${contact.email}\n`;
+    contactSection += `- **Status**: ${contact.status}\n`;
+    contactSection += `- **Cliente desde**: ${new Date(contact.created_at).toLocaleDateString("pt-BR")}\n`;
+
+    if (tags.length > 0) {
+      contactSection += `- **Tags**: ${tags.join(", ")}\n`;
+    }
+
+    // Add recent contact_data summary
+    if (contact_data.length > 0) {
+      contactSection += `\n### Dados recentes:\n`;
+      for (const data of contact_data.slice(0, 3)) {
+        const summary = JSON.stringify(data.data).slice(0, 200);
+        contactSection += `- [${data.data_type}] ${summary}${summary.length >= 200 ? "..." : ""}\n`;
+      }
+    }
+
+    // Add deal info if exists
+    if (deal) {
+      contactSection += `\n### Oportunidade (Deal):\n`;
+      contactSection += `- **Pipeline**: ${deal.pipeline_name}\n`;
+      contactSection += `- **Etapa**: ${deal.stage_name}\n`;
+      contactSection += `- **Status**: ${deal.status}\n`;
+      contactSection += `- **Qualificação**: ${deal.qualification_status}\n`;
+      if (deal.qualification_summary) {
+        contactSection += `- **Resumo**: ${deal.qualification_summary}\n`;
+      }
+    }
+
+    sections.push(contactSection);
+  }
+
+  // 2. Trigger-specific context
+  if (trigger.type === "system_invoke") {
+    let objectiveSection = `## OBJETIVO DESTA INTERAÇÃO\n\n`;
+
+    if (trigger.objective) {
+      objectiveSection += `**Objetivo**: ${trigger.objective}\n\n`;
+    }
+
+    if (trigger.context && Object.keys(trigger.context).length > 0) {
+      objectiveSection += `**Contexto adicional**:\n`;
+      for (const [key, value] of Object.entries(trigger.context)) {
+        objectiveSection += `- ${key}: ${JSON.stringify(value)}\n`;
+      }
+      objectiveSection += "\n";
+    }
+
+    if (trigger.constraints && trigger.constraints.length > 0) {
+      objectiveSection += `**Restrições**:\n`;
+      for (const constraint of trigger.constraints) {
+        objectiveSection += `- ${constraint}\n`;
+      }
+      objectiveSection += "\n";
+    }
+
+    if (trigger.source) {
+      objectiveSection += `*Origem: ${trigger.source}*\n`;
+    }
+
+    sections.push(objectiveSection);
+  }
+
+  return sections.join("\n");
 }
 
 function createLLM(config: PromptConfig): BaseChatModel {
@@ -691,16 +978,37 @@ serve(async (req) => {
 
     const payload: OrchestratorRequest = await req.json();
 
+    // ==========================================================================
+    // NORMALIZE TRIGGER (backward compatibility + new format)
+    // ==========================================================================
+    const trigger: TriggerInfo = payload.trigger || {
+      type: "user_message" as TriggerType,
+      message: payload.message,
+    };
+
+    // Validate trigger
+    if (trigger.type === "user_message" && !trigger.message?.text) {
+      throw new Error("user_message trigger requires message.text");
+    }
+    if (trigger.type === "system_invoke" && !trigger.objective) {
+      throw new Error("system_invoke trigger requires objective");
+    }
+
     logger.info("LangChain orchestrator invoked", {
       agentId: payload.agent.id,
       sessionId: payload.session.id,
       data: {
         contactId: payload.contact.id,
-        messageType: payload.message.type,
+        triggerType: trigger.type,
+        triggerSource: trigger.source,
+        hasObjective: !!trigger.objective,
+        messageType: trigger.message?.type,
       },
     });
 
-    // 1. Load agent config from prompts table
+    // ==========================================================================
+    // 1. LOAD AGENT CONFIG
+    // ==========================================================================
     const config = await loadAgentConfig(payload.agent.id);
     if (!config) {
       throw new Error(`No active config found for agent ${payload.agent.id}`);
@@ -718,7 +1026,18 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // 2. Create execution context (compartilhado entre tools)
+    // ==========================================================================
+    // 2. LOAD CONTACT CONTEXT (NEW!)
+    // ==========================================================================
+    const contactContext = await loadContactContext(
+      payload.contact.id,
+      payload.agent.id,
+      trigger.type === "system_invoke", // Load history only for proactive triggers
+    );
+
+    // ==========================================================================
+    // 3. CREATE EXECUTION CONTEXT
+    // ==========================================================================
     ctx = {
       contactId: payload.contact.id,
       contactPhone: payload.contact.phone,
@@ -726,7 +1045,7 @@ serve(async (req) => {
       sessionId: payload.session.id,
       businessId: payload.business_id,
       integrationId: payload.integration_id,
-      dealId: payload.deal?.id,
+      dealId: payload.deal?.id || contactContext?.deal?.id,
       platform: payload.platform,
       agent: payload.agent,
       allIntegrations: payload.allIntegrations,
@@ -734,10 +1053,14 @@ serve(async (req) => {
       isTyping: false,
     };
 
-    // 3. Create LLM
+    // ==========================================================================
+    // 4. CREATE LLM
+    // ==========================================================================
     const llm = createLLM(config);
 
-    // 4. Create Checkpointer (Memory)
+    // ==========================================================================
+    // 5. CREATE CHECKPOINTER (MEMORY)
+    // ==========================================================================
     const checkpointer = PostgresSaver.fromConnString(
       Deno.env.get("POSTGRES_CONNECTION_STRING")!,
     );
@@ -748,7 +1071,9 @@ serve(async (req) => {
       // Ignora erro se tabelas já existirem
     }
 
-    // 5. Create Tools (inclui send_message automaticamente)
+    // ==========================================================================
+    // 6. CREATE TOOLS
+    // ==========================================================================
     const tools = createTools(
       config.enabled_tools,
       supabaseUrl,
@@ -756,12 +1081,19 @@ serve(async (req) => {
       ctx,
     );
 
-    // 6. Build system prompt para tool-based messaging
+    // ==========================================================================
+    // 7. BUILD SYSTEM PROMPT WITH CONTEXT INJECTION
+    // ==========================================================================
     const voiceInstructions = payload.agent.voice_enabled
       ? `\n- Você pode enviar mensagens de voz usando type="audio" no send_message`
       : "";
 
+    // Build context injection based on contact data and trigger
+    const contextInjection = buildContextInjection(contactContext, trigger);
+
     const systemPrompt = `${config.content}
+
+${contextInjection}
 
 ## REGRAS DE COMUNICAÇÃO
 
@@ -779,7 +1111,9 @@ Exemplos de uso natural:
 - Ao explicar algo: send_message("Entendi sua dúvida...") + send_message("Funciona assim...")
 - Ao finalizar: send_message("Perfeito!") + send_message("Qualquer coisa, estou por aqui.")`;
 
-    // 7. Create Agent
+    // ==========================================================================
+    // 8. CREATE AGENT
+    // ==========================================================================
     const agent = createReactAgent({
       llm,
       tools,
@@ -793,23 +1127,47 @@ Exemplos de uso natural:
       },
     };
 
-    // 8. Set typing indicator BEFORE invoking agent
+    // ==========================================================================
+    // 9. SET TYPING INDICATOR
+    // ==========================================================================
     await setTypingIndicator(ctx, "composing");
+
+    // ==========================================================================
+    // 10. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
+    // ==========================================================================
+    let inputContent: string;
+
+    if (trigger.type === "user_message") {
+      // User sent a message - use their text
+      inputContent = trigger.message!.text;
+    } else {
+      // System invoke - create instruction from objective
+      inputContent = `[SISTEMA] Você foi invocado proativamente para realizar a seguinte tarefa:\n\n${trigger.objective}\n\nInicie a interação com o contato de forma natural e contextualizada.`;
+    }
 
     logger.info("Invoking agent", {
       sessionId: payload.session.id,
-      data: { threadId: payload.session.id },
+      data: {
+        threadId: payload.session.id,
+        triggerType: trigger.type,
+        inputLength: inputContent.length,
+        hasContextInjection: contextInjection.length > 0,
+      },
     });
 
-    // 9. Invoke Agent
+    // ==========================================================================
+    // 11. INVOKE AGENT
+    // ==========================================================================
     const result = await agent.invoke(
       {
-        messages: [{ role: "user", content: payload.message.text }],
+        messages: [{ role: "user", content: inputContent }],
       },
       agentConfig,
     );
 
-    // 10. Stop typing indicator AFTER agent finishes
+    // ==========================================================================
+    // 12. STOP TYPING INDICATOR
+    // ==========================================================================
     await setTypingIndicator(ctx, "paused");
 
     const elapsed = Math.round(performance.now() - start);
@@ -822,6 +1180,7 @@ Exemplos de uso natural:
       data: {
         messagesSent,
         durationMs: elapsed,
+        triggerType: trigger.type,
         toolCalls: result.messages.filter((m: any) => m.tool_calls?.length > 0)
           .length,
       },
@@ -831,6 +1190,7 @@ Exemplos de uso natural:
     if (messagesSent === 0) {
       logger.warn("Agent completed without sending any messages", {
         sessionId: payload.session.id,
+        data: { triggerType: trigger.type },
       });
     }
 
@@ -840,6 +1200,7 @@ Exemplos de uso natural:
         elapsed_ms: elapsed,
         messages_sent: messagesSent,
         session_id: payload.session.id,
+        trigger_type: trigger.type,
       }),
       {
         status: 200,

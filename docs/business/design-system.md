@@ -111,7 +111,7 @@ letter-spacing: 0.05em (wider)
   padding: 0.75rem 2rem (md: 2rem);
   background: #FFFFFF;
   color: #111111;
-  border-radius: 0.125rem (rounded-sm);
+  border-radius: 0.75rem (rounded-md);
   letter-spacing: 0.05em;
   font-weight: 300 (light);
   transition: all 300ms;
@@ -129,7 +129,7 @@ letter-spacing: 0.05em (wider)
   border: 1px solid #FFFFFF;
   color: #FFFFFF;
   background: transparent;
-  border-radius: 0.125rem (rounded-sm);
+  border-radius: 0.75rem (rounded-md);
   letter-spacing: 0.05em;
   font-weight: 300 (light);
   transition: all 300ms;
@@ -147,7 +147,7 @@ letter-spacing: 0.05em (wider)
 .tech-card {
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(17, 17, 17, 0.3);
-  border-radius: 0.125rem (rounded-sm);
+  border-radius: 1rem (rounded-lg);
   padding: 0.75rem md:1rem;
   transition: all 300ms;
 }
@@ -163,7 +163,7 @@ letter-spacing: 0.05em (wider)
 .hacker-terminal {
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(17, 17, 17, 0.5);
-  border-radius: 0.125rem (rounded-sm);
+  border-radius: 1rem (rounded-lg);
   padding: 1rem md:1.5rem;
 }
 ```
@@ -322,12 +322,13 @@ container {
 
 ### Border Radius
 ```css
---radius: 0.3rem;
+--radius: 1rem;
 
 /* Variações */
-rounded-lg: var(--radius) = 0.3rem
-rounded-md: calc(var(--radius) - 2px) = 0.1rem
-rounded-sm: calc(var(--radius) - 4px) = 0.05rem
+rounded-xl: 1.5rem (24px)
+rounded-lg: var(--radius) = 1rem (16px)
+rounded-md: 0.75rem (12px)
+rounded-sm: 0.5rem (8px)
 ```
 
 ### Grid Systems
