@@ -1,333 +1,329 @@
 # Arquitetura do Exodus Agent System
 
-## 📋 Visão Geral
+## Visao Geral
 
-O Exodus é um sistema completo de agentes de IA para WhatsApp, focado em automação conversacional humanizada. O projeto está estruturado como um monorepo que comporta múltiplos subsistemas integrados.
+O Exodus e um sistema de agentes de IA para WhatsApp, construido com Supabase Edge Functions e LangChain. O sistema processa mensagens de multiplas plataformas WhatsApp, executa agentes inteligentes com tools, e gerencia automacoes via journeys.
 
-## 🏗️ Estrutura do Monorepo
+**Status:** Producao
+**Brain:** LangChain (migracao de n8n concluida em Jan/2025)
+**Runtime:** Deno 2.x (Supabase Edge Functions)
+**Database:** PostgreSQL 17 (Supabase)
+
+## Estrutura do Monorepo
 
 ```
 exodus-agent-system/
-├── .github/                      # GitHub Actions & CI/CD
+├── .github/
 │   └── workflows/
-│       ├── lint.yml             # Lint & format check
-│       └── deploy-functions.yml # Deploy automático
-├── supabase/                    # Backend & Edge Functions
-│   ├── functions/               # Supabase Edge Functions
-│   ├── migrations/              # Database migrations
-│   ├── config.toml              # Configuração local
-│   └── DATABASE_SCHEMA.sql      # Schema completo
-├── frontend/                    # Dashboard Web (futuro)
-│   └── README.md
-├── agents/                      # Sistema de agents standalone (futuro)
-│   └── README.md
-├── docs/                        # Documentação adicional
-├── deno.json                    # Config global Deno
-├── .gitignore
-├── README.md
-├── SETUP.md
-└── ARCHITECTURE.md
+│       └── lint.yml              # CI: Deno lint/format
+├── supabase/
+│   ├── functions/                # Edge Functions (core)
+│   │   ├── _shared/              # Codigo compartilhado
+│   │   │   ├── types/            # TypeScript types
+│   │   │   ├── logger.ts         # Logger com PII masking
+│   │   │   ├── supabase.ts       # Cliente Supabase
+│   │   │   ├── journey-helper.ts # Helpers para journeys
+│   │   │   ├── crm-helper.ts     # Helpers para deals/pipelines
+│   │   │   ├── tags-helper.ts    # Helpers para tags
+│   │   │   └── chat-history.ts   # Helpers para historico
+│   │   ├── _tests/               # Testes
+│   │   ├── receive-message/      # Webhook receiver
+│   │   ├── process-message/      # Buffer + processamento
+│   │   ├── langchain-orchestrator/ # Brain LangChain
+│   │   ├── prepare-message/      # TTS + preparacao
+│   │   ├── send-message/         # Envio WhatsApp
+│   │   ├── start-journey/        # Inicia journey
+│   │   ├── cancel-journey/       # Cancela journey
+│   │   ├── process-scheduled-actions/ # Motor de journeys
+│   │   ├── activate-scheduled-journeys/
+│   │   ├── add-contact-tag/      # Tool: adiciona tag
+│   │   ├── save-contact-data/    # Tool: salva dados
+│   │   ├── get-contact-context/  # Tool: obtem contexto
+│   │   ├── update-deal/          # Tool: atualiza deal
+│   │   ├── http-request/         # Tool: HTTP generico
+│   │   ├── end-session/          # Tool: encerra sessao
+│   │   ├── transfer-agent/       # Transfere atendimento
+│   │   ├── web-scraping/         # Tool: web scraping
+│   │   ├── deno.json
+│   │   └── deno.lock
+│   └── migrations/               # Database migrations
+├── worker-server/                # Worker Node.js para scraping
+├── test-interface/               # Interface React de teste
+├── docs/                         # Documentacao
+├── .env.example                  # Variaveis de ambiente
+├── deno.json                     # Config Deno global
+└── README.md
 ```
 
-## 🔄 Arquitetura Atual
-
-### Fluxo de Mensagens
+## Fluxo de Mensagens
 
 ```
-┌─────────┐     ┌──────────────────┐     ┌────────────────┐     ┌──────┐
-│WhatsApp │────▶│ receive-message  │────▶│ process-message│────▶│ n8n  │
-└─────────┘     └──────────────────┘     └────────────────┘     └──────┘
-                                                                     │
-                                                                     ▼
-┌─────────┐     ┌──────────────────┐     ┌────────────────┐     ┌──────┐
-│WhatsApp │◀────│  send-message    │◀────│ prepare-message│◀────│ n8n  │
-└─────────┘     └──────────────────┘     └────────────────┘     └──────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                     PLATAFORMAS WHATSAPP                         │
+│          UAZApi  |  Z-API  |  Evolution API                      │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      receive-message                             │
+│  1. Detecta plataforma via headers/payload                       │
+│  2. Normaliza payload para formato padrao                        │
+│  3. Cria/busca contato                                           │
+│  4. Detecta agente (keywords ou "any")                           │
+│  5. Cria/atualiza sessao                                         │
+│  6. Invoca process-message (async)                               │
+│  7. Retorna 200 imediatamente                                    │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      process-message                             │
+│  1. Buffer inteligente (Upstash Redis)                           │
+│  2. Download de midia (audio/imagem/video)                       │
+│  3. Transcricao de audio (OpenAI Whisper)                        │
+│  4. Analise de imagem/video (GPT Vision / Gemini)                │
+│  5. Envia para brain (langchain-orchestrator)                    │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                   langchain-orchestrator                         │
+│  1. Carrega config do agent (tabela `prompts`)                   │
+│  2. Cria LLM (OpenAI/Groq/Anthropic/Google)                      │
+│  3. Carrega tools habilitadas                                    │
+│  4. Executa ReAct Agent                                          │
+│  5. Salva resposta na memoria (PostgreSQL)                       │
+│  6. Retorna resposta para prepare-message                        │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      prepare-message                             │
+│  1. Determina tipo de output (texto/audio)                       │
+│  2. Gera audio TTS se necessario (ElevenLabs)                    │
+│  3. Upload para Cloudinary                                       │
+│  4. Split de mensagens longas                                    │
+│  5. Invoca send-message (fire-and-forget)                        │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                       send-message                               │
+│  1. Envia para plataforma correta                                │
+│  2. Salva mensagem outgoing no banco                             │
+│  3. Salva na memoria do agent                                    │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                     PLATAFORMAS WHATSAPP                         │
+│          UAZApi  |  Z-API  |  Evolution API                      │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-### Edge Functions (Supabase)
+## Sistema de Journeys
 
-#### 1. **receive-message**
+Journeys sao automacoes que executam acoes agendadas para contatos.
 
-- **Responsabilidade**: Webhook receiver para plataformas WhatsApp
-- **Plataformas suportadas**: UAZApi, Z-API, Evolution API
-- **Fluxo**:
-  1. Detecta plataforma via headers/payload
-  2. Normaliza payload para formato padrão
-  3. Cria/busca contato no CRM
-  4. Detecta agente responsável (via keywords ou "any")
-  5. Cria/atualiza sessão de chat
-  6. Invoca `process-message` assincronamente
-  7. Retorna 200 imediatamente
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      start-journey                               │
+│  Inicia contato em uma journey, cria scheduled_actions           │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    scheduled_actions                             │
+│  Tabela com acoes agendadas (send_message, webhook, etc)         │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼ (Cron Job - 1 minuto)
+┌─────────────────────────────────────────────────────────────────┐
+│                 process-scheduled-actions                        │
+│  1. Busca acoes pendentes (scheduled_for <= now)                 │
+│  2. Resolve variaveis ({{contact.name}}, {{env.X}})              │
+│  3. Executa acao (send_message, webhook, add_tag, etc)           │
+│  4. Retry logic se falhar                                        │
+│  5. Avanca para proximo step da journey                          │
+└─────────────────────────────────────────────────────────────────┘
+```
 
-#### 2. **process-message**
+## Tools Universais
 
-- **Responsabilidade**: Buffer logic e processamento de mídia
-- **Features**:
-  - Buffer inteligente com Redis (Upstash)
-  - Download de mídia (áudio, imagem, vídeo, docs)
-  - Transcrição de áudio (OpenAI Whisper)
-  - Análise de imagem/vídeo (GPT-4o Vision / Gemini 2.0)
-  - Envia mensagem consolidada para o brain (n8n)
+Tools sao Edge Functions que o agent pode chamar durante a execucao.
 
-#### 3. **prepare-message**
+| Tool | Tabela | Descricao |
+|------|--------|-----------|
+| `save-contact-data` | contact_data | Salva dados estruturados do contato |
+| `add-contact-tag` | contact_tags | Adiciona tag ao contato |
+| `update-deal` | deals | Atualiza deal no pipeline |
+| `end-session` | sessions | Encerra sessao de chat |
+| `get-contact-context` | (multiplas) | Obtem contexto completo |
+| `start-journey` | contact_journeys | Inicia contato em journey |
+| `cancel-journey` | contact_journeys | Cancela journey |
+| `http-request` | - | Requisicao HTTP externa |
+| `web-scraping` | - | Scraping de paginas web |
 
-- **Responsabilidade**: Preparação de respostas do brain
-- **Features**:
-  - Geração de áudio TTS (ElevenLabs)
-  - Upload de mídia (Cloudinary)
-  - Split de mensagens longas
-  - Fire-and-forget para `send-message`
-
-#### 4. **send-message**
-
-- **Responsabilidade**: Envio de mensagens para WhatsApp
-- **Suporta**: Texto, imagem, áudio, vídeo, documentos
-- **Plataformas**: UAZApi, Z-API, Evolution API
-
-#### 5. **transfer-agent**
-
-- **Responsabilidade**: Transferência de atendimento entre agentes
-- **Fluxo**:
-  1. Atualiza `sessions.agent_id`
-  2. Registra em `chat_assignments`
-  3. Invoca webhook do novo agente (n8n)
-
-#### 6. **process-scheduled-actions**
-
-- **Responsabilidade**: Motor do sistema de journeys
-- **Execução**: Cron job (1 minuto)
-- **Features**:
-  - Processa ações agendadas (envio de mensagens, webhooks, etc)
-  - Retry logic automático
-  - Resolução de variáveis dinâmicas (`{{contact.name}}`, etc)
-  - Avança steps em journeys
-
-#### 7. **Tools** (Functions auxiliares)
-
-Localizadas em `supabase/functions/tools/`:
-
-- `add-contact-tag`: Adiciona tags a contatos
-- `save-contact-data`: Persiste dados customizados de contatos
-- `get-contact-context`: Recupera contexto completo do contato
-- `update-deal`: Atualiza deals no pipeline
-- `http-request`: Faz requisições HTTP externas
-- `start-journey`: Inicia contato em uma journey
-- `cancel-journey`: Cancela journey de um contato
-
-### Shared Modules (`_shared/`)
-
-- **logger.ts**: Sistema de logs com emojis, mascaramento de PII
-- **supabase.ts**: Cliente Supabase singleton
-- **crm-helper.ts**: Helpers para deals e pipelines
-- **journey-helper.ts**: Helpers para journeys (variáveis, scheduling)
-- **tags-helper.ts**: Helpers para sistema de tags
-- **types.ts**: TypeScript types compartilhados
-- **database.types.ts**: Types gerados do schema Supabase
-
-## 🗄️ Banco de Dados (Supabase PostgreSQL 17)
+## Banco de Dados
 
 ### Tabelas Principais
 
-#### CRM & Contatos
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│   businesses    │────<│     agents      │────<│    prompts      │
+│                 │     │                 │     │ (config LLM)    │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+        │                       │
+        │                       │
+        ▼                       ▼
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│   contacts      │────<│    sessions     │────<│    messages     │
+│                 │     │                 │     │                 │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+        │                       │
+        │                       ▼
+        │               ┌─────────────────┐
+        │               │ chat_histories  │
+        │               │ (LangChain mem) │
+        │               └─────────────────┘
+        │
+        ▼
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  contact_data   │     │  contact_tags   │────>│      tags       │
+│                 │     │                 │     │                 │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+        │
+        ▼
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│     deals       │────>│pipeline_stages  │────>│   pipelines     │
+│                 │     │                 │     │                 │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+```
 
-- `contacts`: Dados dos contatos (nome, phone, whatsapp_id, etc)
-- `contact_data`: Campos customizados key-value
-- `tags`: Definição de tags
-- `contact_tags`: Relacionamento many-to-many
+### Tabelas de Journeys
 
-#### Agentes & Sessões
+```
+┌─────────────────┐     ┌─────────────────┐
+│ agent_journeys  │────<│agent_journey_   │
+│                 │     │     steps       │
+└─────────────────┘     └─────────────────┘
+        │
+        ▼
+┌─────────────────┐     ┌─────────────────┐
+│contact_journeys │────<│scheduled_actions│
+│                 │     │                 │
+└─────────────────┘     └─────────────────┘
+```
 
-- `agents`: Definição dos agentes de IA
-  - `trigger_type`: "keyword" | "any"
-  - `keywords`: Array de palavras-chave para ativação
-  - `n8n_webhook_url`: URL do brain no n8n
-- `sessions`: Sessões de conversa
-  - `contact_id`, `agent_id`
-  - `is_active`, `last_interaction_at`
-- `chat_assignments`: Histórico de transferências
+### Tabelas LangChain
 
-#### Mensagens
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  checkpoints    │     │checkpoint_blobs │     │checkpoint_writes│
+│                 │     │                 │     │                 │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+```
 
-- `messages`: Todas as mensagens trocadas
-  - `direction`: "inbound" | "outbound"
-  - `content_type`: "text" | "audio" | "image" | "video" | "document"
-  - `status`: "pending" | "sent" | "delivered" | "read" | "failed"
+## Configuracao de Agents
 
-#### Journeys (Automação)
+A configuracao dos agents fica na tabela `prompts` (expandida para LangChain):
 
-- `journeys`: Definição de jornadas
-  - `journey_type`: "onboarding" | "nurture" | "re-engagement" | etc
-  - `is_active`
-- `journey_steps`: Steps de cada journey
-  - `step_order`, `step_type`
-  - `delay_days`, `send_time`
-- `contact_journeys`: Vínculo contato ↔ journey
-  - `current_step_index`
-  - `status`: "active" | "completed" | "paused" | "exited"
-- `scheduled_actions`: Fila de ações agendadas
-  - `action_type`: "send_message" | "webhook" | "update_contact" | etc
-  - `scheduled_for`: timestamp de execução
-  - `retry_count`, `max_retries`
+```sql
+SELECT
+  id,
+  agent_id,
+  provider,           -- 'openai', 'groq', 'anthropic', 'google'
+  model,              -- 'gpt-4o', 'llama-3.1-70b-versatile', etc
+  temperature,
+  max_tokens,
+  system_prompt,      -- Prompt do agent
+  enabled_tools,      -- ['save_contact_data', 'end_session', ...]
+  memory_type,        -- 'postgres'
+  memory_window,      -- Quantas mensagens de contexto
+  output_format,      -- JSON schema do output
+  status,             -- 'active', 'testing'
+  prompt_version
+FROM prompts
+WHERE agent_id = $1 AND status = 'active';
+```
 
-#### CRM Pipeline
-
-- `pipelines`: Definição de pipelines de venda
-- `pipeline_stages`: Etapas dos pipelines
-- `deals`: Oportunidades de venda
-  - `contact_id`, `pipeline_id`, `stage_id`
-  - `value`, `status`
-
-## 🚀 CI/CD
-
-### GitHub Actions
-
-#### Lint & Format (`.github/workflows/lint.yml`)
-
-- **Trigger**: Push/PR em `main` ou `develop`
-- **Jobs**:
-  1. Deno fmt check
-  2. Deno lint
-  3. Type check (`deno check`)
-
-#### Deploy Functions (`.github/workflows/deploy-functions.yml`)
-
-- **Trigger**:
-  - Push na `main` com mudanças em `supabase/functions/**`
-  - Manual via `workflow_dispatch`
-- **Jobs**:
-  1. Setup Deno + Supabase CLI
-  2. Deploy todas as functions
-  3. Notificação de sucesso/falha
-
-### Secrets Necessários
-
-- `SUPABASE_PROJECT_REF`: ID do projeto Supabase
-- `SUPABASE_ACCESS_TOKEN`: Token de acesso para CLI
-
-## 🔮 Roadmap de Arquitetura
-
-### Sprint 1 - Infraestrutura (Atual)
-
-- [x] Configurar GitHub com CI/CD
-- [ ] Frontend para gestão de journeys
-- [ ] Vincular contatos às jornadas
-
-### Sprint 2 - Agents & Automação
-
-- [ ] Refinar agent de qualificação de leads
-- [ ] Implementar arquitetura de agents standalone (fora do n8n)
-  - Migrar prompts e tools do n8n para código
-  - Sistema de orchestração de agents
-  - Hot-reload de configurações
-
-### Sprint 3 - Frontend Dashboard
-
-- [ ] Interface para criar/editar journeys
-- [ ] Painel de monitoramento de sessões
-- [ ] Analytics e métricas
-- [ ] Gestão de contatos e deals
-
-### Futuro
-
-- [ ] Multi-tenancy (suporte a múltiplos clientes)
-- [ ] Webhooks configuráveis
-- [ ] Marketplace de agents
-- [ ] Integração com mais plataformas (Telegram, Instagram)
-
-## 🛠️ Stack Tecnológica
+## Stack Tecnologica
 
 ### Backend
-
-- **Runtime**: Deno 2.x
-- **Database**: Supabase (PostgreSQL 17)
-- **Edge Functions**: Supabase Edge Functions
-- **Cache**: Upstash Redis
+- **Runtime:** Deno 2.x
+- **Database:** Supabase PostgreSQL 17
+- **Edge Functions:** Supabase Edge Functions
+- **Cache:** Upstash Redis
 
 ### IA & Integrations
-
-- **LLM**: OpenAI GPT-4o, Google Gemini 2.0
-- **Speech**: OpenAI Whisper (STT), ElevenLabs (TTS)
-- **Vision**: GPT-4o Vision, Gemini 2.0
-- **Brain (atual)**: n8n workflows
-- **Storage**: Cloudinary
+- **LLM:** OpenAI, Groq (free), Anthropic, Google
+- **STT:** OpenAI Whisper
+- **TTS:** ElevenLabs
+- **Vision:** GPT-4o Vision, Gemini 2.0
+- **Framework:** LangChain/LangGraph
 
 ### WhatsApp
-
 - UAZApi
 - Z-API
 - Evolution API
 
-### Frontend (planejado)
+### Storage
+- Cloudinary (audios, imagens)
 
-- Framework: TBD (React/Next.js/Svelte)
-- Hosting: TBD (Vercel/Cloudflare Pages)
+## Decisoes Arquiteturais
 
-## 📊 Decisões Arquiteturais
+### Por que LangChain ao inves de n8n?
+
+- Prompts versionados no banco (nao em UI visual)
+- Facil A/B testing de configuracoes
+- Tools universais (DRY - nao duplicadas por agent)
+- Melhor debugging com logs estruturados
+- Custo zero com Groq (free tier)
+- Performance otimizada
 
 ### Por que Supabase Edge Functions?
 
-- ✅ Deploy serverless global
-- ✅ Integração nativa com PostgreSQL
-- ✅ Deno runtime (TypeScript first-class)
-- ✅ Baixa latência
-- ✅ Escalabilidade automática
-
-### Por que Monorepo?
-
-- ✅ Compartilhamento de tipos
-- ✅ CI/CD unificado
-- ✅ Versionamento sincronizado
-- ✅ Facilita refactoring cross-module
+- Deploy serverless global
+- Integracao nativa com PostgreSQL
+- Deno runtime (TypeScript first-class)
+- Baixa latencia
+- Escalabilidade automatica
+- Free tier generoso
 
 ### Por que Redis (Upstash)?
 
-- ✅ Buffer de mensagens (deduplicação)
-- ✅ Serverless (pay-per-request)
-- ✅ Baixa latência global
+- Buffer de mensagens (deduplicacao)
+- Serverless (pay-per-request)
+- Baixa latencia global
 
-### Migração do Brain (n8n → Code)
+## Variaveis de Ambiente
 
-**Motivação**:
+Veja `.env.example` na raiz do projeto para lista completa.
 
-- Maior controle sobre lógica de agents
-- Versionamento de prompts e tools
-- Testing automatizado
-- Performance e custos
+Principais:
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` - Supabase
+- `POSTGRES_CONNECTION_STRING` - LangChain memory
+- `GROQ_API_KEY` ou `OPENAI_API_KEY` - LLM provider
+- `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN` - Cache
 
-**Estratégia**:
+## CI/CD
 
-- Manter n8n como opção (backward compatibility)
-- Novo sistema de agents em `agents/`
-- Migração gradual agent por agent
+GitHub Actions (`.github/workflows/lint.yml`):
+- Deno fmt check
+- Deno lint
+- Type check
 
-## 🔐 Segurança
+Deploy via `supabase functions deploy` (manual ou automatizado).
 
-- Secrets gerenciados via Supabase Vault / GitHub Secrets
-- Row Level Security (RLS) no PostgreSQL
-- Mascaramento de PII nos logs
-- Rate limiting via Upstash
-- Validação de webhooks (signatures quando disponível)
+## Proximos Passos
 
-## 📝 Convenções
-
-### Commits
-
-- Usar Conventional Commits
-- Exemplos: `feat:`, `fix:`, `docs:`, `chore:`
-
-### Branches
-
-- `main`: produção
-- `develop`: staging
-- `feature/*`: novas features
-- `fix/*`: correções
-
-### Code Style
-
-- Deno fmt (2 espaços, single quotes)
-- Deno lint (recommended rules)
-- Strict TypeScript
+Veja `docs/ANALISE_REESTRUTURACAO_EXODUS.md` para:
+- Gaps identificados
+- Refatoracoes recomendadas (SOLID, Clean Code)
+- Roadmap de melhorias
+- Problemas de seguranca (RLS)
 
 ---
 
-_Última atualização: 2025-10-25_
+**Ultima atualizacao:** 2025-11-29
+**Mantido por:** Claude Code
