@@ -1,8 +1,9 @@
 // =============================================================================
-// LANGCHAIN ORCHESTRATOR - Substitui n8n para execução de agents
+// LANGCHAIN ORCHESTRATOR - Execução de agents com tools diretas
 // =============================================================================
 // Carrega configuração do banco (tabela prompts) e executa LangChain agent
-// com tools universais, memory PostgreSQL, e output estruturado.
+// com tools universais incluindo send_message para envio direto de mensagens.
+// O agent controla QUANDO e O QUE enviar, tornando conversas mais naturais.
 
 // deno-lint-ignore-file no-import-prefix no-explicit-any
 
@@ -18,6 +19,7 @@ import { BaseChatModel } from "npm:@langchain/core@0.3.13/language_models/chat_m
 import { z } from "npm:zod@3.24.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
+import { saveToChatHistory } from "../_shared/chat-history.ts";
 
 // =============================================================================
 // TYPES
@@ -34,10 +36,20 @@ interface OrchestratorRequest {
     name: string;
     phone: string;
     email?: string;
+    business_id: string;
   };
   agent: {
     id: string;
     name: string;
+    message_delay?: number;
+    voice_enabled?: boolean;
+    voice_id?: string;
+    voice_settings?: {
+      style: number;
+      stability: number;
+      similarity_boost: number;
+      use_speaker_boost: boolean;
+    };
   };
   session: {
     id: string;
@@ -46,8 +58,37 @@ interface OrchestratorRequest {
   deal?: {
     id: string;
   };
+  platform: {
+    service: string;
+    credentials: Record<string, string>;
+  };
+  allIntegrations?: Array<{
+    service: string;
+    provider_type: string;
+    credentials: Record<string, string>;
+  }>;
   business_id: string;
   integration_id: string;
+}
+
+// Contexto compartilhado entre tools durante execução
+interface ToolExecutionContext {
+  contactId: string;
+  contactPhone: string;
+  agentId: string;
+  sessionId: string;
+  businessId: string;
+  integrationId: string;
+  dealId?: string;
+  platform: {
+    service: string;
+    credentials: Record<string, string>;
+  };
+  agent: OrchestratorRequest["agent"];
+  allIntegrations?: OrchestratorRequest["allIntegrations"];
+  // Estado mutável durante execução
+  messagesSent: number;
+  isTyping: boolean;
 }
 
 interface PromptConfig {
@@ -72,10 +113,260 @@ interface PromptConfig {
 }
 
 // =============================================================================
+// CONSTANTS
+// =============================================================================
+
+const MAX_MESSAGES_PER_TURN = 10;
+const DEFAULT_MESSAGE_DELAY_MS = 1000;
+
+// =============================================================================
+// TYPING INDICATOR HELPERS
+// =============================================================================
+
+async function setTypingIndicator(
+  ctx: ToolExecutionContext,
+  presence: "composing" | "paused",
+): Promise<void> {
+  try {
+    if (ctx.platform.service !== "uazapi") return;
+
+    const { url, token } = ctx.platform.credentials;
+    if (!url || !token) return;
+
+    // Remove '+' do início do número
+    const cleanNumber = ctx.contactPhone.replace(/^\+/, "");
+
+    await fetch(`${url}/message/presence`, {
+      method: "POST",
+      headers: {
+        token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        number: cleanNumber,
+        presence,
+      }),
+    });
+
+    ctx.isTyping = presence === "composing";
+
+    logger.debug(`Typing indicator set to ${presence}`, {
+      sessionId: ctx.sessionId,
+    });
+  } catch {
+    // Ignora erros de typing indicator
+  }
+}
+
+// =============================================================================
+// TTS HELPER (ElevenLabs)
+// =============================================================================
+
+async function generateAudio(
+  text: string,
+  ctx: ToolExecutionContext,
+): Promise<string | null> {
+  try {
+    // Busca integração ElevenLabs
+    const elevenLabsIntegration = ctx.allIntegrations?.find(
+      (i) => i.service === "elevenlabs" && i.provider_type === "tts",
+    );
+
+    if (!elevenLabsIntegration?.credentials?.api_key) {
+      logger.warn("ElevenLabs API key not found", { sessionId: ctx.sessionId });
+      return null;
+    }
+
+    const apiKey = elevenLabsIntegration.credentials.api_key;
+    const voiceId = ctx.agent.voice_id || "kxr8w20Sxqozo3CRStJZ";
+    const voiceSettings = ctx.agent.voice_settings || {
+      stability: 0.35,
+      similarity_boost: 0.9,
+      style: 0.5,
+      use_speaker_boost: true,
+    };
+
+    logger.debug("Generating audio with ElevenLabs", {
+      sessionId: ctx.sessionId,
+      data: { voiceId, textLength: text.length },
+    });
+
+    const response = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: voiceSettings,
+          output_format: "mp3_44100_128",
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      logger.error("ElevenLabs API failed", {
+        sessionId: ctx.sessionId,
+        error: errorText,
+      });
+      return null;
+    }
+
+    const audioBlob = await response.blob();
+
+    // Upload para Cloudinary
+    const timestamp = Math.floor(Date.now() / 1000);
+    const fileName = `${timestamp}_${ctx.sessionId}_ptt_agent`;
+
+    const formData = new FormData();
+    formData.append("file", audioBlob, `${fileName}.mp3`);
+    formData.append("upload_preset", "nofb6egy");
+    formData.append("public_id", fileName);
+
+    const cloudinaryResponse = await fetch(
+      "https://api.cloudinary.com/v1_1/dv0nyhmmu/video/upload",
+      { method: "POST", body: formData },
+    );
+
+    if (!cloudinaryResponse.ok) {
+      logger.error("Cloudinary upload failed", { sessionId: ctx.sessionId });
+      return null;
+    }
+
+    const cloudinaryData = await cloudinaryResponse.json();
+
+    logger.success("Audio generated and uploaded", {
+      sessionId: ctx.sessionId,
+      data: { url: cloudinaryData.secure_url },
+    });
+
+    return cloudinaryData.secure_url;
+  } catch (error) {
+    logger.error("Audio generation failed", {
+      sessionId: ctx.sessionId,
+      error,
+    });
+    return null;
+  }
+}
+
+// =============================================================================
+// SEND MESSAGE HELPER (Direct to WhatsApp)
+// =============================================================================
+
+async function sendToWhatsApp(
+  ctx: ToolExecutionContext,
+  text: string,
+  type: "text" | "audio" = "text",
+  audioUrl?: string,
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  try {
+    const { service, credentials } = ctx.platform;
+    const phone = ctx.contactPhone;
+
+    let result: any;
+
+    if (service === "uazapi") {
+      const baseUrl = credentials.url || "https://free.uazapi.com";
+
+      if (type === "audio" && audioUrl) {
+        // Envia áudio
+        const response = await fetch(`${baseUrl}/send/media`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            token: credentials.token,
+          },
+          body: JSON.stringify({
+            number: phone.replace(/^\+/, ""),
+            type: "audio",
+            file: audioUrl,
+          }),
+        });
+        result = await response.json();
+      } else {
+        // Envia texto
+        const response = await fetch(`${baseUrl}/send/text`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            token: credentials.token,
+          },
+          body: JSON.stringify({
+            number: phone.replace(/^\+/, ""),
+            text,
+          }),
+        });
+        result = await response.json();
+      }
+    } else {
+      // TODO: Suporte para Z-API e Evolution
+      throw new Error(`Platform ${service} not yet supported for direct send`);
+    }
+
+    const messageId = result?.key?.id || result?.id || result?.messageId;
+
+    // Salva no banco de dados
+    const { error: dbError } = await supabase.from("messages").insert({
+      session_id: ctx.sessionId,
+      business_id: ctx.businessId,
+      contact_id: ctx.contactId,
+      agent_id: ctx.agentId,
+      integration_id: ctx.integrationId,
+      direction: "outgoing",
+      type: type === "audio" ? "audio" : "text",
+      content: text,
+      media_url: audioUrl || null,
+      platform: service,
+      platform_message_id: messageId,
+      was_transcribed: false,
+      was_analyzed: false,
+      audio_generated: type === "audio",
+      is_split: false,
+      metadata: { source: "agent_tool" },
+    });
+
+    if (dbError) {
+      logger.warn("Failed to save message to DB", {
+        sessionId: ctx.sessionId,
+        error: dbError.message,
+      });
+    }
+
+    // Salva na memória do agent (chat_histories)
+    await saveToChatHistory({
+      session_id: ctx.sessionId,
+      business_id: ctx.businessId,
+      contact_id: ctx.contactId,
+      agent_id: ctx.agentId,
+      integration_id: ctx.integrationId,
+      direction: "outgoing",
+      content: text,
+      metadata: { source: "agent_tool", type },
+    });
+
+    return { success: true, messageId };
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    logger.error("Failed to send message to WhatsApp", {
+      sessionId: ctx.sessionId,
+      error: errorMsg,
+    });
+    return { success: false, error: errorMsg };
+  }
+}
+
+// =============================================================================
 // TOOL REGISTRY - Universal tools disponíveis
 // =============================================================================
 
-const TOOL_DEFINITIONS: Record<
+// Tools que fazem chamadas HTTP para Edge Functions
+const REMOTE_TOOL_DEFINITIONS: Record<
   string,
   {
     description: string;
@@ -117,7 +408,8 @@ const TOOL_DEFINITIONS: Record<
   },
 
   end_session: {
-    description: "Encerra a sessão de chat atual",
+    description:
+      "Encerra a sessão de chat atual. Use quando a conversa chegou ao fim natural ou o usuário se despediu.",
     schema: z.object({}),
     endpoint: "/functions/v1/end-session",
   },
@@ -145,15 +437,17 @@ const TOOL_DEFINITIONS: Record<
     }),
     endpoint: "/functions/v1/http-request",
   },
-  // DISABLED: web_scraper - não está pronto ainda
-  // web_scraper: {
-  //   description: "Faz scraping de uma URL para obter informações",
-  //   schema: z.object({
-  //     url: z.string().url().describe("URL a ser processada"),
-  //   }),
-  //   endpoint: "/functions/v1/web-scraping",
-  // },
 };
+
+// Schema para send_message tool (executada localmente, não via HTTP)
+const SEND_MESSAGE_SCHEMA = z.object({
+  text: z.string().describe(
+    "Texto da mensagem a enviar para o usuário",
+  ),
+  type: z.enum(["text", "audio"]).optional().describe(
+    "Tipo da mensagem: 'text' (padrão) ou 'audio' (mensagem de voz). Só use 'audio' se voice_enabled estiver ativo.",
+  ),
+});
 
 // =============================================================================
 // HELPERS
@@ -223,40 +517,107 @@ function createTools(
   enabledTools: string[],
   supabaseUrl: string,
   serviceKey: string,
-  context: {
-    contactId: string;
-    agentId: string;
-    sessionId: string;
-    businessId: string;
-    dealId?: string;
-  },
+  ctx: ToolExecutionContext,
 ) {
-  if (!enabledTools || !Array.isArray(enabledTools)) {
-    logger.warn("No enabled tools provided or invalid format", {
-      data: { enabledTools },
-    });
-    return [];
-  }
+  const tools: any[] = [];
 
-  return enabledTools
-    .map((toolName) => {
-      const toolDef = TOOL_DEFINITIONS[toolName];
-      if (!toolDef) {
-        logger.warn("Unknown tool requested", { data: { toolName } });
-        return null;
+  // 1. SEND_MESSAGE TOOL - Sempre disponível (é a tool principal)
+  const sendMessageTool = tool(
+    async (input: { text: string; type?: "text" | "audio" }) => {
+      const { text, type = "text" } = input;
+
+      // Rate limit check
+      if (ctx.messagesSent >= MAX_MESSAGES_PER_TURN) {
+        logger.warn("Rate limit reached", {
+          sessionId: ctx.sessionId,
+          data: { messagesSent: ctx.messagesSent, max: MAX_MESSAGES_PER_TURN },
+        });
+        return JSON.stringify({
+          success: false,
+          error: `Limite de ${MAX_MESSAGES_PER_TURN} mensagens por turno atingido`,
+        });
       }
 
-      // Usa o helper tool() do LangChain
-      return tool(
+      // Delay entre mensagens (exceto na primeira)
+      if (ctx.messagesSent > 0) {
+        const delay = ctx.agent.message_delay ?? DEFAULT_MESSAGE_DELAY_MS;
+        await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+      }
+
+      // Valida voice_enabled para áudio
+      const finalType = type === "audio" && ctx.agent.voice_enabled
+        ? "audio"
+        : "text";
+
+      let audioUrl: string | undefined;
+
+      // Gera áudio se necessário
+      if (finalType === "audio") {
+        const generatedUrl = await generateAudio(text, ctx);
+        if (generatedUrl) {
+          audioUrl = generatedUrl;
+        } else {
+          // Fallback para texto se TTS falhar
+          logger.warn("TTS failed, falling back to text", {
+            sessionId: ctx.sessionId,
+          });
+        }
+      }
+
+      // Envia mensagem
+      const result = await sendToWhatsApp(
+        ctx,
+        text,
+        audioUrl ? "audio" : "text",
+        audioUrl,
+      );
+
+      if (result.success) {
+        ctx.messagesSent++;
+        logger.success("Message sent via tool", {
+          sessionId: ctx.sessionId,
+          data: {
+            messageNumber: ctx.messagesSent,
+            type: audioUrl ? "audio" : "text",
+            textLength: text.length,
+          },
+        });
+      }
+
+      return JSON.stringify(result);
+    },
+    {
+      name: "send_message",
+      description: `Envia uma mensagem para o usuário no WhatsApp. Use esta tool para TODA comunicação com o usuário.
+Você pode chamar múltiplas vezes para enviar mensagens em sequência (conversacional).
+Mensagens curtas (1-3 frases) são mais naturais.${ctx.agent.voice_enabled ? " Você pode usar type='audio' para enviar mensagens de voz." : ""}`,
+      schema: SEND_MESSAGE_SCHEMA,
+    },
+  );
+  tools.push(sendMessageTool);
+
+  // 2. REMOTE TOOLS - Tools que chamam Edge Functions
+  if (enabledTools && Array.isArray(enabledTools)) {
+    for (const toolName of enabledTools) {
+      // Skip send_message se estiver na lista (já adicionamos acima)
+      if (toolName === "send_message") continue;
+
+      const toolDef = REMOTE_TOOL_DEFINITIONS[toolName];
+      if (!toolDef) {
+        logger.warn("Unknown tool requested", { data: { toolName } });
+        continue;
+      }
+
+      const remoteTool = tool(
         async (input: Record<string, any>) => {
           // Injeta IDs do contexto automaticamente
           const payload = {
             ...input,
-            contact_id: context.contactId,
-            agent_id: context.agentId,
-            session_id: context.sessionId,
-            business_id: context.businessId,
-            deal_id: context.dealId,
+            contact_id: ctx.contactId,
+            agent_id: ctx.agentId,
+            session_id: ctx.sessionId,
+            business_id: ctx.businessId,
+            deal_id: ctx.dealId,
           };
 
           logger.info(`Calling tool: ${toolName}`, { data: { payload } });
@@ -264,7 +625,7 @@ function createTools(
           const response = await fetch(`${supabaseUrl}${toolDef.endpoint}`, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${serviceKey}`,
+              Authorization: `Bearer ${serviceKey}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify(payload),
@@ -286,8 +647,17 @@ function createTools(
           schema: toolDef.schema,
         },
       );
-    })
-    .filter((t) => t !== null);
+
+      tools.push(remoteTool);
+    }
+  }
+
+  logger.info("Tools created", {
+    sessionId: ctx.sessionId,
+    data: { count: tools.length, names: tools.map((t) => t.name) },
+  });
+
+  return tools;
 }
 
 // =============================================================================
@@ -296,6 +666,9 @@ function createTools(
 
 serve(async (req) => {
   const start = performance.now();
+
+  // Contexto será usado pelas tools
+  let ctx: ToolExecutionContext | null = null;
 
   try {
     // CORS
@@ -314,13 +687,14 @@ serve(async (req) => {
 
     logger.info("LangChain orchestrator invoked", {
       agentId: payload.agent.id,
+      sessionId: payload.session.id,
       data: {
         contactId: payload.contact.id,
         messageType: payload.message.type,
       },
     });
 
-    // 1. Load agent config
+    // 1. Load agent config from prompts table
     const config = await loadAgentConfig(payload.agent.id);
     if (!config) {
       throw new Error(`No active config found for agent ${payload.agent.id}`);
@@ -338,79 +712,90 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // 2. Create LLM
+    // 2. Create execution context (compartilhado entre tools)
+    ctx = {
+      contactId: payload.contact.id,
+      contactPhone: payload.contact.phone,
+      agentId: payload.agent.id,
+      sessionId: payload.session.id,
+      businessId: payload.business_id,
+      integrationId: payload.integration_id,
+      dealId: payload.deal?.id,
+      platform: payload.platform,
+      agent: payload.agent,
+      allIntegrations: payload.allIntegrations,
+      messagesSent: 0,
+      isTyping: false,
+    };
+
+    // 3. Create LLM
     const llm = createLLM(config);
 
-    // 3. Create Checkpointer (Memory)
+    // 4. Create Checkpointer (Memory)
     const checkpointer = PostgresSaver.fromConnString(
       Deno.env.get("POSTGRES_CONNECTION_STRING")!,
     );
 
-    // Setup checkpointer (primeira vez que usa)
     try {
       await checkpointer.setup();
-    } catch (error) {
+    } catch {
       // Ignora erro se tabelas já existirem
-      logger.debug("Checkpointer already initialized", { error });
     }
 
-    // 4. Create Tools
+    // 5. Create Tools (inclui send_message automaticamente)
     const tools = createTools(
       config.enabled_tools,
       supabaseUrl,
       serviceKey,
-      {
-        contactId: payload.contact.id,
-        agentId: payload.agent.id,
-        sessionId: payload.session.id,
-        businessId: payload.business_id,
-        dealId: payload.deal?.id,
-      },
+      ctx,
     );
 
-    logger.info("Tools created", { data: { count: tools.length } });
+    // 6. Build system prompt para tool-based messaging
+    const voiceInstructions = payload.agent.voice_enabled
+      ? `\n- Você pode enviar mensagens de voz usando type="audio" no send_message`
+      : "";
 
-    // 5. Create Agent com checkpointer e structured output instructions
-    const systemPromptWithOutput = `${config.content}
+    const systemPrompt = `${config.content}
 
-IMPORTANTE: Você DEVE retornar sua resposta SEMPRE no seguinte formato JSON:
-{
-  "fullResponse": "sua resposta completa aqui",
-  "responseMode": "text",
-  "splitResponse": ["parte 1", "parte 2", ...]
-}
+## REGRAS DE COMUNICAÇÃO
 
-Regras para splitResponse:
-- Se a resposta for curta (até 4000 caracteres), coloque tudo em um único elemento
-- Se for longa, divida em partes de até 4000 caracteres respeitando parágrafos e sentenças
-- Cada parte deve fazer sentido isoladamente mas manter continuidade
+Você tem acesso à tool "send_message" para enviar mensagens ao usuário.
 
-Regras para responseMode:
-- "text": resposta em texto (padrão)
-- "audio": se quiser que a resposta seja enviada como mensagem de voz
-- "undefined": mantém o modo atual
+IMPORTANTE:
+- Use send_message para TODA comunicação com o usuário
+- Envie mensagens curtas e naturais (1-3 frases cada)
+- Você pode enviar múltiplas mensagens em sequência para parecer mais conversacional
+- NÃO retorne texto fora das tools - o usuário só vê o que você enviar via send_message
+- Se não precisar responder ao usuário (ex: após end_session), não chame send_message${voiceInstructions}
 
-SEMPRE retorne apenas o JSON, sem texto adicional antes ou depois.`;
+Exemplos de uso natural:
+- Ao cumprimentar: send_message("Oi! Tudo bem?") + send_message("Como posso ajudar?")
+- Ao explicar algo: send_message("Entendi sua dúvida...") + send_message("Funciona assim...")
+- Ao finalizar: send_message("Perfeito!") + send_message("Qualquer coisa, estou por aqui.")`;
 
+    // 7. Create Agent
     const agent = createReactAgent({
       llm,
       tools,
       checkpointSaver: checkpointer,
-      messageModifier: systemPromptWithOutput,
+      messageModifier: systemPrompt,
     });
 
-    // 6. Invoke Agent com thread_id para persistência
     const agentConfig = {
       configurable: {
-        thread_id: payload.session.id, // Usa session.id como thread_id
+        thread_id: payload.session.id,
       },
     };
+
+    // 8. Set typing indicator BEFORE invoking agent
+    await setTypingIndicator(ctx, "composing");
 
     logger.info("Invoking agent", {
       sessionId: payload.session.id,
       data: { threadId: payload.session.id },
     });
 
+    // 9. Invoke Agent
     const result = await agent.invoke(
       {
         messages: [{ role: "user", content: payload.message.text }],
@@ -418,104 +803,54 @@ SEMPRE retorne apenas o JSON, sem texto adicional antes ou depois.`;
       agentConfig,
     );
 
-    // Extrai resposta estruturada do último mensagem
-    const lastMessage = result.messages[result.messages.length - 1];
-    let structuredResponse: {
-      fullResponse: string;
-      responseMode: "text" | "audio" | "undefined";
-      splitResponse: string[];
-    };
+    // 10. Stop typing indicator AFTER agent finishes
+    await setTypingIndicator(ctx, "paused");
 
-    const textContent = String(lastMessage.content);
+    const elapsed = Math.round(performance.now() - start);
 
-    // Tenta fazer parse do JSON
-    try {
-      // Remove markdown code blocks se existirem
-      const cleanedContent = textContent
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/, "")
-        .replace(/\s*```$/, "")
-        .trim();
-
-      const parsed = JSON.parse(cleanedContent);
-
-      // Valida estrutura
-      if (
-        parsed.fullResponse &&
-        typeof parsed.fullResponse === "string" &&
-        Array.isArray(parsed.splitResponse)
-      ) {
-        structuredResponse = {
-          fullResponse: parsed.fullResponse,
-          responseMode: parsed.responseMode || "text",
-          splitResponse: parsed.splitResponse,
-        };
-
-        logger.success("Structured output parsed successfully", {
-          sessionId: payload.session.id,
-        });
-      } else {
-        throw new Error("Invalid JSON structure");
-      }
-    } catch (parseError) {
-      // Fallback: trata como string simples
-      logger.warn("Failed to parse structured output, using fallback", {
-        sessionId: payload.session.id,
-        error: parseError instanceof Error ? parseError.message : String(parseError),
-      });
-
-      structuredResponse = {
-        fullResponse: textContent,
-        responseMode: "text",
-        splitResponse: [textContent],
-      };
-    }
+    // Verifica se alguma mensagem foi enviada
+    const messagesSent = ctx.messagesSent;
 
     logger.success("Agent execution complete", {
       sessionId: payload.session.id,
       data: {
-        responseLength: structuredResponse.fullResponse.length,
-        responseMode: structuredResponse.responseMode,
-        splitParts: structuredResponse.splitResponse.length,
+        messagesSent,
+        durationMs: elapsed,
+        toolCalls: result.messages.filter((m: any) => m.tool_calls?.length > 0)
+          .length,
       },
     });
 
-    // 8. Send to prepare-message usando supabase.functions.invoke
-    const { data: _prepareData, error: prepareError } = await supabase.functions
-      .invoke("prepare-message", {
-        body: {
-          response: structuredResponse,
-          ...payload,
-        },
+    // Log warning se nenhuma mensagem foi enviada (pode ser intencional, ex: após end_session)
+    if (messagesSent === 0) {
+      logger.warn("Agent completed without sending any messages", {
+        sessionId: payload.session.id,
       });
-
-    if (prepareError) {
-      throw new Error(`prepare-message failed: ${prepareError.message}`);
     }
-
-    const elapsed = Math.round(performance.now() - start);
-
-    logger.success("Message prepared and sent", {
-      sessionId: payload.session.id,
-      durationMs: elapsed,
-    });
 
     return new Response(
       JSON.stringify({
         success: true,
         elapsed_ms: elapsed,
-        response_preview: structuredResponse.fullResponse.substring(0, 100),
-        response_mode: structuredResponse.responseMode,
-        split_parts: structuredResponse.splitResponse.length,
+        messages_sent: messagesSent,
+        session_id: payload.session.id,
       }),
       {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        },
       },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
+
+    // Garante que typing indicator é desligado em caso de erro
+    if (ctx) {
+      await setTypingIndicator(ctx, "paused").catch(() => {});
+    }
 
     logger.error("Orchestrator failed", { error: errorMessage });
 
@@ -527,7 +862,10 @@ SEMPRE retorne apenas o JSON, sem texto adicional antes ou depois.`;
       }),
       {
         status: 500,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        },
       },
     );
   }

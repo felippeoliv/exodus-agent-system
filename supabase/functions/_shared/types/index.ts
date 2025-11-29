@@ -40,13 +40,8 @@ export type {
   ScheduledAction,
 } from "./journey.types.ts";
 
-// Context & Brain
-export type {
-  BrainRequestContext,
-  BrainResponse,
-  MessageContext,
-  PrepareMessagePayload,
-} from "./context.types.ts";
+// Context
+export type { MessageContext } from "./context.types.ts";
 
 // Transfer Agent
 export type {

@@ -1,5 +1,5 @@
 // =============================================================================
-// PROCESS-MESSAGE - Processa mensagens e envia para o brain (n8n)
+// PROCESS-MESSAGE - Processa mensagens e envia para LangChain orchestrator
 // =============================================================================
 // Fluxo:
 // 1. Recebe contexto do receive-message
@@ -8,20 +8,14 @@
 // 4. Salva mensagem INCOMING no banco
 // 5. Aplica buffer logic com Redis
 // 6. Agrega mensagens se houver buffer
-// 7. Envia para brain webhook (n8n)
-// 8. Retorna resposta
+// 7. Envia para LangChain orchestrator
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
 import { Redis } from "@upstash/redis";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import type {
-  BrainRequestContext,
-  MessageContext,
-  MessageInsert,
-  MessageType,
-} from "@/types";
+import type { MessageContext, MessageInsert, MessageType } from "@/types";
 
 // Local LogContext type for process-message
 interface LogContext {
@@ -76,7 +70,7 @@ async function downloadMediaFromUAZApi(
       {
         method: "POST",
         headers: {
-          "token": integration.credentials.token,
+          token: integration.credentials.token,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -150,7 +144,7 @@ async function transcribeAudio(
       "https://api.openai.com/v1/audio/transcriptions",
       {
         method: "POST",
-        headers: { "Authorization": `Bearer ${openaiKey}` },
+        headers: { Authorization: `Bearer ${openaiKey}` },
         body: formData,
       },
     );
@@ -205,24 +199,26 @@ async function analyzeImage(
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${openaiKey}`,
+        Authorization: `Bearer ${openaiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
         model: "gpt-4o",
-        messages: [{
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:${mimeType};base64,${base64}`,
-                detail: "high",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: prompt },
+              {
+                type: "image_url",
+                image_url: {
+                  url: `data:${mimeType};base64,${base64}`,
+                  detail: "high",
+                },
               },
-            },
-          ],
-        }],
+            ],
+          },
+        ],
         max_tokens: 1000,
         temperature: 0.7,
       }),
@@ -236,8 +232,10 @@ async function analyzeImage(
 
     logger.success("Image analyzed", logCtx);
 
-    return result.choices[0]?.message?.content ||
-      "[Imagem não pôde ser analisada]";
+    return (
+      result.choices[0]?.message?.content ||
+      "[Imagem não pôde ser analisada]"
+    );
   } catch (error) {
     logger.error("Image analysis failed", { ...logCtx, error });
     return "[Imagem não pôde ser analisada]";
@@ -355,13 +353,15 @@ async function interpretFile(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{
-            role: "user",
-            parts: [
-              { fileData: { fileUri, mimeType } },
-              { text: prompt },
-            ],
-          }],
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { fileData: { fileUri, mimeType } },
+                { text: prompt },
+              ],
+            },
+          ],
           generationConfig: {
             temperature: 0.7,
             maxOutputTokens: 8192,
@@ -378,8 +378,10 @@ async function interpretFile(
 
     logger.success("File interpreted", logCtx);
 
-    return result.candidates?.[0]?.content?.parts?.[0]?.text ||
-      "[Arquivo não pôde ser interpretado]";
+    return (
+      result.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "[Arquivo não pôde ser interpretado]"
+    );
   } catch (error) {
     logger.error("File interpretation failed", { ...logCtx, error });
     return "[Arquivo não pôde ser interpretado]";
@@ -389,46 +391,20 @@ async function interpretFile(
 // ==================== HELPERS ====================
 function formatMessageContext(type: string, message: string): string {
   const contexts: Record<string, string> = {
-    "audio":
+    audio:
       `Você recebeu um áudio que foi transcrito. O conteúdo transcrito é: "${message}"`,
-    "image":
+    image:
       `Você recebeu uma imagem que foi analisada. O conteúdo extraído/descrito é: "${message}"`,
-    "video":
+    video:
       `Você recebeu um vídeo que foi processado. O conteúdo extraído é: "${message}"`,
-    "document":
+    document:
       `Você recebeu um arquivo que foi processado. O conteúdo extraído é: "${message}"`,
-    "sticker":
+    sticker:
       `Você recebeu um sticker que foi analisado. O conteúdo é: "${message}"`,
-    "text": `"${message}"`,
+    text: `"${message}"`,
   };
 
   return contexts[type] || `Conteúdo recebido (${type}): "${message}"`;
-}
-
-function postToN8NFireAndForget(
-  url: string,
-  payload: BrainRequestContext,
-  logCtx: LogContext,
-) {
-  // Fire-and-forget: dispara sem aguardar resposta
-  fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  })
-    .then((res) => {
-      if (res.ok) {
-        logger.success("Brain webhook called successfully", logCtx);
-      } else {
-        logger.warn("Brain webhook returned non-OK status", {
-          ...logCtx,
-          data: { status: res.status },
-        });
-      }
-    })
-    .catch((err) => {
-      logger.error("Brain webhook failed", { ...logCtx, error: err });
-    });
 }
 
 // ==================== BUFFER LOGIC COM REDIS ====================
@@ -526,9 +502,10 @@ serve(async (req) => {
       businessId: context.contact.business_id,
       sessionId: context.session.id,
       contactPhone: context.contact.phone,
-      platform: typeof context.platform === "string"
-        ? context.platform
-        : context.platform.service,
+      platform:
+        typeof context.platform === "string"
+          ? context.platform
+          : context.platform.service,
     };
 
     logger.info("Processing message", {
@@ -566,8 +543,10 @@ serve(async (req) => {
 
     // Baixa mídia APENAS se for UAZApi e não tiver URL
     if (
-      context.message.type !== "text" && !mediaUrl &&
-      context.platform.service === "uazapi" && context.messageId
+      context.message.type !== "text" &&
+      !mediaUrl &&
+      context.platform.service === "uazapi" &&
+      context.messageId
     ) {
       const mediaData = await downloadMediaFromUAZApi(
         context.messageId,
@@ -647,7 +626,7 @@ serve(async (req) => {
       data: { processedLength: processedMessage.length },
     });
 
-    // ✅ Salvar mensagem INCOMING no banco
+    // Salvar mensagem INCOMING no banco
     const messageInsert: MessageInsert = {
       session_id: context.session.id,
       business_id: integration.business_id,
@@ -667,11 +646,16 @@ serve(async (req) => {
       platform: context.platform.service,
       platform_message_id: context.messageId,
 
-      was_transcribed: context.message.type === "audio" && !!processedMessage &&
+      was_transcribed:
+        context.message.type === "audio" &&
+        !!processedMessage &&
         !processedMessage.includes("não pôde"),
-      was_analyzed: ["image", "video", "document", "sticker"].includes(
-        context.message.type,
-      ) && !!processedMessage && !processedMessage.includes("não pôde"),
+      was_analyzed:
+        ["image", "video", "document", "sticker"].includes(
+          context.message.type,
+        ) &&
+        !!processedMessage &&
+        !processedMessage.includes("não pôde"),
       audio_generated: false,
 
       is_split: false,
@@ -682,12 +666,13 @@ serve(async (req) => {
       metadata: {
         quoted_message_id: context.quotedMessageId,
         chat_id: context.chatId,
-        has_caption: !!(context.message.caption),
+        has_caption: !!context.message.caption,
       },
     };
 
     // Insert assíncrono - não bloqueia
-    supabase.from("messages")
+    supabase
+      .from("messages")
       .insert(messageInsert)
       .then(({ error }) => {
         if (error) {
@@ -758,44 +743,19 @@ serve(async (req) => {
       },
     });
 
-    // Prepara payload para n8n (BrainRequestContext com platform como objeto)
-    const n8nPayload: BrainRequestContext = {
-      message: {
-        ...context.message,
-        text: aggregatedText,
-        originalText: context.message.text,
-        messagesCount: parsedMessages.length,
-        url: mediaUrl,
-      },
-      contact: context.contact,
-      agent: context.agent,
-      session: context.session,
-      deal: context.deal || null,
-      platform: integration, // ✅ Objeto completo da integration com credentials
-      conversationHistory: context.conversationHistory || [],
-      metadata: {
-        processedAt: new Date().toISOString(),
-        bufferTime,
-        mediaProcessed: context.message.type !== "text",
-      },
-    };
-
-    // ✅ Mostrar "escrevendo..." antes de processar (fire-and-forget)
+    // Mostrar "escrevendo..." antes de processar (fire-and-forget)
     if (
-      integration?.credentials?.url && integration?.credentials?.token &&
+      integration?.credentials?.url &&
+      integration?.credentials?.token &&
       integration.service === "uazapi"
     ) {
-      // Estima delay baseado no orchestrator (gpt-4.1-mini ~5s + overhead ~5s = 10s)
-      // Adiciona buffer de 50% para segurança = 15s
       const estimatedDelay = 15000; // 15 segundos
-
-      // Remove '+' do início do número (BD tem formato +5511..., API precisa 5511...)
-      const cleanNumber = context.contact.phone.replace(/^\+/, '');
+      const cleanNumber = context.contact.phone.replace(/^\+/, "");
 
       fetch(`${integration.credentials.url}/message/presence`, {
         method: "POST",
         headers: {
-          "token": integration.credentials.token,
+          token: integration.credentials.token,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -804,58 +764,76 @@ serve(async (req) => {
           delay: estimatedDelay,
         }),
       }).catch(() => {}); // Ignora erro
+
       logger.debug("Presence 'composing' sent", {
         ...logCtx,
-        data: { ...logCtx.data, delayMs: estimatedDelay, number: cleanNumber }
+        data: { delayMs: estimatedDelay, number: cleanNumber },
       });
     }
 
-    // Detecta se agent usa LangChain (brain_webhook_url vazio = usa langchain)
-    const useLangChain = !context.agent.brain_webhook_url;
+    // Envia para LangChain orchestrator
+    logger.info("Routing to LangChain orchestrator", logCtx);
 
-    if (useLangChain) {
-      logger.info("Routing to LangChain orchestrator", logCtx);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    // Busca todas as integrações do business (para ElevenLabs TTS, etc)
+    const { data: allIntegrations } = await supabase
+      .from("integrations")
+      .select("service, provider_type, credentials")
+      .eq("business_id", integration.business_id)
+      .eq("status", "active");
 
-      // Fire-and-forget call to langchain-orchestrator
-      fetch(`${supabaseUrl}/functions/v1/langchain-orchestrator`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${serviceKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(n8nPayload),
-      }).catch((err) => {
-        logger.error("LangChain orchestrator failed", {
-          ...logCtx,
-          error: err,
-        });
+    // Payload para LangChain orchestrator
+    const orchestratorPayload = {
+      message: {
+        type: context.message.type,
+        text: aggregatedText,
+        url: mediaUrl,
+      },
+      contact: {
+        id: context.contact.id,
+        name: context.contact.name,
+        phone: context.contact.phone,
+        email: context.contact.email,
+        business_id: context.contact.business_id,
+      },
+      agent: {
+        id: context.agent.id,
+        name: context.agent.name,
+        message_delay: context.agent.message_delay,
+        voice_enabled: context.agent.voice_enabled,
+        voice_id: context.agent.voice_id,
+        voice_settings: context.agent.voice_settings,
+      },
+      session: {
+        id: context.session.id,
+        status: context.session.status,
+      },
+      deal: context.deal ? { id: context.deal.id } : undefined,
+      platform: {
+        service: integration.service,
+        credentials: integration.credentials,
+      },
+      allIntegrations: allIntegrations || [],
+      business_id: integration.business_id,
+      integration_id: integration.id,
+    };
+
+    // Fire-and-forget call to langchain-orchestrator
+    fetch(`${supabaseUrl}/functions/v1/langchain-orchestrator`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(orchestratorPayload),
+    }).catch((err) => {
+      logger.error("LangChain orchestrator failed", {
+        ...logCtx,
+        error: err,
       });
-    } else {
-      // Rota para N8N (legacy)
-      const n8nWebhookUrl = context.agent.brain_webhook_url;
-
-      if (!n8nWebhookUrl) {
-        logger.warn("No webhook configured", logCtx);
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            session_id: sessionId,
-            messages_processed: parsedMessages.length,
-            skipped_reason: "no_webhook_configured",
-          }),
-          {
-            headers: { "Content-Type": "application/json" },
-          },
-        );
-      }
-
-      logger.info("Sending to n8n brain (fire-and-forget)", logCtx);
-      postToN8NFireAndForget(n8nWebhookUrl, n8nPayload, logCtx);
-    }
+    });
 
     const elapsed = Math.round(performance.now() - start);
 

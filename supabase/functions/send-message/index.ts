@@ -513,7 +513,7 @@ async function processMessage(
     );
 
     // ✅ Salvar mensagem na memória do agent (chat_histories)
-    // CRÍTICO para journeys: N8N não vê essas mensagens, então salvamos manualmente
+    // CRÍTICO para journeys: LangChain não vê essas mensagens, então salvamos manualmente
     if (session) {
       await saveToChatHistory({
         session_id: payload.session.id,

@@ -2,8 +2,8 @@
 // CHAT HISTORY HELPER - Gerencia memória do agent (chat_histories)
 // =============================================================================
 // Contexto:
-// - N8N/LangChain usa chat_histories como memória do agent
-// - Mensagens de journey NÃO passam pelo N8N, então precisam ser inseridas manualmente
+// - LangChain usa chat_histories como memória do agent (via PostgresCheckpointer)
+// - Mensagens de journey NÃO passam pelo LangChain, então precisam ser inseridas manualmente
 // - Este helper garante que TODAS as mensagens (journey ou não) vão pra memória
 //
 // Futuro (Native AI):

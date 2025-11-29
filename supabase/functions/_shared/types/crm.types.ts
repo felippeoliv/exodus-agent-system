@@ -30,7 +30,7 @@ export interface Stage {
  * AgentPipeline: Associação entre agent e pipeline (muitos-para-muitos)
  * - Agents sem pipelines ativos não criam deals (ex: suporte)
  * - Agents com múltiplos pipelines podem ter um default (onde deals são auto-criados)
- * - Brain (n8n) pode mover deals entre pipelines via tools
+ * - Agent pode mover deals entre pipelines via tools
  */
 export interface AgentPipeline {
   id: string;

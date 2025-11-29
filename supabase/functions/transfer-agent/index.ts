@@ -1,19 +1,18 @@
 // =============================================================================
 // TRANSFER-AGENT TOOL - Transfere atendimento para outro agente
 // =============================================================================
-// Chamado pelo brain (n8n) como tool quando detecta necessidade de transferência
+// Chamado pelo LangChain agent como tool quando detecta necessidade de transferência
 //
 // Fluxo:
 // 1. Atualiza session.agent_id para novo agente
 // 2. Registra transferência em chat_assignments
-// 3. Chama brain novamente com novo agente + contextSummary como mensagem
-// 4. Brain responde com mensagem de boas-vindas do novo agente
+// 3. Retorna sucesso para o agent que iniciou a transferência
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { type LogContext as _LogContext, logger } from "../_shared/logger.ts";
-import type { BrainRequestContext, TransferAgentPayload } from "@/types";
+import type { TransferAgentPayload } from "@/types";
 
 serve(async (req) => {
   const start = performance.now();
@@ -53,7 +52,7 @@ serve(async (req) => {
     // 1. Buscar novo agente e validar
     const { data: newAgent, error: agentError } = await supabase
       .from("agents")
-      .select("id, name, business_id, brain_webhook_url")
+      .select("id, name, business_id")
       .eq("id", newAgentId)
       .eq("business_id", businessId)
       .single();
@@ -117,119 +116,6 @@ serve(async (req) => {
       // Não falha a transferência se só o log falhar
     }
 
-    // 4. Buscar dados completos da sessão para chamar o brain
-    const { data: session, error: sessionFetchError } = await supabase
-      .from("sessions")
-      .select(`
-        *,
-        agents!inner(*),
-        contacts!inner(*),
-        integrations!inner(*)
-      `)
-      .eq("id", sessionId)
-      .single();
-
-    if (sessionFetchError || !session) {
-      logger.error("Failed to fetch session data", {
-        ...logCtx,
-        error: sessionFetchError?.message,
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Failed to fetch session data",
-        }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    // Pega a plataforma da integração
-    const platform = session.integrations?.service || "unknown";
-
-    // 5. Buscar deal associado (se houver)
-    const { data: deal } = await supabase
-      .from("deals")
-      .select("*")
-      .eq("contact_id", session.contact_id)
-      .eq("agent_id", newAgentId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
-
-    // 6. Buscar últimas 10 mensagens para contexto
-    const { data: conversationHistory } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("session_id", sessionId)
-      .order("created_at", { ascending: false })
-      .limit(10);
-
-    // 7. Montar payload para brain (igual ao process-message)
-    const brainPayload: BrainRequestContext = {
-      message: {
-        type: "text",
-        text: contextSummary, // ✅ contextSummary vira a mensagem
-      },
-      contact: session.contacts,
-      agent: session.agents,
-      session: {
-        id: session.id,
-        business_id: session.business_id,
-        contact_id: session.contact_id,
-        agent_id: session.agent_id,
-        integration_id: session.integration_id,
-        status: session.status,
-        started_at: session.started_at,
-        ended_at: session.ended_at,
-        metadata: session.metadata,
-      },
-      deal: deal || null,
-      platform: platform, // ✅ Plataforma real da integração
-      conversationHistory: conversationHistory?.reverse() || [],
-      metadata: {
-        processedAt: new Date().toISOString(),
-        bufferTime: 0,
-        mediaProcessed: false,
-      },
-    };
-
-    const brainWebhookUrl = newAgent.brain_webhook_url;
-
-    if (!brainWebhookUrl) {
-      logger.warn("No webhook configured for new agent", logCtx);
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: "Transfer completed but no webhook configured",
-          newAgentId,
-          newAgentName: newAgent.name,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    // 8. Chamar brain (fire-and-forget, igual ao process-message)
-    logger.info("Calling brain for new agent handoff", logCtx);
-
-    fetch(brainWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(brainPayload),
-    })
-      .then((res) => {
-        if (res.ok) {
-          logger.success("Brain webhook called successfully", logCtx);
-        } else {
-          logger.warn("Brain webhook returned non-OK status", {
-            ...logCtx,
-            data: { status: res.status },
-          });
-        }
-      })
-      .catch((err) => {
-        logger.error("Brain webhook failed", { ...logCtx, error: err });
-      });
-
     const elapsed = Math.round(performance.now() - start);
 
     logger.success("Transfer completed", { ...logCtx, durationMs: elapsed });
@@ -240,6 +126,7 @@ serve(async (req) => {
         newAgentId,
         newAgentName: newAgent.name,
         elapsed_ms: elapsed,
+        message: `Transferência concluída. A próxima mensagem do usuário será processada pelo agente "${newAgent.name}".`,
       }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );

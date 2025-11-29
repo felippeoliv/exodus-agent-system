@@ -4,7 +4,7 @@
 
 /**
  * Payload para a tool transfer-agent
- * Enviado pelo brain (n8n) quando detecta necessidade de transferência
+ * Enviado pelo LangChain agent quando detecta necessidade de transferência
  */
 export interface TransferAgentPayload {
   sessionId: string;
@@ -12,7 +12,7 @@ export interface TransferAgentPayload {
   newAgentId: string;
   businessId: string;
   transferReason?: string;
-  contextSummary: string; // Resumo que será enviado ao brain como mensagem
+  contextSummary: string; // Resumo do contexto para o novo agent
 }
 
 /**

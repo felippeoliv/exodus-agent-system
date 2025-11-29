@@ -132,7 +132,7 @@ export async function getOrCreateDeal(
 
 /**
  * Move deal para outro stage (dentro do mesmo pipeline)
- * Usado pelos tools do n8n
+ * Usado pelos tools do agent
  */
 export async function moveDealToStage(dealId: string, stageId: string) {
   const { data, error } = await supabase
