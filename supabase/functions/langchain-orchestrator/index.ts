@@ -696,7 +696,9 @@ function buildContextInjection(
     contactSection += `- **Telefone**: ${contact.phone}\n`;
     if (contact.email) contactSection += `- **Email**: ${contact.email}\n`;
     contactSection += `- **Status**: ${contact.status}\n`;
-    contactSection += `- **Cliente desde**: ${new Date(contact.created_at).toLocaleDateString("pt-BR")}\n`;
+    contactSection += `- **Cliente desde**: ${
+      new Date(contact.created_at).toLocaleDateString("pt-BR")
+    }\n`;
 
     if (tags.length > 0) {
       contactSection += `- **Tags**: ${tags.join(", ")}\n`;
@@ -707,7 +709,9 @@ function buildContextInjection(
       contactSection += `\n### Dados recentes:\n`;
       for (const data of contact_data.slice(0, 3)) {
         const summary = JSON.stringify(data.data).slice(0, 200);
-        contactSection += `- [${data.data_type}] ${summary}${summary.length >= 200 ? "..." : ""}\n`;
+        contactSection += `- [${data.data_type}] ${summary}${
+          summary.length >= 200 ? "..." : ""
+        }\n`;
       }
     }
 
@@ -1142,7 +1146,8 @@ Exemplos de uso natural:
       inputContent = trigger.message!.text;
     } else {
       // System invoke - create instruction from objective
-      inputContent = `[SISTEMA] Você foi invocado proativamente para realizar a seguinte tarefa:\n\n${trigger.objective}\n\nInicie a interação com o contato de forma natural e contextualizada.`;
+      inputContent =
+        `[SISTEMA] Você foi invocado proativamente para realizar a seguinte tarefa:\n\n${trigger.objective}\n\nInicie a interação com o contato de forma natural e contextualizada.`;
     }
 
     logger.info("Invoking agent", {

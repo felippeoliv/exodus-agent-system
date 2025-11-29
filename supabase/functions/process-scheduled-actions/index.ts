@@ -120,9 +120,7 @@ serve(async (req) => {
       const agent = Array.isArray(action.agents)
         ? action.agents[0]
         : action.agents;
-      const deal = Array.isArray(action.deals)
-        ? action.deals[0]
-        : action.deals;
+      const deal = Array.isArray(action.deals) ? action.deals[0] : action.deals;
       const journey = Array.isArray(action.agent_journeys)
         ? action.agent_journeys[0]
         : action.agent_journeys;
@@ -132,7 +130,8 @@ serve(async (req) => {
 
         // Construir contexto de variáveis
         const context = buildVariableContext({
-          contact: contact || { id: action.contact_id, phone: "", metadata: {} },
+          contact: contact ||
+            { id: action.contact_id, phone: "", metadata: {} },
           agent: agent || { id: action.agent_id, name: "Unknown" },
           business: {
             id: contact?.business_id || "",
