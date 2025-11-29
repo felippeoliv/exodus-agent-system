@@ -3,10 +3,7 @@
 // =============================================================================
 // Testa recebimento de mensagens de diferentes tipos (texto, áudio, imagem, etc)
 
-import {
-  assertEquals,
-  assertExists,
-} from "https://deno.land/std@0.220.0/assert/mod.ts";
+import { assertEquals, assertExists } from "std-assert";
 
 // Configuração - AJUSTE ESTAS VARIÁVEIS PARA SUA INSTÂNCIA
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ||
@@ -17,7 +14,7 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "your-anon-key";
 const TEST_BUSINESS_ID = Deno.env.get("TEST_BUSINESS_ID") || "test-business-id";
 const TEST_INTEGRATION_ID = Deno.env.get("TEST_INTEGRATION_ID") ||
   "test-integration-id";
-const TEST_AGENT_ID = Deno.env.get("TEST_AGENT_ID") || "test-agent-id";
+const _TEST_AGENT_ID = Deno.env.get("TEST_AGENT_ID") || "test-agent-id";
 const TEST_CONTACT_PHONE = Deno.env.get("TEST_CONTACT_PHONE") ||
   "+5511999999999";
 const TEST_UAZAPI_TOKEN = Deno.env.get("TEST_UAZAPI_TOKEN") || "test-token";

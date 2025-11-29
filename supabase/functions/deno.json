@@ -1,6 +1,8 @@
 {
   "imports": {
     "std/": "https://deno.land/std@0.168.0/",
+    "std-assert": "https://deno.land/std@0.220.0/assert/mod.ts",
+    "std-flags": "https://deno.land/std@0.220.0/flags/mod.ts",
     "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2",
     "@upstash/redis": "https://esm.sh/@upstash/redis@1.31.6",
     "@/shared/": "./_shared/",

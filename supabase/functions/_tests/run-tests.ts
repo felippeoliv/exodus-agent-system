@@ -5,7 +5,7 @@
 // =============================================================================
 // Script para rodar todos os testes contra a instância de produção
 
-import { parse } from "https://deno.land/std@0.220.0/flags/mod.ts";
+import { parse } from "std-flags";
 
 const args = parse(Deno.args, {
   string: ["filter", "env"],

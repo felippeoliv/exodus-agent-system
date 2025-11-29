@@ -3,10 +3,7 @@
 // =============================================================================
 // Testa execução de agents com LangChain/LangGraph
 
-import {
-  assertEquals,
-  assertExists,
-} from "https://deno.land/std@0.220.0/assert/mod.ts";
+import { assertEquals, assertExists } from "std-assert";
 
 // Configuração
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ||
