@@ -128,6 +128,90 @@ async function downloadMediaFromUAZApi(
   }
 }
 
+// ==================== UPLOAD PARA SUPABASE STORAGE ====================
+/**
+ * Faz upload de mídia para o Supabase Storage e retorna URL pública permanente
+ * Bucket: media-files (público)
+ * Path: {business_id}/{contact_id}/{timestamp}_{filename}
+ */
+async function uploadToSupabaseStorage(
+  fileUrl: string,
+  mimeType: string,
+  businessId: string,
+  contactId: string,
+  logCtx: LogContext,
+): Promise<string | null> {
+  try {
+    logger.info("Uploading to Supabase Storage", {
+      ...logCtx,
+      data: { mimeType },
+    });
+
+    // Baixa o arquivo
+    const response = await fetch(fileUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch file: ${response.status}`);
+    }
+
+    const fileBlob = await response.blob();
+    const fileBuffer = await fileBlob.arrayBuffer();
+
+    // Determina extensão baseado no mimeType
+    const extensionMap: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+      "audio/ogg": "ogg",
+      "audio/mpeg": "mp3",
+      "audio/mp3": "mp3",
+      "audio/mp4": "m4a",
+      "audio/wav": "wav",
+      "audio/webm": "webm",
+      "audio/x-m4a": "m4a",
+      "video/mp4": "mp4",
+      "video/webm": "webm",
+      "video/quicktime": "mov",
+      "application/pdf": "pdf",
+      "application/msword": "doc",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        "docx",
+    };
+
+    const extension = extensionMap[mimeType] || "bin";
+    const timestamp = Date.now();
+    const filename = `${timestamp}.${extension}`;
+    const storagePath = `${businessId}/${contactId}/${filename}`;
+
+    // Upload para o bucket media-files
+    const { data, error } = await supabase.storage
+      .from("media-files")
+      .upload(storagePath, fileBuffer, {
+        contentType: mimeType,
+        upsert: false,
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    // Gera URL pública
+    const { data: publicUrlData } = supabase.storage
+      .from("media-files")
+      .getPublicUrl(data.path);
+
+    logger.success("File uploaded to Supabase Storage", {
+      ...logCtx,
+      data: { path: data.path, publicUrl: publicUrlData.publicUrl },
+    });
+
+    return publicUrlData.publicUrl;
+  } catch (error) {
+    logger.error("Failed to upload to Supabase Storage", { ...logCtx, error });
+    return null;
+  }
+}
+
 // ==================== TRANSCRIÇÃO DE ÁUDIO ====================
 async function transcribeAudio(
   audioUrl: string,
@@ -431,6 +515,18 @@ function formatMessageContext(type: string, message: string): string {
   return contexts[type] || `Conteúdo recebido (${type}): "${message}"`;
 }
 
+/** Retorna mime type padrão baseado no tipo de mensagem */
+function getMimeTypeFromMessageType(type: string): string {
+  const mimeTypes: Record<string, string> = {
+    audio: "audio/ogg",
+    image: "image/jpeg",
+    video: "video/mp4",
+    document: "application/pdf",
+    sticker: "image/webp",
+  };
+  return mimeTypes[type] || "application/octet-stream";
+}
+
 // ==================== BUFFER LOGIC COM REDIS ====================
 async function processWithBuffer(
   redis: Redis,
@@ -563,6 +659,7 @@ serve(async (req) => {
     // Processa mídia
     let processedMessage = context.message.text || "";
     let mediaUrl = context.message.url;
+    let tempMediaUrl = mediaUrl; // URL temporária da plataforma (para processamento)
 
     // Baixa mídia APENAS se for UAZApi e não tiver URL
     if (
@@ -578,11 +675,34 @@ serve(async (req) => {
       );
 
       if (mediaData?.fileURL) {
-        mediaUrl = mediaData.fileURL;
+        tempMediaUrl = mediaData.fileURL;
       }
     }
 
-    // Transcreve/analisa mídia
+    // Upload para Supabase Storage (URL permanente)
+    // Faz isso ANTES de processar, pois a URL temporária pode expirar
+    if (context.message.type !== "text" && tempMediaUrl) {
+      const mimeType = context.message.mimetype ||
+        getMimeTypeFromMessageType(context.message.type);
+
+      const storageUrl = await uploadToSupabaseStorage(
+        tempMediaUrl,
+        mimeType,
+        integration.business_id,
+        context.contact.id,
+        logCtx,
+      );
+
+      if (storageUrl) {
+        mediaUrl = storageUrl; // Usa URL permanente do Storage
+      } else {
+        // Fallback: usa URL temporária se upload falhar
+        mediaUrl = tempMediaUrl;
+        logger.warn("Using temporary URL (Storage upload failed)", logCtx);
+      }
+    }
+
+    // Transcreve/analisa mídia (usa URL do Storage ou temporária)
     if (context.message.type !== "text" && mediaUrl) {
       switch (context.message.type) {
         case "audio":

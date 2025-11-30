@@ -12,7 +12,6 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import { saveToChatHistory } from "../_shared/chat-history.ts";
 import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
 
 // Local types for send-message
@@ -368,7 +367,7 @@ async function processMessage(
 ): Promise<
   { success: boolean; error?: string; result?: Record<string, unknown> }
 > {
-  const { message, platform, contact, agent } = payload;
+  const { message, platform, contact } = payload;
   const { text, url, type, outputType } = message;
 
   // Extrai plataforma e credenciais
@@ -512,26 +511,9 @@ async function processMessage(
       logCtx,
     );
 
-    // ✅ Salvar mensagem na memória do agent (chat_histories)
-    // CRÍTICO para journeys: LangChain não vê essas mensagens, então salvamos manualmente
-    if (session) {
-      await saveToChatHistory({
-        session_id: payload.session.id,
-        business_id: session.business_id,
-        contact_id: contact.id,
-        agent_id: agent.id,
-        integration_id: session.integration_id,
-        direction: "outgoing",
-        content: text || "",
-        metadata: {
-          source: payload.metadata?.source || "send-message", // journey | manual | etc
-          journey_id: payload.metadata?.journey_id,
-          step_id: payload.metadata?.step_id,
-          is_split: payload.metadata?.isSplit,
-          split_index: payload.metadata?.splitIndex,
-        },
-      });
-    }
+    // Memória do agent é gerenciada pelo PostgresSaver (LangGraph checkpointer)
+    // Para journeys: quando o agent for invocado novamente, o histórico completo
+    // pode ser reconstruído a partir da tabela messages se necessário
 
     return {
       success: true,

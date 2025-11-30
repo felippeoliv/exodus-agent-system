@@ -23,7 +23,6 @@ import { BaseChatModel } from "npm:@langchain/core@0.3.13/language_models/chat_m
 import { z } from "npm:zod@3.24.1";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import { saveToChatHistory } from "../_shared/chat-history.ts";
 
 // =============================================================================
 // TYPES
@@ -803,17 +802,8 @@ async function sendToWhatsApp(
       });
     }
 
-    // Salva na memória do agent (chat_histories)
-    await saveToChatHistory({
-      session_id: ctx.sessionId,
-      business_id: ctx.businessId,
-      contact_id: ctx.contactId,
-      agent_id: ctx.agentId,
-      integration_id: ctx.integrationId,
-      direction: "outgoing",
-      content: text,
-      metadata: { source: "agent_tool", type },
-    });
+    // Memória do agent é gerenciada automaticamente pelo PostgresSaver (LangGraph checkpointer)
+    // Mensagens são persistidas na tabela messages acima
 
     return { success: true, messageId };
   } catch (error) {
