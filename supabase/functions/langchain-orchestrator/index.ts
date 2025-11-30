@@ -880,7 +880,7 @@ const REMOTE_TOOL_DEFINITIONS: Record<
     endpoint: "/functions/v1/start-journey",
   },
 
-  "get-contact-context": {
+  get_contact_context: {
     description:
       "Consulta informações detalhadas do contato: histórico de dados salvos, mensagens recentes, tags e deal. Use quando precisar de mais detalhes além do contexto básico injetado.",
     schema: z.object({
