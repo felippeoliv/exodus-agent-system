@@ -868,21 +868,22 @@ const REMOTE_TOOL_DEFINITIONS: Record<
     description:
       "Atualiza informações do deal/oportunidade. Use para qualificação, fechamento e metadados.",
     schema: z.object({
-      status: z.enum(["open", "won", "lost"]).optional().describe(
+      status: z.enum(["open", "won", "lost"]).nullable().optional().describe(
         "Status do deal: 'won' quando ganhou, 'lost' quando perdeu",
       ),
-      status_reason: z.string().optional().describe(
-        "Motivo do fechamento (salvo em metadata)",
+      status_reason: z.string().nullable().optional().describe(
+        "Motivo do fechamento (salvo em custom_fields)",
       ),
       qualification_status: z
         .enum(["qualified", "unqualified", "in_review", "not_qualified"])
+        .nullable()
         .optional()
         .describe("Status de qualificação"),
-      qualification_summary: z.string().optional().describe(
+      qualification_summary: z.string().nullable().optional().describe(
         "Resumo da qualificação",
       ),
-      custom_fields: z.record(z.any()).optional().describe(
-        "Campos personalizados salvos em metadata (ex: produto, faturamento, dor)",
+      custom_fields: z.record(z.any()).nullable().optional().describe(
+        "Campos personalizados salvos em custom_fields (ex: produto, faturamento, dor)",
       ),
     }),
     endpoint: "/functions/v1/update-deal",
