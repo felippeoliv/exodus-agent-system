@@ -140,7 +140,8 @@ interface OrchestratorRequest {
       use_speaker_boost: boolean;
     };
   };
-  session: {
+  /** Session info - OPCIONAL para system_invoke (será criada automaticamente) */
+  session?: {
     id: string;
     status: string;
   };
@@ -1751,10 +1752,81 @@ serve(async (req) => {
     if (trigger.type === "system_invoke" && !trigger.objective) {
       throw new Error("system_invoke trigger requires objective");
     }
+    // user_message REQUER session (comportamento existente)
+    if (trigger.type === "user_message" && !payload.session?.id) {
+      throw new Error("user_message trigger requires session.id");
+    }
+
+    // ==========================================================================
+    // AUTO-CREATE SESSION (for system_invoke without session)
+    // ==========================================================================
+    let sessionId = payload.session?.id;
+
+    if (!sessionId && trigger.type === "system_invoke") {
+      logger.info("Creating session for system_invoke", {
+        agentId: payload.agent.id,
+        data: {
+          contactId: payload.contact.id,
+          objective: trigger.objective?.slice(0, 50),
+        },
+      });
+
+      // Verificar se já existe sessão ativa para este contato+agent
+      const { data: existingSession } = await supabase
+        .from("sessions")
+        .select("id, status")
+        .eq("contact_id", payload.contact.id)
+        .eq("agent_id", payload.agent.id)
+        .eq("status", "active")
+        .single();
+
+      if (existingSession) {
+        // Reutiliza sessão existente
+        sessionId = existingSession.id;
+        logger.info("Reusing existing active session", {
+          sessionId,
+          data: { contactId: payload.contact.id },
+        });
+      } else {
+        // Cria nova sessão
+        const { data: newSession, error: sessionError } = await supabase
+          .from("sessions")
+          .insert({
+            business_id: payload.business_id,
+            contact_id: payload.contact.id,
+            agent_id: payload.agent.id,
+            integration_id: payload.integration_id,
+            status: "active",
+            trigger_type: "system_invoke",
+            trigger_metadata: {
+              objective: trigger.objective,
+              source: trigger.source || "api",
+              journey_id: trigger.journey_id,
+              step_id: trigger.step_id,
+            },
+          })
+          .select("id, status")
+          .single();
+
+        if (sessionError || !newSession) {
+          throw new Error(
+            `Failed to create session: ${
+              sessionError?.message || "Unknown error"
+            }`,
+          );
+        }
+
+        sessionId = newSession.id;
+        logger.success("Session created for system_invoke", {
+          sessionId,
+          data: { contactId: payload.contact.id },
+        });
+      }
+    }
 
     logger.info("LangChain orchestrator invoked", {
       agentId: payload.agent.id,
-      sessionId: payload.session.id,
+      sessionId,
       data: {
         contactId: payload.contact.id,
         triggerType: trigger.type,
@@ -1763,6 +1835,7 @@ serve(async (req) => {
         messageType: trigger.message?.type,
         hasMediaParts: !!trigger.mediaParts?.length,
         mediaPartsCount: trigger.mediaParts?.length || 0,
+        sessionAutoCreated: !payload.session?.id,
       },
     });
 
@@ -1802,7 +1875,7 @@ serve(async (req) => {
       contactId: payload.contact.id,
       contactPhone: payload.contact.phone,
       agentId: payload.agent.id,
-      sessionId: payload.session.id,
+      sessionId: sessionId!, // Garantido existir após auto-create
       businessId: payload.business_id,
       integrationId: payload.integration_id,
       dealId: payload.deal?.id || contactContext?.deal?.id,
@@ -1842,7 +1915,7 @@ serve(async (req) => {
 
     if (transferableAgents.length > 0) {
       logger.info("Transferable agents loaded", {
-        sessionId: payload.session.id,
+        sessionId: sessionId,
         data: {
           count: transferableAgents.length,
           agents: transferableAgents.map((a) => a.name),
@@ -1857,7 +1930,7 @@ serve(async (req) => {
 
     if (pipelineStages.length > 0) {
       logger.info("Pipeline stages loaded", {
-        sessionId: payload.session.id,
+        sessionId: sessionId,
         data: {
           count: pipelineStages.length,
           stages: pipelineStages.map((s) => s.name),
@@ -1919,7 +1992,7 @@ Exemplos de uso natural:
 
     const agentConfig = {
       configurable: {
-        thread_id: payload.session.id,
+        thread_id: sessionId,
       },
     };
 
@@ -1950,12 +2023,12 @@ Exemplos de uso natural:
         // Build multimodal content array
         const multimodalContent = await buildMultimodalContent(
           trigger.mediaParts!,
-          payload.session.id,
+          sessionId!,
           config.provider,
         );
 
         logger.info("Building multimodal message", {
-          sessionId: payload.session.id,
+          sessionId: sessionId,
           data: {
             partsCount: trigger.mediaParts!.length,
             contentPartsCount: multimodalContent.length,
@@ -1980,7 +2053,7 @@ Exemplos de uso natural:
           logger.info(
             "Falling back to text-only (provider not multimodal capable)",
             {
-              sessionId: payload.session.id,
+              sessionId: sessionId,
               data: { provider: config.provider, model: config.model },
             },
           );
@@ -2000,9 +2073,9 @@ Exemplos de uso natural:
       : inputMessage.content.length; // array length for multimodal
 
     logger.info("Invoking agent", {
-      sessionId: payload.session.id,
+      sessionId: sessionId,
       data: {
-        threadId: payload.session.id,
+        threadId: sessionId,
         triggerType: trigger.type,
         inputLength,
         isMultimodal: Array.isArray(inputMessage.content),
@@ -2031,7 +2104,7 @@ Exemplos de uso natural:
     const messagesSent = ctx.messagesSent;
 
     logger.success("Agent execution complete", {
-      sessionId: payload.session.id,
+      sessionId: sessionId,
       data: {
         messagesSent,
         durationMs: elapsed,
@@ -2044,7 +2117,7 @@ Exemplos de uso natural:
     // Log warning se nenhuma mensagem foi enviada (pode ser intencional, ex: após end_session)
     if (messagesSent === 0) {
       logger.warn("Agent completed without sending any messages", {
-        sessionId: payload.session.id,
+        sessionId: sessionId,
         data: { triggerType: trigger.type },
       });
     }
@@ -2054,7 +2127,7 @@ Exemplos de uso natural:
         success: true,
         elapsed_ms: elapsed,
         messages_sent: messagesSent,
-        session_id: payload.session.id,
+        session_id: sessionId,
         trigger_type: trigger.type,
       }),
       {
