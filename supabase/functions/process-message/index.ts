@@ -528,57 +528,131 @@ function getMimeTypeFromMessageType(type: string): string {
 }
 
 // ==================== BUFFER LOGIC COM REDIS ====================
-async function processWithBuffer(
+
+/**
+ * Buffer inteligente que:
+ * 1. Agrega mensagens durante buffer_time (comportamento original)
+ * 2. Também agrega mensagens que chegam DURANTE o processamento do orchestrator
+ *
+ * Keys usadas:
+ * - {sessionId}:queue      - Fila de mensagens aguardando
+ * - {sessionId}:lock       - Lock durante agregação (buffer_time)
+ * - {sessionId}:timer      - Timer para estender buffer_time se novas msgs chegam
+ * - {sessionId}:processing - Lock durante processamento do orchestrator
+ */
+
+/**
+ * Adiciona mensagem no buffer.
+ * Retorna 'process' se deve processar, 'queued' se foi bufferizado.
+ */
+async function addToBuffer(
   redis: Redis,
   sessionId: string,
   messageBlock: MessageBlock,
   bufferTime: number,
   logCtx: LogContext,
-) {
+): Promise<"process" | "queued"> {
+  const queueKey = `${sessionId}:queue`;
   const lockKey = `${sessionId}:lock`;
   const timerKey = `${sessionId}:timer`;
-  const queueKey = sessionId;
+  const processingKey = `${sessionId}:processing`;
 
   // Adiciona mensagem na fila
   await redis.rpush(queueKey, JSON.stringify(messageBlock));
 
-  // Tenta adquirir lock
+  // Se orchestrator está processando, só adiciona no buffer e retorna
+  const isProcessing = await redis.get(processingKey);
+  if (isProcessing) {
+    logger.info("Message buffered (orchestrator processing)", logCtx);
+    return "queued";
+  }
+
+  // Tenta adquirir lock de agregação
   const lockAcquired = await redis.set(lockKey, "1", {
     nx: true,
-    ex: bufferTime + 10,
+    ex: Math.max(bufferTime, 1) + 30, // Lock expira após buffer_time + margem
   });
 
   if (!lockAcquired) {
-    // Outra execução já tem o lock
+    // Outra execução tem o lock - estende o timer pra agregar esta msg
     const timerTimestamp = Date.now() + bufferTime * 1000;
-    await redis.set(timerKey, timerTimestamp, { ex: bufferTime + 5 });
-
-    logger.debug("Message queued in buffer", logCtx);
-    return null;
+    await redis.set(timerKey, timerTimestamp.toString(), {
+      ex: bufferTime + 10,
+    });
+    logger.debug("Message queued in buffer (extending timer)", logCtx);
+    return "queued";
   }
 
-  // Adquiriu lock, seta timer
+  // Adquiriu lock, seta timer inicial
   const timerTimestamp = Date.now() + bufferTime * 1000;
-  await redis.set(timerKey, timerTimestamp, { ex: bufferTime + 5 });
+  await redis.set(timerKey, timerTimestamp.toString(), { ex: bufferTime + 10 });
 
-  // Aguarda buffer time
+  // Aguarda buffer_time, mas verifica se timer foi estendido
   let iterations = 0;
-  while (iterations < 60) {
-    await new Promise((r) => setTimeout(r, bufferTime * 1000));
+  const maxIterations = 60; // Máximo 60 iterações pra evitar loop infinito
+
+  while (iterations < maxIterations) {
+    // Espera o buffer_time (mínimo 500ms pra não travar)
+    const waitTime = Math.max(bufferTime * 1000, 500);
+    await new Promise((r) => setTimeout(r, waitTime));
 
     const currentTimer = await redis.get(timerKey);
-    if (!currentTimer || parseInt(currentTimer as string) <= Date.now()) break;
+    if (!currentTimer || parseInt(currentTimer as string) <= Date.now()) {
+      break;
+    }
 
     iterations++;
   }
 
-  // Busca todas as mensagens da fila
+  // Marca que vamos começar a processar (lock de processamento)
+  // Expira em 2 minutos (timeout máximo do orchestrator)
+  await redis.set(processingKey, "1", { ex: 120 });
+
+  // Libera lock de agregação (mas mantém processing)
+  await redis.del(lockKey, timerKey);
+
+  return "process";
+}
+
+/**
+ * Busca todas as mensagens do buffer e limpa a fila.
+ */
+async function getBufferedMessages(
+  redis: Redis,
+  sessionId: string,
+): Promise<string[]> {
+  const queueKey = `${sessionId}:queue`;
+
+  // Busca todas as mensagens
   const messages = await redis.lrange(queueKey, 0, -1);
 
-  // Limpa Redis
-  await redis.del(queueKey, lockKey, timerKey);
+  // Limpa a fila
+  await redis.del(queueKey);
 
   return messages;
+}
+
+/**
+ * Verifica se há mensagens novas no buffer.
+ */
+async function hasBufferedMessages(
+  redis: Redis,
+  sessionId: string,
+): Promise<boolean> {
+  const queueKey = `${sessionId}:queue`;
+  const length = await redis.llen(queueKey);
+  return length > 0;
+}
+
+/**
+ * Libera o lock de processamento.
+ */
+async function releaseProcessingLock(
+  redis: Redis,
+  sessionId: string,
+): Promise<void> {
+  const processingKey = `${sessionId}:processing`;
+  await redis.del(processingKey);
 }
 
 // ==================== BUSCAR INTEGRAÇÕES DE IA ====================
@@ -842,12 +916,13 @@ serve(async (req) => {
       message: processedMessage,
       type: context.message.type,
       timestamp: new Date().toISOString(),
-      id: sessionId,
+      id: crypto.randomUUID(), // ID único da mensagem
       mediaUrl: mediaUrl || undefined,
       mimeType: context.message.mimetype || undefined,
     };
 
-    const messages = await processWithBuffer(
+    // Adiciona ao buffer e verifica se deve processar
+    const bufferResult = await addToBuffer(
       redis,
       sessionId,
       messageBlock,
@@ -855,8 +930,8 @@ serve(async (req) => {
       logCtx,
     );
 
-    if (messages === null) {
-      logger.info("Message queued", logCtx);
+    if (bufferResult === "queued") {
+      logger.info("Message queued in buffer", logCtx);
 
       return new Response(
         JSON.stringify({
@@ -870,74 +945,9 @@ serve(async (req) => {
       );
     }
 
-    // Agrega mensagens
-    const parsedMessages: MessageBlock[] = messages.map((m) =>
-      typeof m === "string" ? JSON.parse(m) : m
-    );
-
-    // Texto agregado (para fallback/providers não-multimodais)
-    const aggregatedText = parsedMessages
-      .map((m) => formatMessageContext(m.type, m.message))
-      .join("\n\n");
-
-    // MediaParts para multimodal nativo
-    const mediaParts: MediaPart[] = parsedMessages.map((m) => {
-      const part: MediaPart = {
-        type: m.type as MediaPartType,
-        text: m.message, // texto processado como fallback
-      };
-
-      // Adiciona URL e mimeType se disponível (para multimodal nativo)
-      if (m.mediaUrl) {
-        part.url = m.mediaUrl;
-      }
-      if (m.mimeType) {
-        part.mimeType = m.mimeType;
-      }
-
-      return part;
-    });
-
-    logger.info("Messages aggregated", {
-      ...logCtx,
-      data: {
-        count: parsedMessages.length,
-        totalChars: aggregatedText.length,
-        mediaPartsWithUrl: mediaParts.filter((p) => p.url).length,
-      },
-    });
-
-    // Mostrar "escrevendo..." antes de processar (fire-and-forget)
-    if (
-      integration?.credentials?.url &&
-      integration?.credentials?.token &&
-      integration.service === "uazapi"
-    ) {
-      const estimatedDelay = 15000; // 15 segundos
-      const cleanNumber = context.contact.phone.replace(/^\+/, "");
-
-      fetch(`${integration.credentials.url}/message/presence`, {
-        method: "POST",
-        headers: {
-          token: integration.credentials.token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          number: cleanNumber,
-          presence: "composing",
-          delay: estimatedDelay,
-        }),
-      }).catch(() => {}); // Ignora erro
-
-      logger.debug("Presence 'composing' sent", {
-        ...logCtx,
-        data: { delayMs: estimatedDelay, number: cleanNumber },
-      });
-    }
-
-    // Envia para LangChain orchestrator
-    logger.info("Routing to LangChain orchestrator", logCtx);
-
+    // ========================================================================
+    // PROCESSING LOOP - Processa mensagens e reprocessa se chegarem novas
+    // ========================================================================
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
@@ -948,72 +958,183 @@ serve(async (req) => {
       .eq("business_id", integration.business_id)
       .eq("status", "active");
 
-    // Payload para LangChain orchestrator
-    const orchestratorPayload = {
-      message: {
-        type: context.message.type,
-        text: aggregatedText,
-        url: mediaUrl,
-      },
-      // MediaParts para multimodal nativo (orchestrator decide se usa ou não)
-      mediaParts,
-      contact: {
-        id: context.contact.id,
-        name: context.contact.name,
-        phone: context.contact.phone,
-        email: context.contact.email,
-        business_id: context.contact.business_id,
-      },
-      agent: {
-        id: context.agent.id,
-        name: context.agent.name,
-        message_delay: context.agent.message_delay,
-        voice_enabled: context.agent.voice_enabled,
-        voice_id: context.agent.voice_id,
-        voice_settings: context.agent.voice_settings,
-      },
-      session: {
-        id: context.session.id,
-        status: context.session.status,
-      },
-      deal: context.deal ? { id: context.deal.id } : undefined,
-      platform: {
-        service: integration.service,
-        credentials: integration.credentials,
-      },
-      allIntegrations: allIntegrations || [],
-      business_id: integration.business_id,
-      integration_id: integration.id,
-    };
+    let totalMessagesProcessed = 0;
+    let loopCount = 0;
+    const maxLoops = 10; // Limite de segurança
 
-    // Fire-and-forget call to langchain-orchestrator
-    fetch(`${supabaseUrl}/functions/v1/langchain-orchestrator`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(orchestratorPayload),
-    }).catch((err) => {
-      logger.error("LangChain orchestrator failed", {
-        ...logCtx,
-        error: err,
-      });
-    });
+    try {
+      while (loopCount < maxLoops) {
+        loopCount++;
+
+        // Busca todas as mensagens do buffer
+        const messages = await getBufferedMessages(redis, sessionId);
+
+        if (messages.length === 0) {
+          logger.debug("No messages in buffer, exiting loop", logCtx);
+          break;
+        }
+
+        // Agrega mensagens
+        const parsedMessages: MessageBlock[] = messages.map((m) =>
+          typeof m === "string" ? JSON.parse(m) : m
+        );
+
+        // Texto agregado (para fallback/providers não-multimodais)
+        const aggregatedText = parsedMessages
+          .map((m) => formatMessageContext(m.type, m.message))
+          .join("\n\n");
+
+        // MediaParts para multimodal nativo
+        const mediaParts: MediaPart[] = parsedMessages.map((m) => {
+          const part: MediaPart = {
+            type: m.type as MediaPartType,
+            text: m.message,
+          };
+
+          if (m.mediaUrl) {
+            part.url = m.mediaUrl;
+          }
+          if (m.mimeType) {
+            part.mimeType = m.mimeType;
+          }
+
+          return part;
+        });
+
+        logger.info("Processing message batch", {
+          ...logCtx,
+          data: {
+            loopCount,
+            count: parsedMessages.length,
+            totalChars: aggregatedText.length,
+            mediaPartsWithUrl: mediaParts.filter((p) => p.url).length,
+          },
+        });
+
+        // Mostrar "escrevendo..." antes de processar
+        if (
+          integration?.credentials?.url &&
+          integration?.credentials?.token &&
+          integration.service === "uazapi"
+        ) {
+          const cleanNumber = context.contact.phone.replace(/^\+/, "");
+
+          fetch(`${integration.credentials.url}/message/presence`, {
+            method: "POST",
+            headers: {
+              token: integration.credentials.token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              number: cleanNumber,
+              presence: "composing",
+            }),
+          }).catch(() => {});
+        }
+
+        // Payload para LangChain orchestrator
+        const orchestratorPayload = {
+          message: {
+            type: context.message.type,
+            text: aggregatedText,
+            url: mediaUrl,
+          },
+          mediaParts,
+          contact: {
+            id: context.contact.id,
+            name: context.contact.name,
+            phone: context.contact.phone,
+            email: context.contact.email,
+            business_id: context.contact.business_id,
+          },
+          agent: {
+            id: context.agent.id,
+            name: context.agent.name,
+            message_delay: context.agent.message_delay,
+            voice_enabled: context.agent.voice_enabled,
+            voice_id: context.agent.voice_id,
+            voice_settings: context.agent.voice_settings,
+          },
+          session: {
+            id: context.session.id,
+            status: context.session.status,
+          },
+          deal: context.deal ? { id: context.deal.id } : undefined,
+          platform: {
+            service: integration.service,
+            credentials: integration.credentials,
+          },
+          allIntegrations: allIntegrations || [],
+          business_id: integration.business_id,
+          integration_id: integration.id,
+        };
+
+        // Chamada SÍNCRONA ao orchestrator (espera terminar)
+        logger.info("Invoking orchestrator (sync)", logCtx);
+
+        const orchestratorResponse = await fetch(
+          `${supabaseUrl}/functions/v1/langchain-orchestrator`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${serviceKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(orchestratorPayload),
+          },
+        );
+
+        if (!orchestratorResponse.ok) {
+          const errorText = await orchestratorResponse.text();
+          logger.error("Orchestrator failed", {
+            ...logCtx,
+            error: errorText,
+            data: { status: orchestratorResponse.status },
+          });
+        } else {
+          const result = await orchestratorResponse.json();
+          logger.success("Orchestrator completed", {
+            ...logCtx,
+            data: {
+              messagesSent: result.messages_sent,
+              elapsed: result.elapsed_ms,
+            },
+          });
+        }
+
+        totalMessagesProcessed += parsedMessages.length;
+
+        // Verifica se chegaram mais mensagens durante o processamento
+        const hasMore = await hasBufferedMessages(redis, sessionId);
+        if (!hasMore) {
+          logger.debug("No new messages, exiting loop", logCtx);
+          break;
+        }
+
+        logger.info("New messages arrived during processing, reprocessing", {
+          ...logCtx,
+          data: { loopCount },
+        });
+      }
+    } finally {
+      // SEMPRE libera o lock de processamento
+      await releaseProcessingLock(redis, sessionId);
+    }
 
     const elapsed = Math.round(performance.now() - start);
 
     logger.success("Processing completed", {
       ...logCtx,
       durationMs: elapsed,
-      data: { messagesProcessed: parsedMessages.length },
+      data: { totalMessagesProcessed, loops: loopCount },
     });
 
     return new Response(
       JSON.stringify({
         success: true,
         session_id: sessionId,
-        messages_processed: parsedMessages.length,
+        messages_processed: totalMessagesProcessed,
+        loops: loopCount,
         elapsed_ms: elapsed,
       }),
       {

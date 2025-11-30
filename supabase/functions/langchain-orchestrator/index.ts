@@ -181,6 +181,10 @@ interface ToolExecutionContext {
   // Estado mutável durante execução
   messagesSent: number;
   isTyping: boolean;
+  // Lock para garantir envio sequencial de mensagens
+  // Quando múltiplas send_message são chamadas em paralelo pelo LLM,
+  // este lock garante que sejam enviadas uma por vez, mantendo a ordem
+  sendMessageLock: Promise<void>;
 }
 
 /** Agent disponível para transferência */
@@ -1444,71 +1448,92 @@ function createTools(
   const tools: any[] = [];
 
   // 1. SEND_MESSAGE TOOL - Sempre disponível (é a tool principal)
+  // Usa lock para garantir envio sequencial quando LLM chama múltiplas vezes em paralelo
   const sendMessageTool = tool(
     async (input: { text: string; type?: "text" | "audio" | null }) => {
-      const { text, type: inputType } = input;
-      const type = inputType || "text"; // Default to "text" if null/undefined
+      // Aguarda o lock anterior terminar para garantir ordem
+      // Quando LLM retorna múltiplas tool_calls, elas são executadas em paralelo
+      // Este lock garante que as mensagens sejam enviadas uma por vez
+      const previousLock = ctx.sendMessageLock;
+      let resolveCurrentLock: () => void;
+      ctx.sendMessageLock = new Promise((resolve) => {
+        resolveCurrentLock = resolve;
+      });
 
-      // Rate limit check
-      if (ctx.messagesSent >= MAX_MESSAGES_PER_TURN) {
-        logger.warn("Rate limit reached", {
-          sessionId: ctx.sessionId,
-          data: { messagesSent: ctx.messagesSent, max: MAX_MESSAGES_PER_TURN },
-        });
-        return JSON.stringify({
-          success: false,
-          error:
-            `Limite de ${MAX_MESSAGES_PER_TURN} mensagens por turno atingido`,
-        });
-      }
+      try {
+        // Aguarda a mensagem anterior terminar de enviar
+        await previousLock;
 
-      // Delay entre mensagens (exceto na primeira)
-      if (ctx.messagesSent > 0) {
-        const delay = ctx.agent.message_delay ?? DEFAULT_MESSAGE_DELAY_MS;
-        await new Promise((resolve) => setTimeout(resolve, delay * 1000));
-      }
+        const { text, type: inputType } = input;
+        const type = inputType || "text"; // Default to "text" if null/undefined
 
-      // Valida voice_enabled para áudio
-      const finalType = type === "audio" && ctx.agent.voice_enabled
-        ? "audio"
-        : "text";
-
-      let audioUrl: string | undefined;
-
-      // Gera áudio se necessário
-      if (finalType === "audio") {
-        const generatedUrl = await generateAudio(text, ctx);
-        if (generatedUrl) {
-          audioUrl = generatedUrl;
-        } else {
-          // Fallback para texto se TTS falhar
-          logger.warn("TTS failed, falling back to text", {
+        // Rate limit check
+        if (ctx.messagesSent >= MAX_MESSAGES_PER_TURN) {
+          logger.warn("Rate limit reached", {
             sessionId: ctx.sessionId,
+            data: {
+              messagesSent: ctx.messagesSent,
+              max: MAX_MESSAGES_PER_TURN,
+            },
+          });
+          return JSON.stringify({
+            success: false,
+            error:
+              `Limite de ${MAX_MESSAGES_PER_TURN} mensagens por turno atingido`,
           });
         }
+
+        // Delay entre mensagens (exceto na primeira)
+        if (ctx.messagesSent > 0) {
+          const delay = ctx.agent.message_delay ?? DEFAULT_MESSAGE_DELAY_MS;
+          await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+        }
+
+        // Valida voice_enabled para áudio
+        const finalType = type === "audio" && ctx.agent.voice_enabled
+          ? "audio"
+          : "text";
+
+        let audioUrl: string | undefined;
+
+        // Gera áudio se necessário
+        if (finalType === "audio") {
+          const generatedUrl = await generateAudio(text, ctx);
+          if (generatedUrl) {
+            audioUrl = generatedUrl;
+          } else {
+            // Fallback para texto se TTS falhar
+            logger.warn("TTS failed, falling back to text", {
+              sessionId: ctx.sessionId,
+            });
+          }
+        }
+
+        // Envia mensagem
+        const result = await sendToWhatsApp(
+          ctx,
+          text,
+          audioUrl ? "audio" : "text",
+          audioUrl,
+        );
+
+        if (result.success) {
+          ctx.messagesSent++;
+          logger.success("Message sent via tool", {
+            sessionId: ctx.sessionId,
+            data: {
+              messageNumber: ctx.messagesSent,
+              type: audioUrl ? "audio" : "text",
+              textLength: text.length,
+            },
+          });
+        }
+
+        return JSON.stringify(result);
+      } finally {
+        // Libera o lock para a próxima mensagem
+        resolveCurrentLock!();
       }
-
-      // Envia mensagem
-      const result = await sendToWhatsApp(
-        ctx,
-        text,
-        audioUrl ? "audio" : "text",
-        audioUrl,
-      );
-
-      if (result.success) {
-        ctx.messagesSent++;
-        logger.success("Message sent via tool", {
-          sessionId: ctx.sessionId,
-          data: {
-            messageNumber: ctx.messagesSent,
-            type: audioUrl ? "audio" : "text",
-            textLength: text.length,
-          },
-        });
-      }
-
-      return JSON.stringify(result);
     },
     {
       name: "send_message",
@@ -1885,6 +1910,7 @@ serve(async (req) => {
       contactContext: contactContext || undefined,
       messagesSent: 0,
       isTyping: false,
+      sendMessageLock: Promise.resolve(), // Inicia desbloqueado
     };
 
     // ==========================================================================
