@@ -32,29 +32,27 @@ serve(async (req) => {
 
     logger.info("Session timeout cron started");
 
-    // 1. Buscar sessões ativas com timeout excedido
-    // Query: sessions onde updated_at < now() - agent.session_timeout_minutes
-    const { data: expiredSessions, error: queryError } = await supabase
+    // 1. Buscar sessões ativas com seus agentes
+    const { data: activeSessions, error: queryError } = await supabase
       .from("sessions")
       .select(`
         id,
         contact_id,
         agent_id,
-        updated_at,
+        started_at,
         agents!inner (
           id,
           name,
           session_timeout_minutes
         )
       `)
-      .eq("status", "active")
-      .not("updated_at", "is", null);
+      .eq("status", "active");
 
     if (queryError) {
       throw new Error(`Failed to query sessions: ${queryError.message}`);
     }
 
-    if (!expiredSessions || expiredSessions.length === 0) {
+    if (!activeSessions || activeSessions.length === 0) {
       logger.info("No active sessions to check");
       return new Response(
         JSON.stringify({
@@ -77,17 +75,31 @@ serve(async (req) => {
       minutesInactive: number;
     }> = [];
 
-    // Filtrar sessões que excederam o timeout
-    for (const session of expiredSessions) {
+    // 2. Para cada sessão, verificar a última mensagem
+    for (const session of activeSessions) {
       const agent = session.agents as unknown as {
         name: string;
         session_timeout_minutes: number;
       };
       const timeoutMinutes = agent.session_timeout_minutes || 120;
 
-      const updatedAt = new Date(session.updated_at);
+      // Buscar a última mensagem da sessão
+      const { data: lastMessage } = await supabase
+        .from("messages")
+        .select("created_at")
+        .eq("session_id", session.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      // Se não tem mensagem, usar started_at da sessão
+      const lastActivityAt = lastMessage?.created_at || session.started_at;
+
+      if (!lastActivityAt) continue;
+
+      const lastActivity = new Date(lastActivityAt);
       const minutesInactive = Math.floor(
-        (now.getTime() - updatedAt.getTime()) / (1000 * 60),
+        (now.getTime() - lastActivity.getTime()) / (1000 * 60),
       );
 
       if (minutesInactive >= timeoutMinutes) {
@@ -101,12 +113,12 @@ serve(async (req) => {
 
     if (sessionsToEnd.length === 0) {
       logger.info("No expired sessions found", {
-        data: { checked: expiredSessions.length },
+        data: { checked: activeSessions.length },
       });
       return new Response(
         JSON.stringify({
           success: true,
-          checked: expiredSessions.length,
+          checked: activeSessions.length,
           expired: 0,
           message: "No sessions exceeded timeout",
         }),
@@ -119,7 +131,7 @@ serve(async (req) => {
 
     logger.info("Found expired sessions", {
       data: {
-        checked: expiredSessions.length,
+        checked: activeSessions.length,
         expired: sessionsToEnd.length,
       },
     });
@@ -174,7 +186,7 @@ serve(async (req) => {
 
     logger.success("Session timeout cron completed", {
       data: {
-        checked: expiredSessions.length,
+        checked: activeSessions.length,
         ended: sessionsToEnd.length,
       },
     });
@@ -184,7 +196,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        checked: expiredSessions.length,
+        checked: activeSessions.length,
         expired: sessionsToEnd.length,
         ended_sessions: sessionsToEnd.map((s) => ({
           id: s.id,
