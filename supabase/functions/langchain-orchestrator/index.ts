@@ -720,24 +720,6 @@ function supportsMultimodal(provider: string, model: string): boolean {
   return false;
 }
 
-/**
- * Verifica se o provider/model suporta áudio nativo
- * Poucos modelos suportam - maioria precisa de transcrição prévia
- */
-function supportsNativeAudio(provider: string, model: string): boolean {
-  // Google Gemini suporta áudio nativo
-  if (provider === "google") {
-    return true;
-  }
-
-  // OpenAI - apenas gpt-4o-audio-preview suporta áudio nativo
-  if (provider === "openai") {
-    const modelLower = model.toLowerCase();
-    return modelLower.includes("audio-preview");
-  }
-
-  return false;
-}
 
 // =============================================================================
 // SEND MESSAGE HELPER (Direct to WhatsApp)
