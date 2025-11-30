@@ -872,7 +872,7 @@ const REMOTE_TOOL_DEFINITIONS: Record<
         "Status do deal: 'won' quando ganhou, 'lost' quando perdeu",
       ),
       status_reason: z.string().optional().describe(
-        "Motivo do fechamento (obrigatório se status=won/lost)",
+        "Motivo do fechamento (salvo em metadata)",
       ),
       qualification_status: z
         .enum(["qualified", "unqualified", "in_review", "not_qualified"])
@@ -882,12 +882,7 @@ const REMOTE_TOOL_DEFINITIONS: Record<
         "Resumo da qualificação",
       ),
       custom_fields: z.record(z.any()).optional().describe(
-        "Campos personalizados do deal (ex: produto, proposta)",
-      ),
-      title: z.string().optional().describe("Título/nome do deal"),
-      value: z.number().optional().describe("Valor do negócio em reais"),
-      expected_close_date: z.string().optional().describe(
-        "Data prevista de fechamento (YYYY-MM-DD)",
+        "Campos personalizados salvos em metadata (ex: produto, faturamento, dor)",
       ),
     }),
     endpoint: "/functions/v1/update-deal",

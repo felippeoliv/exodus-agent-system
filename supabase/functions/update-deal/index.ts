@@ -12,7 +12,7 @@ interface UpdateDealRequest {
 
   // Status & Lifecycle
   status?: "open" | "won" | "lost";
-  status_reason?: string;
+  status_reason?: string; // Salvo em metadata
 
   // Qualificação
   qualification_status?:
@@ -22,13 +22,8 @@ interface UpdateDealRequest {
     | "not_qualified";
   qualification_summary?: string;
 
-  // Campos personalizados (salvos em metadata)
+  // Campos personalizados (salvos em metadata.custom_fields)
   custom_fields?: Record<string, unknown>;
-
-  // Informações do negócio
-  title?: string;
-  value?: number;
-  expected_close_date?: string; // YYYY-MM-DD
 
   // Stage (opcional - converte nome para ID)
   stage_name?: string;
@@ -100,18 +95,13 @@ serve(async (req) => {
       updated_at: new Date().toISOString(),
     };
 
-    // Campos diretos
+    // Campos diretos da tabela
     if (body.status !== undefined) updateData.status = body.status;
     if (body.qualification_status !== undefined) {
       updateData.qualification_status = body.qualification_status;
     }
     if (body.qualification_summary !== undefined) {
       updateData.qualification_summary = body.qualification_summary;
-    }
-    if (body.title !== undefined) updateData.title = body.title;
-    if (body.value !== undefined) updateData.value = body.value;
-    if (body.expected_close_date !== undefined) {
-      updateData.expected_close_date = body.expected_close_date;
     }
 
     // 3. Buscar stage_id se stage_name foi passado
@@ -193,11 +183,10 @@ serve(async (req) => {
         deal_id: updatedDeal.id,
         updated_fields: updatedFields,
         deal: {
-          title: updatedDeal.title,
-          value: updatedDeal.value,
           status: updatedDeal.status,
           qualification_status: updatedDeal.qualification_status,
-          expected_close_date: updatedDeal.expected_close_date,
+          qualification_summary: updatedDeal.qualification_summary,
+          stage_id: updatedDeal.stage_id,
         },
         message: `Deal atualizado: ${updatedFields.join(", ") || "timestamps"}`,
         elapsed_ms: elapsed,

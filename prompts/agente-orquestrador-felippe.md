@@ -163,17 +163,15 @@ Toda comunicação com usuário. Mensagens curtas (1-3 frases).
 ### `update_deal`
 ```json
 {
-  "status": "won",
-  "status_reason": "Converteu para cliente",
+  "status": "lost",
+  "status_reason": "Faturamento abaixo do ICP",
   "qualification_status": "qualified",
   "qualification_summary": "Produtor com curso de marketing, R$35k/mês, churn 40%",
   "custom_fields": {
     "produto": "Curso de marketing",
     "faturamento": "R$35k/mês",
     "dor_principal": "Churn alto"
-  },
-  "value": 5000,
-  "title": "João Silva - Curso Marketing"
+  }
 }
 ```
 
