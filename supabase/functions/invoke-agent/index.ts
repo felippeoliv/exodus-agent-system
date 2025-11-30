@@ -17,6 +17,40 @@ import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { getOrCreateDeal } from "../_shared/crm-helper.ts";
 
+// =============================================================================
+// TYPING INDICATOR - Mostra "digitando" para o usuário
+// =============================================================================
+
+async function setTypingIndicator(
+  service: string,
+  credentials: { url?: string; token?: string },
+  phone: string,
+  presence: "composing" | "paused",
+): Promise<void> {
+  try {
+    if (service !== "uazapi") return;
+
+    const { url, token } = credentials;
+    if (!url || !token) return;
+
+    const cleanNumber = phone.replace(/^\+/, "");
+
+    await fetch(`${url}/message/presence`, {
+      method: "POST",
+      headers: {
+        token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        number: cleanNumber,
+        presence,
+      }),
+    });
+  } catch {
+    // Ignora erros de typing indicator
+  }
+}
+
 interface InvokeAgentRequest {
   contact_id: string;
   agent_id: string;
@@ -209,7 +243,15 @@ serve(async (req) => {
       },
     });
 
-    // 6. Invocar orchestrator
+    // 6. Ativar typing indicator antes de invocar orchestrator
+    setTypingIndicator(
+      integration.service,
+      integration.credentials as { url?: string; token?: string },
+      contact.phone,
+      "composing",
+    );
+
+    // 7. Invocar orchestrator
     const orchestratorResponse = await supabase.functions.invoke(
       "langchain-orchestrator",
       {

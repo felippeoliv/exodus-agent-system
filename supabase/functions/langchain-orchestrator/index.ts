@@ -1489,6 +1489,11 @@ function createTools(
           await new Promise((resolve) => setTimeout(resolve, delay * 1000));
         }
 
+        // Reativa typing antes de enviar cada mensagem
+        // A API cancela o typing automaticamente quando a mensagem é enviada,
+        // então precisamos reativar para manter o indicador durante múltiplas mensagens
+        await setTypingIndicator(ctx, "composing");
+
         // Valida voice_enabled para áudio
         const finalType = type === "audio" && ctx.agent.voice_enabled
           ? "audio"
@@ -2023,9 +2028,10 @@ Exemplos de uso natural:
     };
 
     // ==========================================================================
-    // 10. SET TYPING INDICATOR
+    // 10. TYPING INDICATOR
     // ==========================================================================
-    await setTypingIndicator(ctx, "composing");
+    // Nota: O typing é ativado no receive-message ou invoke-agent ANTES de chamar
+    // o orchestrator. Não ativamos aqui para evitar que o popup pisque na tela.
 
     // ==========================================================================
     // 11. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
@@ -2122,7 +2128,11 @@ Exemplos de uso natural:
     // ==========================================================================
     // 13. STOP TYPING INDICATOR
     // ==========================================================================
-    await setTypingIndicator(ctx, "paused");
+    // A API cancela o typing automaticamente quando envia mensagem.
+    // Só precisamos cancelar manualmente se nenhuma mensagem foi enviada.
+    if (ctx.messagesSent === 0) {
+      await setTypingIndicator(ctx, "paused");
+    }
 
     const elapsed = Math.round(performance.now() - start);
 
