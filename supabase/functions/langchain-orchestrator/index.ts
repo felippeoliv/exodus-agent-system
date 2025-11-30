@@ -720,7 +720,6 @@ function supportsMultimodal(provider: string, model: string): boolean {
   return false;
 }
 
-
 // =============================================================================
 // SEND MESSAGE HELPER (Direct to WhatsApp)
 // =============================================================================
