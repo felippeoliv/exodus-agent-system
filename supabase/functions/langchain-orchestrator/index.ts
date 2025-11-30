@@ -228,7 +228,8 @@ interface PromptConfig {
 // =============================================================================
 
 const MAX_MESSAGES_PER_TURN = 10;
-const DEFAULT_MESSAGE_DELAY_MS = 1000;
+// Delay padrão entre mensagens em segundos (agent.message_delay também está em segundos)
+const DEFAULT_MESSAGE_DELAY_SECONDS = 1;
 
 // =============================================================================
 // TYPING INDICATOR HELPERS
@@ -1485,8 +1486,11 @@ function createTools(
 
         // Delay entre mensagens (exceto na primeira)
         if (ctx.messagesSent > 0) {
-          const delay = ctx.agent.message_delay ?? DEFAULT_MESSAGE_DELAY_MS;
-          await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+          const delaySeconds = ctx.agent.message_delay ??
+            DEFAULT_MESSAGE_DELAY_SECONDS;
+          await new Promise((resolve) =>
+            setTimeout(resolve, delaySeconds * 1000)
+          );
         }
 
         // Reativa typing antes de enviar cada mensagem
