@@ -19,6 +19,10 @@ interface JourneyStep {
   time: string;
   timezone: string;
   integration_id?: string;
+  // Campos para orchestrator (tudo passa pelo LLM)
+  objective?: string;
+  context?: Record<string, unknown>;
+  constraints?: string[];
 }
 
 serve(async (req) => {
@@ -135,6 +139,11 @@ serve(async (req) => {
             type: "journey" as const,
             action_type: step.action_type,
             action_config: step.action_config,
+            // Campos para orchestrator (tudo passa pelo LLM)
+            objective: step.objective || null,
+            context: step.context || {},
+            constraints: step.constraints || null,
+            trigger_source: "journey",
             status: "pending" as const,
             scheduled_for: scheduledFor,
             retry_count: 0,

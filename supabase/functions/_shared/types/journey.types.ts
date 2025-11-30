@@ -48,7 +48,12 @@ export interface AgentJourney {
 
 /**
  * AgentJourneyStep: Etapa individual dentro de uma journey
- * Define QUAL ação executar (action_type = tool name) e QUANDO (day + time + timezone)
+ * Define O QUE fazer (objective) e QUANDO (day + time + timezone)
+ *
+ * ARQUITETURA: Tudo passa pelo langchain-orchestrator via system_invoke
+ * - objective: O que o LLM deve buscar alcançar
+ * - context: Informações adicionais para o LLM
+ * - constraints: Restrições/limites para a ação
  */
 export interface AgentJourneyStep {
   id: string;
@@ -60,7 +65,12 @@ export interface AgentJourneyStep {
   time: string; // time without timezone (ex: "08:00:00")
   timezone: string; // IANA timezone (ex: "America/Sao_Paulo")
 
-  // Ação = Tool a executar
+  // Campos principais para orchestrator
+  objective?: string; // O que o LLM deve buscar alcançar
+  context?: Record<string, unknown>; // Informações adicionais para o LLM
+  constraints?: string[]; // Restrições/limites (ex: ["não mencionar preço", "máx 2 mensagens"])
+
+  // Legacy (deprecated - usar objective/context/constraints)
   action_type: JourneyActionType;
   action_config: Record<string, unknown>; // JSONB - configuração específica da tool
 
@@ -93,6 +103,9 @@ export interface ContactJourney {
 /**
  * ScheduledAction: Fila de ações agendadas (processada por cron job)
  * Cada action representa 1 step de 1 journey para 1 contato
+ *
+ * ARQUITETURA: Tudo passa pelo langchain-orchestrator via system_invoke
+ * Os campos objective/context/constraints são passados para o orchestrator
  */
 export interface ScheduledAction {
   id: string;
@@ -104,8 +117,17 @@ export interface ScheduledAction {
   deal_id?: string;
   contact_journey_id?: string;
   type: "journey" | "one_off";
+
+  // Campos principais para orchestrator
+  objective?: string; // O que o LLM deve buscar alcançar
+  context?: Record<string, unknown>; // Informações adicionais para o LLM
+  constraints?: string[]; // Restrições/limites para a ação
+  trigger_source?: string; // "journey" | "api" | "manual"
+
+  // Legacy (deprecated - usar objective/context/constraints)
   action_type: JourneyActionType;
   action_config: Record<string, unknown>;
+
   status: "pending" | "sent" | "failed" | "cancelled";
   scheduled_for: string; // UTC timestamp
   sent_at?: string;
