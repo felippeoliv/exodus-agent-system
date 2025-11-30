@@ -1,0 +1,73 @@
+Post LinkedIn - Worker Server: Cotacao Automatica com AI Agents
+
+Data: 30/01/2025
+Pillar: [TECNICO]
+Status: Rascunho
+
+---
+
+Construi um sistema de cotacao automatica que roda em qualquer e-commerce usando LangChain + MCP + Multi-Agents.
+
+Ta rodando em Gemini 2.5 Pro. Custo: zero.
+
+A arquitetura:
+
+1. LLM Factory (multi-modelo)
+- Troca de Claude pra Gemini pra GPT com uma env var
+- Factory pattern com LangChain: createLLMFromEnv()
+
+2. MCP Adapter
+- Model Context Protocol conectando Puppeteer como ferramenta
+- Conversao automatica: MCP Tools -> LangChain Tools
+- JSON Schema -> Zod em runtime
+
+const tools = await convertMcpToolsToLangChain(mcpClient);
+const llmWithTools = llm.bindTools(tools);
+
+3. Agent Loop
+- Ate 50 iteracoes com tool calling
+- Navegacao, cliques, extracao estruturada
+- Mutex pra evitar conflitos de browser
+
+4. Async Job Queue
+- Request retorna Job ID em <100ms
+- Worker processa em background
+- Webhook quando termina
+
+Mando "buscar precos de notebook Dell" e recebo JSON com produtos, precos e links.
+
+---
+
+Agora para e pensa no impacto disso em alguns tipos de negocio.
+
+Licitacao.
+
+Empresas que participam de pregao eletronico precisam cotar dezenas (as vezes centenas) de itens antes de montar a proposta. Hoje isso e manual: alguem abre 15 abas, pesquisa item por item, copia preco, cola na planilha.
+
+Um agent desses transforma esse processo de horas em minutos.
+
+E nao e so velocidade. E consistencia. E rastreabilidade. E poder rodar a cotacao de novo amanha e comparar variacao de preco automaticamente.
+
+O mesmo vale pra:
+- E-commerce fazendo precificacao dinamica
+- Procurement comparando fornecedores
+- Marketplaces monitorando concorrencia
+
+A tecnologia ta pronta. Gemini 2.5 Pro gratis. MCP open source. LangChain consolidado.
+
+O que falta e quem conecta os pontos.
+
+---
+
+Metricas
+
+- Engajamento: (preencher apos 24-48h)
+- Comentarios: (preencher apos 24-48h)
+- Alcance: (preencher apos 24-48h)
+
+Notas
+
+- Post tecnico mostrando projeto real
+- Angulo: arquitetura + impacto em negocios (licitacao)
+- Tom: direto, tecnico mas acessivel
+- Sem pitch explicito - competencia implicita
