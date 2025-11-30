@@ -46,11 +46,15 @@ serve(async (req) => {
     const body: InvokeAgentRequest = await req.json();
 
     // Validações básicas
-    if (!body.contact_id || !body.agent_id || !body.integration_id || !body.objective) {
+    if (
+      !body.contact_id || !body.agent_id || !body.integration_id ||
+      !body.objective
+    ) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: "Missing required fields: contact_id, agent_id, integration_id, objective",
+          error:
+            "Missing required fields: contact_id, agent_id, integration_id, objective",
         }),
         {
           status: 400,
@@ -78,7 +82,10 @@ serve(async (req) => {
       .single();
 
     if (contactError || !contact) {
-      logger.error("Contact not found", { ...logCtx, error: contactError?.message });
+      logger.error("Contact not found", {
+        ...logCtx,
+        error: contactError?.message,
+      });
       return new Response(
         JSON.stringify({
           success: false,
@@ -94,13 +101,18 @@ serve(async (req) => {
     // 2. Buscar agent
     const { data: agent, error: agentError } = await supabase
       .from("agents")
-      .select("id, name, business_id, message_delay, voice_enabled, voice_id, voice_settings")
+      .select(
+        "id, name, business_id, message_delay, voice_enabled, voice_id, voice_settings",
+      )
       .eq("id", body.agent_id)
       .eq("status", "active")
       .single();
 
     if (agentError || !agent) {
-      logger.error("Agent not found or inactive", { ...logCtx, error: agentError?.message });
+      logger.error("Agent not found or inactive", {
+        ...logCtx,
+        error: agentError?.message,
+      });
       return new Response(
         JSON.stringify({
           success: false,
@@ -140,11 +152,15 @@ serve(async (req) => {
       .single();
 
     if (integrationError || !integration) {
-      logger.error("Integration not found or inactive", { ...logCtx, error: integrationError?.message });
+      logger.error("Integration not found or inactive", {
+        ...logCtx,
+        error: integrationError?.message,
+      });
       return new Response(
         JSON.stringify({
           success: false,
-          error: "Integration not found, inactive, or does not belong to this business",
+          error:
+            "Integration not found, inactive, or does not belong to this business",
         }),
         {
           status: 404,
@@ -175,7 +191,9 @@ serve(async (req) => {
     } catch (dealError) {
       logger.warn("Failed to get/create deal", {
         ...logCtx,
-        error: dealError instanceof Error ? dealError.message : String(dealError),
+        error: dealError instanceof Error
+          ? dealError.message
+          : String(dealError),
       });
       // Continua sem deal - não é crítico
     }
