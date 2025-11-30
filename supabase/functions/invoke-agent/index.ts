@@ -20,11 +20,11 @@ import { getOrCreateDeal } from "../_shared/crm-helper.ts";
 interface InvokeAgentRequest {
   contact_id: string;
   agent_id: string;
+  integration_id: string; // Obrigatório - define o canal (WhatsApp, Email, etc)
   objective: string;
   context?: Record<string, unknown>;
   constraints?: string[];
   source?: string; // Origem da invocação (api, webhook, manual, etc)
-  integration_id?: string; // Opcional - se não passar, usa a primeira ativa do business
 }
 
 serve(async (req) => {
@@ -46,11 +46,11 @@ serve(async (req) => {
     const body: InvokeAgentRequest = await req.json();
 
     // Validações básicas
-    if (!body.contact_id || !body.agent_id || !body.objective) {
+    if (!body.contact_id || !body.agent_id || !body.integration_id || !body.objective) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: "Missing required fields: contact_id, agent_id, objective",
+          error: "Missing required fields: contact_id, agent_id, integration_id, objective",
         }),
         {
           status: 400,
@@ -130,28 +130,21 @@ serve(async (req) => {
 
     const businessId = contact.business_id;
 
-    // 3. Buscar integration (WhatsApp)
-    let integrationQuery = supabase
+    // 3. Buscar integration pelo ID fornecido
+    const { data: integration, error: integrationError } = await supabase
       .from("integrations")
       .select("id, service, credentials")
+      .eq("id", body.integration_id)
       .eq("business_id", businessId)
-      .eq("provider_type", "whatsapp")
-      .eq("status", "active");
-
-    if (body.integration_id) {
-      integrationQuery = integrationQuery.eq("id", body.integration_id);
-    }
-
-    const { data: integration, error: integrationError } = await integrationQuery
-      .limit(1)
+      .eq("status", "active")
       .single();
 
     if (integrationError || !integration) {
-      logger.error("No active WhatsApp integration found", { ...logCtx, error: integrationError?.message });
+      logger.error("Integration not found or inactive", { ...logCtx, error: integrationError?.message });
       return new Response(
         JSON.stringify({
           success: false,
-          error: "No active WhatsApp integration found for this business",
+          error: "Integration not found, inactive, or does not belong to this business",
         }),
         {
           status: 404,
