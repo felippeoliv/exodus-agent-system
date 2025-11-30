@@ -49,7 +49,13 @@ interface MessageBlock {
 }
 
 /** Tipo de mídia para o orchestrator */
-type MediaPartType = "text" | "audio" | "image" | "video" | "document" | "sticker";
+type MediaPartType =
+  | "text"
+  | "audio"
+  | "image"
+  | "video"
+  | "document"
+  | "sticker";
 
 /** Parte de mídia para mensagens multimodais */
 interface MediaPart {

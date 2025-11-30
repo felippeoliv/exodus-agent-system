@@ -1630,12 +1630,18 @@ Exemplos de uso natural:
     // ==========================================================================
     // 11. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
     // ==========================================================================
-    let inputMessage: { role: "user"; content: string | Array<{ type: string; [key: string]: unknown }> };
+    let inputMessage: {
+      role: "user";
+      content: string | Array<{ type: string; [key: string]: unknown }>;
+    };
 
     if (trigger.type === "user_message") {
       // Check if we have multimodal content and provider supports it
       const hasMultimodal = trigger.mediaParts && trigger.mediaParts.length > 0;
-      const isMultimodalCapable = supportsMultimodal(config.provider, config.model);
+      const isMultimodalCapable = supportsMultimodal(
+        config.provider,
+        config.model,
+      );
 
       if (hasMultimodal && isMultimodalCapable) {
         // Build multimodal content array
@@ -1668,10 +1674,13 @@ Exemplos de uso natural:
           if (textParts.length > 0) {
             textContent = textParts.join("\n");
           }
-          logger.info("Falling back to text-only (provider not multimodal capable)", {
-            sessionId: payload.session.id,
-            data: { provider: config.provider, model: config.model },
-          });
+          logger.info(
+            "Falling back to text-only (provider not multimodal capable)",
+            {
+              sessionId: payload.session.id,
+              data: { provider: config.provider, model: config.model },
+            },
+          );
         }
 
         inputMessage = { role: "user", content: textContent };
