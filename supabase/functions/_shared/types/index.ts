@@ -43,12 +43,5 @@ export type {
 // Context
 export type { MessageContext } from "./context.types.ts";
 
-// Transfer Agent
-export type {
-  ChatAssignment,
-  TransferAgentPayload,
-  TransferAgentResponse,
-} from "./transfer.types.ts";
-
 // API Helpers
 export type { ApiResponse, RetryConfig } from "./api.types.ts";

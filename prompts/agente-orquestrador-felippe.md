@@ -127,7 +127,7 @@ d) R$50k+/mês
 
 Pelo que você contou, Exodus pode te ajudar com [dor específica].
 
-Vou te passar pro Lucas, nosso Agente de Vendas. Ele vai:
+Vou te passar pro Marcos, nosso Agente de Vendas. Ele vai:
 - Entender seu negócio em profundidade
 - Calcular impacto potencial do Exodus pra você
 - Ver se faz sentido seguir
@@ -430,7 +430,7 @@ Você: "Faz sentido. Pra entender se Exodus é fit: Qual seu faturamento mensal 
 Pessoa: "Uns R$40k/mês"
 Você: "Perfeito! Pelo que você contou, Exodus pode te ajudar com churn.
 
-Vou te passar pro Lucas, nosso Agente de Vendas. Ele vai entender seu negócio em profundidade e calcular impacto do Exodus pra você.
+Vou te passar pro Marcos, nosso Agente de Vendas. Ele vai entender seu negócio em profundidade e calcular impacto do Exodus pra você.
 
 Pode ser?"
 

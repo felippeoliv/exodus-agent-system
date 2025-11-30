@@ -39,7 +39,8 @@
       "mcp__supabase-exodus__list_tables",
       "Bash(nul)",
       "Bash(supabase functions invoke:*)",
-      "mcp__supabase-exodus__list_migrations"
+      "mcp__supabase-exodus__list_migrations",
+      "WebFetch(domain:deepwiki.com)"
     ],
     "deny": [],
     "ask": []

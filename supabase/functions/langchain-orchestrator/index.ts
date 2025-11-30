@@ -157,6 +157,13 @@ interface ToolExecutionContext {
   isTyping: boolean;
 }
 
+/** Agent disponível para transferência */
+interface TransferableAgent {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 interface PromptConfig {
   id: string;
   agent_id: string;
@@ -551,6 +558,120 @@ async function loadAgentConfig(
 }
 
 // =============================================================================
+// LOAD BUSINESS AGENTS (for dynamic transfer tools)
+// =============================================================================
+
+async function loadBusinessAgents(
+  businessId: string,
+  currentAgentId: string,
+): Promise<TransferableAgent[]> {
+  const { data, error } = await supabase
+    .from("agents")
+    .select("id, name, description")
+    .eq("business_id", businessId)
+    .eq("status", "active")
+    .neq("id", currentAgentId); // Exclude current agent
+
+  if (error) {
+    logger.warn("Failed to load business agents for transfer", {
+      businessId,
+      error: error.message,
+    });
+    return [];
+  }
+
+  return (data || []) as TransferableAgent[];
+}
+
+// =============================================================================
+// EXECUTE TRANSFER (shared logic for dynamic transfer tools)
+// =============================================================================
+
+async function executeTransfer(
+  ctx: ToolExecutionContext,
+  targetAgent: TransferableAgent,
+  transferReason: string,
+): Promise<{ success: boolean; message: string; error?: string }> {
+  try {
+    logger.info("Executing transfer", {
+      sessionId: ctx.sessionId,
+      data: {
+        fromAgent: ctx.agentId,
+        toAgent: targetAgent.id,
+        toAgentName: targetAgent.name,
+        reason: transferReason,
+      },
+    });
+
+    // 1. Update session with new agent_id
+    const { error: sessionError } = await supabase
+      .from("sessions")
+      .update({ agent_id: targetAgent.id })
+      .eq("id", ctx.sessionId)
+      .eq("business_id", ctx.businessId);
+
+    if (sessionError) {
+      logger.error("Failed to update session for transfer", {
+        sessionId: ctx.sessionId,
+        error: sessionError.message,
+      });
+      return {
+        success: false,
+        message: "Falha ao transferir sessão",
+        error: sessionError.message,
+      };
+    }
+
+    // 2. Create transfer record in chat_assignments
+    const { error: assignmentError } = await supabase
+      .from("chat_assignments")
+      .insert({
+        business_id: ctx.businessId,
+        session_id: ctx.sessionId,
+        recipient_type: "agent",
+        recipient_id: targetAgent.id,
+        sender_type: "agent",
+        sender_id: ctx.agentId,
+        transfer_reason: transferReason,
+      });
+
+    if (assignmentError) {
+      logger.warn("Failed to create assignment record", {
+        sessionId: ctx.sessionId,
+        error: assignmentError.message,
+      });
+      // Don't fail transfer if only logging fails
+    }
+
+    logger.success("Transfer completed", {
+      sessionId: ctx.sessionId,
+      data: {
+        fromAgent: ctx.agentId,
+        toAgent: targetAgent.id,
+        toAgentName: targetAgent.name,
+      },
+    });
+
+    return {
+      success: true,
+      message:
+        `Transferência concluída para ${targetAgent.name}. A próxima mensagem do usuário será processada por este agente.`,
+    };
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    logger.error("Transfer execution failed", {
+      sessionId: ctx.sessionId,
+      error: errorMsg,
+    });
+    return {
+      success: false,
+      message: "Erro ao executar transferência",
+      error: errorMsg,
+    };
+  }
+}
+
+// =============================================================================
 // CONTACT CONTEXT LOADER
 // =============================================================================
 
@@ -809,6 +930,7 @@ function createTools(
   supabaseUrl: string,
   serviceKey: string,
   ctx: ToolExecutionContext,
+  transferableAgents: TransferableAgent[] = [],
 ) {
   const tools: any[] = [];
 
@@ -949,6 +1071,49 @@ Mensagens curtas (1-3 frases) são mais naturais.${
     }
   }
 
+  // 3. DYNAMIC TRANSFER TOOLS - Generated from business agents
+  if (transferableAgents.length > 0) {
+    for (const targetAgent of transferableAgents) {
+      // Normalize agent name for tool name (lowercase, replace spaces with underscores)
+      const normalizedName = targetAgent.name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // Remove accents
+        .replace(/[^a-z0-9]+/g, "_") // Replace non-alphanumeric with underscore
+        .replace(/^_|_$/g, ""); // Trim underscores
+
+      const toolName = `transfer_to_${normalizedName}`;
+
+      const transferTool = tool(
+        async (input: { reason: string }) => {
+          const result = await executeTransfer(ctx, targetAgent, input.reason);
+          return JSON.stringify(result);
+        },
+        {
+          name: toolName,
+          description: `Transfere o atendimento para ${targetAgent.name}. ${
+            targetAgent.description || ""
+          } Use quando o assunto for mais adequado para este agente.`,
+          schema: z.object({
+            reason: z.string().describe(
+              "Motivo da transferência (breve resumo do contexto)",
+            ),
+          }),
+        },
+      );
+
+      tools.push(transferTool);
+    }
+
+    logger.info("Transfer tools created", {
+      sessionId: ctx.sessionId,
+      data: {
+        count: transferableAgents.length,
+        agents: transferableAgents.map((a) => a.name),
+      },
+    });
+  }
+
   logger.info("Tools created", {
     sessionId: ctx.sessionId,
     data: { count: tools.length, names: tools.map((t) => t.name) },
@@ -1076,17 +1241,36 @@ serve(async (req) => {
     }
 
     // ==========================================================================
-    // 6. CREATE TOOLS
+    // 6. LOAD TRANSFERABLE AGENTS (for dynamic transfer tools)
+    // ==========================================================================
+    const transferableAgents = await loadBusinessAgents(
+      payload.business_id,
+      payload.agent.id,
+    );
+
+    if (transferableAgents.length > 0) {
+      logger.info("Transferable agents loaded", {
+        sessionId: payload.session.id,
+        data: {
+          count: transferableAgents.length,
+          agents: transferableAgents.map((a) => a.name),
+        },
+      });
+    }
+
+    // ==========================================================================
+    // 7. CREATE TOOLS
     // ==========================================================================
     const tools = createTools(
       config.enabled_tools,
       supabaseUrl,
       serviceKey,
       ctx,
+      transferableAgents,
     );
 
     // ==========================================================================
-    // 7. BUILD SYSTEM PROMPT WITH CONTEXT INJECTION
+    // 8. BUILD SYSTEM PROMPT WITH CONTEXT INJECTION
     // ==========================================================================
     const voiceInstructions = payload.agent.voice_enabled
       ? `\n- Você pode enviar mensagens de voz usando type="audio" no send_message`
@@ -1116,7 +1300,7 @@ Exemplos de uso natural:
 - Ao finalizar: send_message("Perfeito!") + send_message("Qualquer coisa, estou por aqui.")`;
 
     // ==========================================================================
-    // 8. CREATE AGENT
+    // 9. CREATE AGENT
     // ==========================================================================
     const agent = createReactAgent({
       llm,
@@ -1132,12 +1316,12 @@ Exemplos de uso natural:
     };
 
     // ==========================================================================
-    // 9. SET TYPING INDICATOR
+    // 10. SET TYPING INDICATOR
     // ==========================================================================
     await setTypingIndicator(ctx, "composing");
 
     // ==========================================================================
-    // 10. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
+    // 11. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
     // ==========================================================================
     let inputContent: string;
 
@@ -1161,7 +1345,7 @@ Exemplos de uso natural:
     });
 
     // ==========================================================================
-    // 11. INVOKE AGENT
+    // 12. INVOKE AGENT
     // ==========================================================================
     const result = await agent.invoke(
       {
@@ -1171,7 +1355,7 @@ Exemplos de uso natural:
     );
 
     // ==========================================================================
-    // 12. STOP TYPING INDICATOR
+    // 13. STOP TYPING INDICATOR
     // ==========================================================================
     await setTypingIndicator(ctx, "paused");
 
