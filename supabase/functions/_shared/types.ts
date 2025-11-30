@@ -467,7 +467,7 @@ export interface JourneyVariableContext {
     name?: string;
     phone: string;
     email?: string;
-    metadata: ContactMetadata;
+    custom_fields: ContactMetadata;
   };
   agent: {
     id: string;
@@ -478,7 +478,7 @@ export interface JourneyVariableContext {
     title?: string;
     value?: number;
     status: string;
-    metadata: DealMetadata;
+    custom_fields: DealMetadata;
   };
   session?: {
     id: string;

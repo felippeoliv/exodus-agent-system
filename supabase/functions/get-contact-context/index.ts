@@ -126,7 +126,7 @@ serve(async (req) => {
           name: contact.name,
           phone: contact.phone,
           email: contact.email,
-          metadata: contact.metadata,
+          custom_fields: contact.custom_fields,
         },
         tags: tags.map((t) => ({
           name: t.name,
@@ -141,7 +141,7 @@ serve(async (req) => {
             stage: deal.stages?.name,
             stage_order: deal.stages?.sort_order,
             status: deal.status,
-            metadata: deal.metadata,
+            custom_fields: deal.custom_fields,
           }
           : null,
         recent_messages: recentMessages,

@@ -68,10 +68,10 @@ serve(async (req) => {
 
     logger.info("Updating deal", logCtx);
 
-    // 1. Buscar deal atual para merge de metadata
+    // 1. Buscar deal atual para merge de custom_fields
     const { data: currentDeal, error: dealError } = await supabase
       .from("deals")
-      .select("id, metadata")
+      .select("id, custom_fields")
       .eq("id", body.deal_id)
       .eq("business_id", body.business_id)
       .single();
@@ -138,24 +138,23 @@ serve(async (req) => {
       });
     }
 
-    // 4. Merge metadata (preserva dados existentes + adiciona novos)
-    const newMetadata: Record<string, unknown> = {};
-    if (body.status_reason) newMetadata.status_reason = body.status_reason;
+    // 4. Merge custom_fields (preserva dados existentes + adiciona novos)
+    const currentCustomFields = currentDeal.custom_fields || {};
+    const newCustomFields: Record<string, unknown> = {};
+
+    if (body.status_reason) newCustomFields.status_reason = body.status_reason;
     if (body.status === "won" || body.status === "lost") {
-      newMetadata.closed_at = new Date().toISOString();
+      newCustomFields.closed_at = new Date().toISOString();
     }
 
-    // Merge custom_fields em metadata.custom_fields
+    // Merge custom_fields do body
     if (body.custom_fields) {
-      newMetadata.custom_fields = {
-        ...(currentDeal.metadata?.custom_fields || {}),
-        ...body.custom_fields,
-      };
+      Object.assign(newCustomFields, body.custom_fields);
     }
 
-    updateData.metadata = {
-      ...(currentDeal.metadata || {}),
-      ...newMetadata,
+    updateData.custom_fields = {
+      ...currentCustomFields,
+      ...newCustomFields,
     };
 
     // 5. Update deal
@@ -174,7 +173,8 @@ serve(async (req) => {
 
     // Listar campos atualizados
     const updatedFields = Object.keys(updateData).filter(
-      (key) => !["last_activity_at", "updated_at", "metadata"].includes(key),
+      (key) =>
+        !["last_activity_at", "updated_at", "custom_fields"].includes(key),
     );
 
     return new Response(

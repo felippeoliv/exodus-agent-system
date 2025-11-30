@@ -15,7 +15,7 @@ type SessionMetadata = Record<string, unknown>;
  *
  * Exemplos:
  * - "{{contact.name}}" → "João Silva"
- * - "{{deal.metadata.budget}}" → "50000"
+ * - "{{deal.custom_fields.budget}}" → "50000"
  * - "{{env.TWILIO_TOKEN}}" → "abc123xyz"
  *
  * @param template String com variáveis {{...}}
@@ -94,7 +94,7 @@ export function buildVariableContext(params: {
     name?: string;
     phone: string;
     email?: string;
-    metadata?: ContactMetadata;
+    custom_fields?: ContactMetadata;
   };
   agent: {
     id: string;
@@ -109,7 +109,7 @@ export function buildVariableContext(params: {
     title?: string;
     value?: number;
     status: string;
-    metadata?: DealMetadata;
+    custom_fields?: DealMetadata;
   } | null;
   session?: {
     id: string;
@@ -127,7 +127,7 @@ export function buildVariableContext(params: {
       name: params.contact.name,
       phone: params.contact.phone,
       email: params.contact.email,
-      metadata: params.contact.metadata || ({} as ContactMetadata),
+      custom_fields: params.contact.custom_fields || ({} as ContactMetadata),
     },
     agent: {
       id: params.agent.id,
@@ -141,7 +141,7 @@ export function buildVariableContext(params: {
       ? {
         id: params.deal.id,
         status: params.deal.status,
-        metadata: params.deal.metadata || {},
+        custom_fields: params.deal.custom_fields || {},
       }
       : undefined,
     session: params.session

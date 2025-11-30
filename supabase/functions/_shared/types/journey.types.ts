@@ -142,7 +142,7 @@ export interface JourneyVariableContext {
     name?: string;
     phone: string;
     email?: string;
-    metadata: Record<string, unknown>;
+    custom_fields: Record<string, unknown>;
   };
   agent: {
     id: string;
@@ -151,7 +151,7 @@ export interface JourneyVariableContext {
   deal?: {
     id: string;
     status: string;
-    metadata: Record<string, unknown>;
+    custom_fields: Record<string, unknown>;
   };
   session?: {
     id: string;

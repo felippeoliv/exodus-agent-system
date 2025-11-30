@@ -86,7 +86,7 @@ interface ContactContext {
     phone: string;
     email: string | null;
     status: string;
-    metadata: Record<string, any>;
+    custom_fields: Record<string, any>;
     created_at: string;
   };
   tags: string[];
@@ -1189,7 +1189,7 @@ async function loadContactContext(
     const { data: contact, error: contactError } = await supabase
       .from("contacts")
       .select(`
-        id, name, phone, email, status, metadata, created_at,
+        id, name, phone, email, status, custom_fields, created_at,
         contact_tags(tag:tags(name))
       `)
       .eq("id", contactId)
@@ -1272,7 +1272,7 @@ async function loadContactContext(
         phone: contact.phone,
         email: contact.email,
         status: contact.status,
-        metadata: contact.metadata || {},
+        custom_fields: contact.custom_fields || {},
         created_at: contact.created_at,
       },
       tags,

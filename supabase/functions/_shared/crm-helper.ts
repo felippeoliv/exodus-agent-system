@@ -209,7 +209,7 @@ export async function closeDeal(
   };
 
   if (reason) {
-    updates.metadata = { close_reason: reason };
+    updates.custom_fields = { close_reason: reason };
   }
 
   const { data, error } = await supabase
