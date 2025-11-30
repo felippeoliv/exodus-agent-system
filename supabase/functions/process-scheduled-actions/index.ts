@@ -11,10 +11,6 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import {
-  buildVariableContext,
-  resolveObjectVariables,
-} from "../_shared/journey-helper.ts";
 
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;
@@ -51,18 +47,14 @@ serve(async (req) => {
         deal_id,
         contact_journey_id,
         type,
-        action_type,
-        action_config,
         objective,
         context,
+        constraints,
         trigger_source,
         status,
         scheduled_for,
         retry_count,
-        contacts(id, name, phone, email, metadata, business_id),
-        agents(id, name, message_delay, voice_enabled),
-        deals(id, status, metadata),
-        agent_journeys(id, name)
+        contacts(id, name, phone, email, business_id)
       `)
       .eq("status", "pending")
       .lte("scheduled_for", new Date().toISOString())
@@ -101,58 +93,25 @@ serve(async (req) => {
         contactId: action.contact_id,
         data: {
           actionId: action.id,
-          actionType: action.action_type,
+          objective: action.objective?.slice(0, 30),
         },
       };
 
-      // Extract joined relations - Supabase returns single object for FK joins
+      // Extract contact from joined relation
       const contact = Array.isArray(action.contacts)
         ? action.contacts[0]
         : action.contacts;
-      const agent = Array.isArray(action.agents)
-        ? action.agents[0]
-        : action.agents;
-      const deal = Array.isArray(action.deals) ? action.deals[0] : action.deals;
-      const journey = Array.isArray(action.agent_journeys)
-        ? action.agent_journeys[0]
-        : action.agent_journeys;
 
       try {
         logger.info("Processing scheduled action", logCtx);
 
-        // Construir contexto de variáveis para resolver templates
-        const variableContext = buildVariableContext({
-          contact: contact ||
-            { id: action.contact_id, phone: "", custom_fields: {} },
-          agent: agent || { id: action.agent_id, name: "Unknown" },
-          business: {
-            id: contact?.business_id || "",
-            name: "",
-          },
-          deal: deal || null,
-          journey: journey ? { id: journey.id, name: journey.name } : null,
-          session: null,
-        });
-
-        // Resolver variáveis em action_config (para extrair objective/context/constraints)
-        const resolvedConfig = resolveObjectVariables(
-          action.action_config || {},
-          variableContext,
-        );
-
         // =====================================================================
         // ORCHESTRATOR INVOCATION (tudo passa pelo orchestrator)
         // =====================================================================
-        // Objetivo vem da coluna 'objective' ou do action_config resolvido
         const objective = action.objective ||
-          (resolvedConfig.objective as string) ||
           "Interaja com o contato de forma contextualizada.";
-
-        // Contexto adicional vem da coluna 'context' ou do action_config
-        const actionContext = action.context || resolvedConfig.context || {};
-
-        // Constraints do action_config
-        const constraints = resolvedConfig.constraints;
+        const actionContext = action.context || {};
+        const constraints = action.constraints;
 
         const businessId = contact?.business_id;
 

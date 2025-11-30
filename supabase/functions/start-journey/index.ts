@@ -18,14 +18,12 @@ interface StartJourneyRequest {
 interface JourneyStep {
   id: string;
   step: number;
-  action_type: string;
-  action_config: Record<string, unknown>;
   day: number;
   time: string;
   timezone: string;
   integration_id?: string;
   // Campos para orchestrator (tudo passa pelo LLM)
-  objective?: string;
+  objective: string;
   context?: Record<string, unknown>;
   constraints?: string[];
 }
@@ -241,14 +239,12 @@ serve(async (req) => {
         agent_id: body.agent_id,
         journey_id: body.journey_id,
         step_id: step.id,
-        integration_id: step.integration_id || "", // Será resolvido em process-scheduled-actions se necessário
+        integration_id: step.integration_id || "",
         deal_id: deal?.id || null,
         contact_journey_id: contactJourney.id,
         type: "journey" as const,
-        action_type: step.action_type,
-        action_config: step.action_config,
         // Campos para orchestrator (tudo passa pelo LLM)
-        objective: step.objective || null,
+        objective: step.objective,
         context: step.context || {},
         constraints: step.constraints || null,
         trigger_source: "journey",
@@ -275,7 +271,7 @@ serve(async (req) => {
     // Formatar resposta com resumo dos steps agendados
     const stepsSummary = typedSteps.map((step: JourneyStep, index: number) => ({
       step: step.step,
-      objective: step.objective || step.action_type, // Usar objective se disponível
+      objective: step.objective,
       scheduled_for: scheduledActions[index].scheduled_for,
       day: step.day,
       time: step.time,

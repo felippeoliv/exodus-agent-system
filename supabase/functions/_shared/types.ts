@@ -271,26 +271,8 @@ export interface ContactData {
 }
 
 // ==================== JOURNEY TYPES ====================
-
-/**
- * JourneyActionType: Tipos de ações que podem ser executadas em journeys
- * Cada action_type mapeia para uma Edge Function em supabase/functions/
- */
-export type JourneyActionType =
-  // Comunicação
-  | "send-message"
-  | "http-request"
-  // CRM
-  | "add-contact-tag"
-  | "save-contact-data"
-  | "update-deal"
-  | "get-contact-context"
-  // Journey Control
-  | "start-journey"
-  | "cancel-journey"
-  | "pause-journey"
-  | "resume-journey"
-  | "get-journey-status";
+// ARQUITETURA: Tudo passa pelo langchain-orchestrator via system_invoke
+// Cada step define objective/context/constraints e o LLM decide a ação
 
 /**
  * JourneyTriggerConfig: Configuração de triggers de journey
@@ -328,7 +310,7 @@ export interface AgentJourney {
 
 /**
  * AgentJourneyStep: Etapa individual dentro de uma journey
- * Define QUAL ação executar (action_type = tool name) e QUANDO (day + time + timezone)
+ * Define O QUE fazer (objective) e QUANDO (day + time + timezone)
  */
 export interface AgentJourneyStep {
   id: string;
@@ -340,52 +322,14 @@ export interface AgentJourneyStep {
   time: string; // time without timezone (ex: "08:00:00")
   timezone: string; // IANA timezone (ex: "America/Sao_Paulo")
 
-  // Ação = Tool a executar
-  action_type: JourneyActionType;
-  action_config: JourneyActionConfig; // JSONB - configuração específica da tool
+  // Campos para orchestrator (tudo passa pelo LLM)
+  objective: string; // O que o LLM deve buscar alcançar
+  context?: Record<string, unknown>; // Informações adicionais para o LLM
+  constraints?: string[]; // Restrições/limites
 
   // Metadados
-  integration_id?: string; // WhatsApp integration (usado em send-message)
+  integration_id?: string; // WhatsApp integration
   created_at: string;
-}
-
-/**
- * JourneyActionConfig: Configuração flexível para diferentes tipos de ações
- */
-export interface JourneyActionConfig {
-  // send-message
-  message?: string;
-  message_type?: string;
-
-  // http-request
-  url?: string;
-  method?: string;
-  headers?: Record<string, string>;
-  body?: Record<string, string | number | boolean>;
-
-  // add-contact-tag
-  tag_name?: string;
-
-  // update-deal
-  status?: string;
-  stage_name?: string;
-  qualification_status?: string;
-
-  // save-contact-data
-  data_type?: string;
-  data?: Record<string, string | number | boolean>;
-
-  // start-journey / cancel-journey
-  journey_id?: string;
-
-  // Campos genéricos para extensibilidade
-  [key: string]:
-    | string
-    | number
-    | boolean
-    | Record<string, string | number | boolean>
-    | Record<string, string>
-    | undefined;
 }
 
 /**
@@ -429,9 +373,14 @@ export interface ScheduledAction {
   deal_id?: string;
   contact_journey_id?: string;
   type: "journey" | "one_off";
-  action_type: JourneyActionType;
-  action_config: JourneyActionConfig;
-  status: "waiting" | "sent" | "failed" | "cancelled";
+
+  // Campos para orchestrator (tudo passa pelo LLM)
+  objective: string;
+  context?: Record<string, unknown>;
+  constraints?: string[];
+  trigger_source?: string;
+
+  status: "pending" | "sent" | "failed" | "cancelled";
   scheduled_for: string; // UTC timestamp
   sent_at?: string;
   error_message?: string;

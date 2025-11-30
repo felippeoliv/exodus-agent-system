@@ -1,26 +1,8 @@
 // =============================================================================
 // JOURNEY TYPES - Tipos relacionados ao sistema de journeys
 // =============================================================================
-
-/**
- * JourneyActionType: Tipos de ações que podem ser executadas em journeys
- * Cada action_type mapeia para uma Edge Function em supabase/functions/
- */
-export type JourneyActionType =
-  // Comunicação
-  | "send-message"
-  | "http-request"
-  // CRM
-  | "add-contact-tag"
-  | "save-contact-data"
-  | "update-deal"
-  | "get-contact-context"
-  // Journey Control
-  | "start-journey"
-  | "cancel-journey"
-  | "pause-journey"
-  | "resume-journey"
-  | "get-journey-status";
+// ARQUITETURA: Tudo passa pelo langchain-orchestrator via system_invoke
+// Cada step define objective/context/constraints e o LLM decide a ação
 
 /**
  * AgentJourney: Sequência automatizada de ações (ex: "Onboarding 5 dias", "Follow-up Vendas")
@@ -65,14 +47,10 @@ export interface AgentJourneyStep {
   time: string; // time without timezone (ex: "08:00:00")
   timezone: string; // IANA timezone (ex: "America/Sao_Paulo")
 
-  // Campos principais para orchestrator
-  objective?: string; // O que o LLM deve buscar alcançar
+  // Campos para orchestrator (tudo passa pelo LLM)
+  objective: string; // O que o LLM deve buscar alcançar
   context?: Record<string, unknown>; // Informações adicionais para o LLM
   constraints?: string[]; // Restrições/limites (ex: ["não mencionar preço", "máx 2 mensagens"])
-
-  // Legacy (deprecated - usar objective/context/constraints)
-  action_type: JourneyActionType;
-  action_config: Record<string, unknown>; // JSONB - configuração específica da tool
 
   // Metadados
   integration_id?: string; // WhatsApp integration (usado em send-message)
@@ -118,15 +96,11 @@ export interface ScheduledAction {
   contact_journey_id?: string;
   type: "journey" | "one_off";
 
-  // Campos principais para orchestrator
-  objective?: string; // O que o LLM deve buscar alcançar
+  // Campos para orchestrator (tudo passa pelo LLM)
+  objective: string; // O que o LLM deve buscar alcançar
   context?: Record<string, unknown>; // Informações adicionais para o LLM
   constraints?: string[]; // Restrições/limites para a ação
   trigger_source?: string; // "journey" | "api" | "manual"
-
-  // Legacy (deprecated - usar objective/context/constraints)
-  action_type: JourneyActionType;
-  action_config: Record<string, unknown>;
 
   status: "pending" | "sent" | "failed" | "cancelled";
   scheduled_for: string; // UTC timestamp

@@ -34,7 +34,6 @@ export type {
   AgentJourney,
   AgentJourneyStep,
   ContactJourney,
-  JourneyActionType,
   JourneyVariableContext,
   Prompt,
   ScheduledAction,

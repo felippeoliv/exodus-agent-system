@@ -13,14 +13,12 @@ import { calculateScheduledTime } from "../_shared/journey-helper.ts";
 interface JourneyStep {
   id: string;
   step: number;
-  action_type: string;
-  action_config: Record<string, unknown>;
   day: number;
   time: string;
   timezone: string;
   integration_id?: string;
   // Campos para orchestrator (tudo passa pelo LLM)
-  objective?: string;
+  objective: string;
   context?: Record<string, unknown>;
   constraints?: string[];
 }
@@ -137,10 +135,8 @@ serve(async (req) => {
             deal_id: deal?.id || null,
             contact_journey_id: contactJourney.id,
             type: "journey" as const,
-            action_type: step.action_type,
-            action_config: step.action_config,
             // Campos para orchestrator (tudo passa pelo LLM)
-            objective: step.objective || null,
+            objective: step.objective,
             context: step.context || {},
             constraints: step.constraints || null,
             trigger_source: "journey",
