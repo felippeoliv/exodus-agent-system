@@ -906,11 +906,13 @@ const REMOTE_TOOL_DEFINITIONS: Record<
 };
 
 // Schema para send_message tool (executada localmente, não via HTTP)
+// NOTA: OpenAI Structured Outputs requer .nullable() junto com .optional()
+// https://platform.openai.com/docs/guides/structured-outputs#all-fields-must-be-required
 const SEND_MESSAGE_SCHEMA = z.object({
   text: z.string().describe(
     "Texto da mensagem a enviar para o usuário",
   ),
-  type: z.enum(["text", "audio"]).optional().describe(
+  type: z.enum(["text", "audio"]).nullable().optional().describe(
     "Tipo da mensagem: 'text' (padrão) ou 'audio' (mensagem de voz). Só use 'audio' se voice_enabled estiver ativo.",
   ),
 });
@@ -1318,8 +1320,9 @@ function createTools(
 
   // 1. SEND_MESSAGE TOOL - Sempre disponível (é a tool principal)
   const sendMessageTool = tool(
-    async (input: { text: string; type?: "text" | "audio" }) => {
-      const { text, type = "text" } = input;
+    async (input: { text: string; type?: "text" | "audio" | null }) => {
+      const { text, type: inputType } = input;
+      const type = inputType || "text"; // Default to "text" if null/undefined
 
       // Rate limit check
       if (ctx.messagesSent >= MAX_MESSAGES_PER_TURN) {
