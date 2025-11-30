@@ -508,7 +508,16 @@ async function urlToBase64(
 
 /**
  * Converte MediaParts para content parts do LangChain
- * Suporta: texto, imagens (base64/URL), áudio/vídeo/docs (base64 ou Files API)
+ * Adapta o formato conforme o provider:
+ *
+ * Google/Gemini:
+ *   - Imagens: { type: "media", mimeType, data } ou { fileUri }
+ *   - Áudio/Vídeo/Docs: { type: "media", mimeType, data } ou { fileUri }
+ *
+ * OpenAI:
+ *   - Imagens: { type: "image_url", image_url: { url: "data:..." } }
+ *   - Áudio: { type: "input_audio", input_audio: { data, format } }
+ *   - Vídeo/Docs: Fallback para texto (não suportado nativamente)
  */
 async function buildMultimodalContent(
   mediaParts: MediaPart[],
@@ -518,13 +527,13 @@ async function buildMultimodalContent(
   const contentParts: Array<{ type: string; [key: string]: unknown }> = [];
 
   for (const part of mediaParts) {
-    // Texto simples
+    // Texto simples - igual para todos providers
     if (part.type === "text" && part.text) {
       contentParts.push({ type: "text", text: part.text });
       continue;
     }
 
-    // Se já tem fileUri do Gemini (upload prévio)
+    // Se já tem fileUri do Gemini (upload prévio) - só funciona com Google
     if (part.fileUri && provider === "google") {
       contentParts.push({
         type: "media",
@@ -538,20 +547,18 @@ async function buildMultimodalContent(
     if (part.url) {
       // Se já é data URL (base64)
       if (part.url.startsWith("data:")) {
-        if (part.type === "image" || part.type === "sticker") {
-          contentParts.push({
-            type: "image_url",
-            image_url: part.url,
-          });
-        } else {
-          // Áudio/vídeo/documento
-          const match = part.url.match(/^data:([^;]+);base64,(.+)$/);
-          if (match) {
-            contentParts.push({
-              type: "media",
-              mimeType: match[1],
-              data: match[2],
-            });
+        const match = part.url.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) {
+          const [, mimeType, base64Data] = match;
+          const contentPart = buildContentPartForProvider(
+            part.type,
+            mimeType,
+            base64Data,
+            provider,
+            part.text,
+          );
+          if (contentPart) {
+            contentParts.push(contentPart);
           }
         }
         continue;
@@ -586,19 +593,16 @@ async function buildMultimodalContent(
         // Se falhou upload, tenta base64 mesmo assim ou fallback para texto
       }
 
-      // Imagens usam image_url
-      if (part.type === "image" || part.type === "sticker") {
-        contentParts.push({
-          type: "image_url",
-          image_url: `data:${mediaData.mimeType};base64,${mediaData.base64}`,
-        });
-      } else {
-        // Áudio/vídeo/documento usam media
-        contentParts.push({
-          type: "media",
-          mimeType: mediaData.mimeType,
-          data: mediaData.base64,
-        });
+      // Constrói content part adaptado ao provider
+      const contentPart = buildContentPartForProvider(
+        part.type,
+        mediaData.mimeType,
+        mediaData.base64,
+        provider,
+        part.text,
+      );
+      if (contentPart) {
+        contentParts.push(contentPart);
       }
     } else if (part.text) {
       // Sem URL mas tem texto (ex: transcrição prévia)
@@ -607,6 +611,67 @@ async function buildMultimodalContent(
   }
 
   return contentParts;
+}
+
+/**
+ * Constrói content part no formato correto para cada provider
+ */
+function buildContentPartForProvider(
+  mediaType: MediaType,
+  mimeType: string,
+  base64Data: string,
+  provider: string,
+  fallbackText?: string,
+): { type: string; [key: string]: unknown } | null {
+  // ============ GOOGLE/GEMINI ============
+  if (provider === "google") {
+    // Gemini aceita tudo via "media" type
+    return {
+      type: "media",
+      mimeType,
+      data: base64Data,
+    };
+  }
+
+  // ============ OPENAI ============
+  if (provider === "openai") {
+    // Imagens
+    if (mediaType === "image" || mediaType === "sticker") {
+      return {
+        type: "image_url",
+        image_url: {
+          url: `data:${mimeType};base64,${base64Data}`,
+        },
+      };
+    }
+
+    // Áudio - OpenAI usa input_audio
+    if (mediaType === "audio") {
+      // Extrai formato do mimeType (audio/ogg -> ogg, audio/mp3 -> mp3)
+      const format = mimeType.split("/")[1]?.split(";")[0] || "wav";
+      return {
+        type: "input_audio",
+        input_audio: {
+          data: base64Data,
+          format: format,
+        },
+      };
+    }
+
+    // Vídeo e Documento - OpenAI não suporta nativamente, usa texto
+    if (mediaType === "video" || mediaType === "document") {
+      if (fallbackText) {
+        return { type: "text", text: fallbackText };
+      }
+      return null;
+    }
+  }
+
+  // Provider desconhecido - fallback para texto
+  if (fallbackText) {
+    return { type: "text", text: fallbackText };
+  }
+  return null;
 }
 
 /**
