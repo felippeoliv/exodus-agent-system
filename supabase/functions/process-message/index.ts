@@ -42,6 +42,24 @@ interface MessageBlock {
   type: MessageType;
   timestamp: string;
   id: string;
+  /** URL da mídia original (para multimodal) */
+  mediaUrl?: string;
+  /** MIME type da mídia */
+  mimeType?: string;
+}
+
+/** Tipo de mídia para o orchestrator */
+type MediaPartType = "text" | "audio" | "image" | "video" | "document" | "sticker";
+
+/** Parte de mídia para mensagens multimodais */
+interface MediaPart {
+  type: MediaPartType;
+  /** Texto ou transcrição (para fallback) */
+  text?: string;
+  /** URL pública */
+  url?: string;
+  /** MIME type */
+  mimeType?: string;
 }
 
 // ==================== DOWNLOAD DE MÍDIA UAZAPI ====================
@@ -694,11 +712,13 @@ serve(async (req) => {
 
     const redis = new Redis({ url: redisUrl, token: redisToken });
 
-    const messageBlock = {
+    const messageBlock: MessageBlock = {
       message: processedMessage,
       type: context.message.type,
       timestamp: new Date().toISOString(),
       id: sessionId,
+      mediaUrl: mediaUrl || undefined,
+      mimeType: context.message.mimetype || undefined,
     };
 
     const messages = await processWithBuffer(
@@ -725,18 +745,39 @@ serve(async (req) => {
     }
 
     // Agrega mensagens
-    const parsedMessages = messages.map((m) =>
+    const parsedMessages: MessageBlock[] = messages.map((m) =>
       typeof m === "string" ? JSON.parse(m) : m
     );
+
+    // Texto agregado (para fallback/providers não-multimodais)
     const aggregatedText = parsedMessages
       .map((m) => formatMessageContext(m.type, m.message))
       .join("\n\n");
+
+    // MediaParts para multimodal nativo
+    const mediaParts: MediaPart[] = parsedMessages.map((m) => {
+      const part: MediaPart = {
+        type: m.type as MediaPartType,
+        text: m.message, // texto processado como fallback
+      };
+
+      // Adiciona URL e mimeType se disponível (para multimodal nativo)
+      if (m.mediaUrl) {
+        part.url = m.mediaUrl;
+      }
+      if (m.mimeType) {
+        part.mimeType = m.mimeType;
+      }
+
+      return part;
+    });
 
     logger.info("Messages aggregated", {
       ...logCtx,
       data: {
         count: parsedMessages.length,
         totalChars: aggregatedText.length,
+        mediaPartsWithUrl: mediaParts.filter((p) => p.url).length,
       },
     });
 
@@ -788,6 +829,8 @@ serve(async (req) => {
         text: aggregatedText,
         url: mediaUrl,
       },
+      // MediaParts para multimodal nativo (orchestrator decide se usa ou não)
+      mediaParts,
       contact: {
         id: context.contact.id,
         name: context.contact.name,

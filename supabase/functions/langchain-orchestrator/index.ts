@@ -32,15 +32,39 @@ import { saveToChatHistory } from "../_shared/chat-history.ts";
 /** Tipos de trigger suportados */
 type TriggerType = "user_message" | "system_invoke";
 
+/** Tipos de mídia suportados */
+type MediaType =
+  | "text"
+  | "audio"
+  | "image"
+  | "video"
+  | "document"
+  | "sticker";
+
+/** Parte de mídia para mensagens multimodais */
+interface MediaPart {
+  type: MediaType;
+  /** Texto ou transcrição (para fallback) */
+  text?: string;
+  /** URL pública ou base64 data URL */
+  url?: string;
+  /** MIME type (ex: image/jpeg, audio/ogg, video/mp4) */
+  mimeType?: string;
+  /** Gemini File URI (para arquivos grandes já uploadados) */
+  fileUri?: string;
+}
+
 /** Informação de trigger para invocação do agent */
 interface TriggerInfo {
   type: TriggerType;
-  /** Para user_message: a mensagem do usuário */
+  /** Para user_message: a mensagem do usuário (legacy) */
   message?: {
     type: "audio" | "text" | "image";
     text: string;
     url?: string;
   };
+  /** Partes de mídia multimodal (novo formato) */
+  mediaParts?: MediaPart[];
   /** Para system_invoke: objetivo que o agent deve cumprir */
   objective?: string;
   /** Contexto adicional injetado no agent */
@@ -326,6 +350,285 @@ async function generateAudio(
     });
     return null;
   }
+}
+
+// =============================================================================
+// MULTIMODAL HELPERS
+// =============================================================================
+
+/** Limite de tamanho para base64 inline (20MB) - acima disso usa Files API */
+const MAX_INLINE_SIZE_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Faz upload de arquivo grande para Gemini Files API
+ * Retorna fileUri para uso em content parts
+ */
+async function uploadToGeminiFiles(
+  fileUrl: string,
+  mimeType: string,
+  sessionId: string,
+): Promise<string | null> {
+  try {
+    const geminiKey = Deno.env.get("GOOGLE_API_KEY");
+    if (!geminiKey) {
+      logger.warn("GOOGLE_API_KEY not set, cannot upload to Files API", {
+        sessionId,
+      });
+      return null;
+    }
+
+    logger.info("Uploading to Gemini Files API", {
+      sessionId,
+      data: { mimeType },
+    });
+
+    // 1. Baixa o arquivo
+    const fileResponse = await fetch(fileUrl);
+    if (!fileResponse.ok) {
+      throw new Error(`Failed to fetch file: ${fileResponse.status}`);
+    }
+
+    const fileBuffer = await fileResponse.arrayBuffer();
+    const numBytes = fileBuffer.byteLength;
+
+    // 2. Inicia upload resumable
+    const initResponse = await fetch(
+      `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${geminiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "X-Goog-Upload-Protocol": "resumable",
+          "X-Goog-Upload-Command": "start",
+          "X-Goog-Upload-Header-Content-Length": numBytes.toString(),
+          "X-Goog-Upload-Header-Content-Type": mimeType,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          file: { display_name: `media_${Date.now()}` },
+        }),
+      },
+    );
+
+    if (!initResponse.ok) {
+      throw new Error(`Failed to start upload: ${initResponse.status}`);
+    }
+
+    const uploadUrl = initResponse.headers.get("X-Goog-Upload-URL");
+    if (!uploadUrl) throw new Error("No upload URL received");
+
+    // 3. Faz upload do arquivo
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        "Content-Length": numBytes.toString(),
+        "X-Goog-Upload-Offset": "0",
+        "X-Goog-Upload-Command": "upload, finalize",
+      },
+      body: fileBuffer,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(`File upload failed: ${uploadResponse.status}`);
+    }
+
+    const result = await uploadResponse.json();
+
+    // 4. Aguarda processamento se for vídeo
+    if (mimeType.startsWith("video/")) {
+      const maxWaitTime = 300000; // 5 minutos
+      const startTime = Date.now();
+
+      while (Date.now() - startTime < maxWaitTime) {
+        const statusResponse = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/${result.file.name}?key=${geminiKey}`,
+        );
+        const fileInfo = await statusResponse.json();
+
+        if (fileInfo.state === "ACTIVE") break;
+        if (fileInfo.state === "FAILED") {
+          throw new Error("File processing failed");
+        }
+
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+
+    logger.success("File uploaded to Gemini", {
+      sessionId,
+      data: { uri: result.file.uri },
+    });
+
+    return result.file.uri;
+  } catch (error) {
+    logger.error("Gemini Files upload failed", {
+      sessionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+/**
+ * Converte URL para base64 data URL
+ */
+async function urlToBase64(
+  url: string,
+  mimeType?: string,
+): Promise<{ base64: string; mimeType: string; size: number } | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+
+    const buffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(buffer);
+
+    // Converte para base64 em chunks
+    let binaryString = "";
+    for (let i = 0; i < uint8Array.length; i += 8192) {
+      binaryString += String.fromCharCode.apply(
+        null,
+        Array.from(uint8Array.slice(i, i + 8192)),
+      );
+    }
+    const base64 = btoa(binaryString);
+
+    const detectedMimeType = mimeType ||
+      response.headers.get("content-type") ||
+      "application/octet-stream";
+
+    return {
+      base64,
+      mimeType: detectedMimeType,
+      size: buffer.byteLength,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Converte MediaParts para content parts do LangChain
+ * Suporta: texto, imagens (base64/URL), áudio/vídeo/docs (base64 ou Files API)
+ */
+async function buildMultimodalContent(
+  mediaParts: MediaPart[],
+  sessionId: string,
+  provider: string,
+): Promise<Array<{ type: string; [key: string]: unknown }>> {
+  const contentParts: Array<{ type: string; [key: string]: unknown }> = [];
+
+  for (const part of mediaParts) {
+    // Texto simples
+    if (part.type === "text" && part.text) {
+      contentParts.push({ type: "text", text: part.text });
+      continue;
+    }
+
+    // Se já tem fileUri do Gemini (upload prévio)
+    if (part.fileUri && provider === "google") {
+      contentParts.push({
+        type: "media",
+        mimeType: part.mimeType || "application/octet-stream",
+        fileUri: part.fileUri,
+      });
+      continue;
+    }
+
+    // Se tem URL, precisa converter para base64 ou usar Files API
+    if (part.url) {
+      // Se já é data URL (base64)
+      if (part.url.startsWith("data:")) {
+        if (part.type === "image" || part.type === "sticker") {
+          contentParts.push({
+            type: "image_url",
+            image_url: part.url,
+          });
+        } else {
+          // Áudio/vídeo/documento
+          const match = part.url.match(/^data:([^;]+);base64,(.+)$/);
+          if (match) {
+            contentParts.push({
+              type: "media",
+              mimeType: match[1],
+              data: match[2],
+            });
+          }
+        }
+        continue;
+      }
+
+      // URL pública - precisa baixar e converter
+      const mediaData = await urlToBase64(part.url, part.mimeType);
+
+      if (!mediaData) {
+        // Fallback para texto se não conseguir baixar
+        if (part.text) {
+          contentParts.push({ type: "text", text: part.text });
+        }
+        continue;
+      }
+
+      // Verifica tamanho - se grande demais, usa Files API (só Gemini)
+      if (mediaData.size > MAX_INLINE_SIZE_BYTES && provider === "google") {
+        const fileUri = await uploadToGeminiFiles(
+          part.url,
+          mediaData.mimeType,
+          sessionId,
+        );
+        if (fileUri) {
+          contentParts.push({
+            type: "media",
+            mimeType: mediaData.mimeType,
+            fileUri,
+          });
+          continue;
+        }
+        // Se falhou upload, tenta base64 mesmo assim ou fallback para texto
+      }
+
+      // Imagens usam image_url
+      if (part.type === "image" || part.type === "sticker") {
+        contentParts.push({
+          type: "image_url",
+          image_url: `data:${mediaData.mimeType};base64,${mediaData.base64}`,
+        });
+      } else {
+        // Áudio/vídeo/documento usam media
+        contentParts.push({
+          type: "media",
+          mimeType: mediaData.mimeType,
+          data: mediaData.base64,
+        });
+      }
+    } else if (part.text) {
+      // Sem URL mas tem texto (ex: transcrição prévia)
+      contentParts.push({ type: "text", text: part.text });
+    }
+  }
+
+  return contentParts;
+}
+
+/**
+ * Verifica se o provider suporta multimodal nativo
+ */
+function supportsMultimodal(provider: string, model: string): boolean {
+  // Gemini suporta multimodal em todos os modelos recentes
+  if (provider === "google") {
+    return true;
+  }
+
+  // OpenAI suporta em gpt-4o, gpt-4-vision, etc
+  if (provider === "openai") {
+    return model.includes("gpt-4o") || model.includes("vision");
+  }
+
+  // Anthropic suporta em claude-3
+  if (provider === "anthropic") {
+    return model.includes("claude-3");
+  }
+
+  return false;
 }
 
 // =============================================================================
@@ -1153,6 +1456,8 @@ serve(async (req) => {
     const trigger: TriggerInfo = payload.trigger || {
       type: "user_message" as TriggerType,
       message: payload.message,
+      // Inclui mediaParts do payload para multimodal nativo
+      mediaParts: (payload as { mediaParts?: MediaPart[] }).mediaParts,
     };
 
     // Validate trigger
@@ -1172,6 +1477,8 @@ serve(async (req) => {
         triggerSource: trigger.source,
         hasObjective: !!trigger.objective,
         messageType: trigger.message?.type,
+        hasMediaParts: !!trigger.mediaParts?.length,
+        mediaPartsCount: trigger.mediaParts?.length || 0,
       },
     });
 
@@ -1323,23 +1630,70 @@ Exemplos de uso natural:
     // ==========================================================================
     // 11. BUILD INPUT MESSAGE BASED ON TRIGGER TYPE
     // ==========================================================================
-    let inputContent: string;
+    let inputMessage: { role: "user"; content: string | Array<{ type: string; [key: string]: unknown }> };
 
     if (trigger.type === "user_message") {
-      // User sent a message - use their text
-      inputContent = trigger.message!.text;
+      // Check if we have multimodal content and provider supports it
+      const hasMultimodal = trigger.mediaParts && trigger.mediaParts.length > 0;
+      const isMultimodalCapable = supportsMultimodal(config.provider, config.model);
+
+      if (hasMultimodal && isMultimodalCapable) {
+        // Build multimodal content array
+        const multimodalContent = await buildMultimodalContent(
+          trigger.mediaParts!,
+          payload.session.id,
+          config.provider,
+        );
+
+        logger.info("Building multimodal message", {
+          sessionId: payload.session.id,
+          data: {
+            partsCount: trigger.mediaParts!.length,
+            contentPartsCount: multimodalContent.length,
+            provider: config.provider,
+          },
+        });
+
+        inputMessage = { role: "user", content: multimodalContent };
+      } else {
+        // Fallback to text-only (use text from mediaParts if available)
+        let textContent = trigger.message?.text || "";
+
+        // If we have mediaParts but provider doesn't support multimodal,
+        // concatenate any text parts as fallback
+        if (hasMultimodal && !isMultimodalCapable) {
+          const textParts = trigger.mediaParts!
+            .filter((p) => p.text)
+            .map((p) => p.text);
+          if (textParts.length > 0) {
+            textContent = textParts.join("\n");
+          }
+          logger.info("Falling back to text-only (provider not multimodal capable)", {
+            sessionId: payload.session.id,
+            data: { provider: config.provider, model: config.model },
+          });
+        }
+
+        inputMessage = { role: "user", content: textContent };
+      }
     } else {
       // System invoke - create instruction from objective
-      inputContent =
+      const systemContent =
         `[SISTEMA] Você foi invocado proativamente para realizar a seguinte tarefa:\n\n${trigger.objective}\n\nInicie a interação com o contato de forma natural e contextualizada.`;
+      inputMessage = { role: "user", content: systemContent };
     }
+
+    const inputLength = typeof inputMessage.content === "string"
+      ? inputMessage.content.length
+      : inputMessage.content.length; // array length for multimodal
 
     logger.info("Invoking agent", {
       sessionId: payload.session.id,
       data: {
         threadId: payload.session.id,
         triggerType: trigger.type,
-        inputLength: inputContent.length,
+        inputLength,
+        isMultimodal: Array.isArray(inputMessage.content),
         hasContextInjection: contextInjection.length > 0,
       },
     });
@@ -1349,7 +1703,7 @@ Exemplos de uso natural:
     // ==========================================================================
     const result = await agent.invoke(
       {
-        messages: [{ role: "user", content: inputContent }],
+        messages: [inputMessage],
       },
       agentConfig,
     );
