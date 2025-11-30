@@ -1725,8 +1725,10 @@ Exemplos de uso natural:
     };
 
     if (trigger.type === "user_message") {
-      // Check if we have multimodal content and provider supports it
-      const hasMultimodal = trigger.mediaParts && trigger.mediaParts.length > 0;
+      // Check if we have REAL multimodal content (with URLs, not just text)
+      // Text-only messages should NOT go through multimodal path
+      const hasMultimodal = trigger.mediaParts &&
+        trigger.mediaParts.some((p) => p.url || p.fileUri);
       const isMultimodalCapable = supportsMultimodal(
         config.provider,
         config.model,
