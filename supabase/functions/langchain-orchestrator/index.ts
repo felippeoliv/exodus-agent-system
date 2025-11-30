@@ -610,22 +610,41 @@ async function buildMultimodalContent(
 }
 
 /**
- * Verifica se o provider suporta multimodal nativo
+ * Verifica se o provider/model suporta multimodal nativo (imagem/áudio/vídeo input)
+ *
+ * OpenAI models com suporte vision (2025):
+ * - gpt-4o, gpt-4o-mini (multimodal nativo)
+ * - gpt-4.1, gpt-4.1-mini, gpt-4.1-nano (multimodal via Responses API)
+ * - o3, o4-mini (reasoning com vision integrado)
+ * - gpt-4-turbo, gpt-4-vision-preview (vision)
+ *
+ * Google Gemini: todos os modelos recentes suportam multimodal
  */
 function supportsMultimodal(provider: string, model: string): boolean {
-  // Gemini suporta multimodal em todos os modelos recentes
+  // Google Gemini - todos modelos recentes suportam multimodal
   if (provider === "google") {
     return true;
   }
 
-  // OpenAI suporta em gpt-4o, gpt-4-vision, etc
+  // OpenAI - modelos com suporte a vision/multimodal
   if (provider === "openai") {
-    return model.includes("gpt-4o") || model.includes("vision");
-  }
+    const modelLower = model.toLowerCase();
 
-  // Anthropic suporta em claude-3
-  if (provider === "anthropic") {
-    return model.includes("claude-3");
+    // GPT-4o family (multimodal nativo)
+    if (modelLower.includes("gpt-4o")) return true;
+
+    // GPT-4.1 family (multimodal)
+    if (modelLower.includes("gpt-4.1")) return true;
+
+    // O-series reasoning models com vision (o3, o4-mini)
+    if (modelLower.startsWith("o3") || modelLower.startsWith("o4")) return true;
+
+    // GPT-4 turbo/vision
+    if (modelLower.includes("gpt-4-turbo")) return true;
+    if (modelLower.includes("vision")) return true;
+
+    // O1 tem suporte limitado, mas funciona para imagens básicas
+    if (modelLower.startsWith("o1")) return true;
   }
 
   return false;
