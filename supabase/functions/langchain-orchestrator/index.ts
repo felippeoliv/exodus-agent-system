@@ -615,6 +615,11 @@ async function buildMultimodalContent(
 
 /**
  * Constrói content part no formato correto para cada provider
+ *
+ * IMPORTANTE: Áudio no OpenAI sempre usa fallback de texto (transcrição Whisper)
+ * porque apenas gpt-4o-audio-preview suporta input_audio nativo, e mesmo assim
+ * tem bugs no LangChain. O Whisper já transcreveu o áudio no process-message,
+ * então usamos essa transcrição como fallback.
  */
 function buildContentPartForProvider(
   mediaType: MediaType,
@@ -625,7 +630,7 @@ function buildContentPartForProvider(
 ): { type: string; [key: string]: unknown } | null {
   // ============ GOOGLE/GEMINI ============
   if (provider === "google") {
-    // Gemini aceita tudo via "media" type
+    // Gemini aceita tudo via "media" type (imagens, áudio, vídeo, docs)
     return {
       type: "media",
       mimeType,
@@ -635,7 +640,7 @@ function buildContentPartForProvider(
 
   // ============ OPENAI ============
   if (provider === "openai") {
-    // Imagens
+    // Imagens - OpenAI suporta nativamente via image_url
     if (mediaType === "image" || mediaType === "sticker") {
       return {
         type: "image_url",
@@ -645,17 +650,14 @@ function buildContentPartForProvider(
       };
     }
 
-    // Áudio - OpenAI usa input_audio
+    // Áudio - Usa transcrição Whisper (fallback texto)
+    // A maioria dos modelos OpenAI não suporta input_audio nativo
+    // O Whisper já transcreveu no process-message, usamos essa transcrição
     if (mediaType === "audio") {
-      // Extrai formato do mimeType (audio/ogg -> ogg, audio/mp3 -> mp3)
-      const format = mimeType.split("/")[1]?.split(";")[0] || "wav";
-      return {
-        type: "input_audio",
-        input_audio: {
-          data: base64Data,
-          format: format,
-        },
-      };
+      if (fallbackText) {
+        return { type: "text", text: fallbackText };
+      }
+      return null;
     }
 
     // Vídeo e Documento - OpenAI não suporta nativamente, usa texto
@@ -675,30 +677,33 @@ function buildContentPartForProvider(
 }
 
 /**
- * Verifica se o provider/model suporta multimodal nativo (imagem/áudio/vídeo input)
+ * Verifica se o provider/model suporta multimodal nativo (imagem input)
  *
  * OpenAI models com suporte vision (2025):
- * - gpt-4o, gpt-4o-mini (multimodal nativo)
- * - gpt-4.1, gpt-4.1-mini, gpt-4.1-nano (multimodal via Responses API)
+ * - gpt-4o, gpt-4o-mini (multimodal nativo - imagens)
+ * - gpt-4.1, gpt-4.1-mini, gpt-4.1-nano (multimodal via Responses API - imagens)
  * - o3, o4-mini (reasoning com vision integrado)
  * - gpt-4-turbo, gpt-4-vision-preview (vision)
  *
- * Google Gemini: todos os modelos recentes suportam multimodal
+ * Google Gemini: todos os modelos recentes suportam multimodal completo
+ *
+ * NOTA: Áudio nativo só funciona em gpt-4o-audio-preview (OpenAI) e Gemini.
+ * Para outros modelos, usamos transcrição prévia como fallback.
  */
 function supportsMultimodal(provider: string, model: string): boolean {
-  // Google Gemini - todos modelos recentes suportam multimodal
+  // Google Gemini - todos modelos recentes suportam multimodal completo
   if (provider === "google") {
     return true;
   }
 
-  // OpenAI - modelos com suporte a vision/multimodal
+  // OpenAI - modelos com suporte a vision (imagens)
   if (provider === "openai") {
     const modelLower = model.toLowerCase();
 
-    // GPT-4o family (multimodal nativo)
+    // GPT-4o family (multimodal nativo - imagens)
     if (modelLower.includes("gpt-4o")) return true;
 
-    // GPT-4.1 family (multimodal)
+    // GPT-4.1 family (multimodal - imagens)
     if (modelLower.includes("gpt-4.1")) return true;
 
     // O-series reasoning models com vision (o3, o4-mini)
@@ -710,6 +715,25 @@ function supportsMultimodal(provider: string, model: string): boolean {
 
     // O1 tem suporte limitado, mas funciona para imagens básicas
     if (modelLower.startsWith("o1")) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Verifica se o provider/model suporta áudio nativo
+ * Poucos modelos suportam - maioria precisa de transcrição prévia
+ */
+function supportsNativeAudio(provider: string, model: string): boolean {
+  // Google Gemini suporta áudio nativo
+  if (provider === "google") {
+    return true;
+  }
+
+  // OpenAI - apenas gpt-4o-audio-preview suporta áudio nativo
+  if (provider === "openai") {
+    const modelLower = model.toLowerCase();
+    return modelLower.includes("audio-preview");
   }
 
   return false;
