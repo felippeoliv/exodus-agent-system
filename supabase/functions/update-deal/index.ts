@@ -11,7 +11,7 @@ interface UpdateDealRequest {
   business_id: string;
 
   // Status & Lifecycle
-  status?: "open" | "won" | "lost" | "archived";
+  status?: "open" | "won" | "lost";
   status_reason?: string;
 
   // Qualificação

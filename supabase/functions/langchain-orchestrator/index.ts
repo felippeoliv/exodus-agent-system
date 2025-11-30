@@ -175,6 +175,8 @@ interface ToolExecutionContext {
   };
   agent: OrchestratorRequest["agent"];
   allIntegrations?: OrchestratorRequest["allIntegrations"];
+  // Contexto do contato (mutável - atualizado quando tags/data são adicionados)
+  contactContext?: ContactContext;
   // Estado mutável durante execução
   messagesSent: number;
   isTyping: boolean;
@@ -185,6 +187,14 @@ interface TransferableAgent {
   id: string;
   name: string;
   description: string | null;
+}
+
+/** Stage do pipeline para tools dinâmicas */
+interface PipelineStage {
+  id: string;
+  name: string;
+  sort_order: number;
+  pipeline_id: string;
 }
 
 interface PromptConfig {
@@ -830,34 +840,55 @@ const REMOTE_TOOL_DEFINITIONS: Record<
   }
 > = {
   save_contact_data: {
-    description: "Salva dados estruturados do contato (consulta, ticket, etc)",
+    description:
+      "Salva dados estruturados do contato. Se já existir dado do mesmo tipo, atualiza (merge). Use para qualificação, diagnóstico, tickets, etc.",
     schema: z.object({
       data_type: z.string().describe(
-        "Tipo de dado (consultation, ticket, etc)",
+        "Tipo de dado: qualification, sales_diagnosis, support_ticket, etc",
       ),
-      data: z.record(z.any()).describe("Dados a serem salvos"),
+      data: z.record(z.any()).describe(
+        "Dados a serem salvos (serão mesclados com dados existentes do mesmo tipo)",
+      ),
     }),
     endpoint: "/functions/v1/save-contact-data",
   },
 
   add_contact_tag: {
-    description: "Adiciona uma tag ao contato",
+    description:
+      "Adiciona uma tag ao contato. Idempotente: se a tag já existir, ignora silenciosamente. Verifique as tags atuais no contexto antes de adicionar.",
     schema: z.object({
-      tag_name: z.string().describe("Nome da tag"),
+      tag_name: z.string().describe(
+        "Nome da tag (ex: qualified_lead, deal_closed)",
+      ),
     }),
     endpoint: "/functions/v1/add-contact-tag",
   },
 
   update_deal: {
-    description: "Atualiza informações do deal/oportunidade",
+    description:
+      "Atualiza informações do deal/oportunidade. Use para qualificação, fechamento e metadados.",
     schema: z.object({
-      qualification_status: z.enum(["qualified", "unqualified", "pending"])
-        .nullable()
+      status: z.enum(["open", "won", "lost"]).optional().describe(
+        "Status do deal: 'won' quando ganhou, 'lost' quando perdeu",
+      ),
+      status_reason: z.string().optional().describe(
+        "Motivo do fechamento (obrigatório se status=won/lost)",
+      ),
+      qualification_status: z
+        .enum(["qualified", "unqualified", "in_review", "not_qualified"])
+        .optional()
         .describe("Status de qualificação"),
-      qualification_summary: z.string().nullable().describe(
+      qualification_summary: z.string().optional().describe(
         "Resumo da qualificação",
       ),
-      metadata: z.record(z.any()).nullable().describe("Metadados adicionais"),
+      custom_fields: z.record(z.any()).optional().describe(
+        "Campos personalizados do deal (ex: produto, proposta)",
+      ),
+      title: z.string().optional().describe("Título/nome do deal"),
+      value: z.number().optional().describe("Valor do negócio em reais"),
+      expected_close_date: z.string().optional().describe(
+        "Data prevista de fechamento (YYYY-MM-DD)",
+      ),
     }),
     endpoint: "/functions/v1/update-deal",
   },
@@ -965,6 +996,100 @@ async function loadBusinessAgents(
   }
 
   return (data || []) as TransferableAgent[];
+}
+
+/**
+ * Carrega stages do pipeline associado ao agent
+ * Retorna array vazio se agent não tem pipeline
+ */
+async function loadAgentPipelineStages(
+  agentId: string,
+): Promise<PipelineStage[]> {
+  // Buscar pipeline do agent via agent_pipelines
+  const { data: agentPipeline, error: apError } = await supabase
+    .from("agent_pipelines")
+    .select("pipeline_id")
+    .eq("agent_id", agentId)
+    .eq("is_active", true)
+    .limit(1)
+    .single();
+
+  if (apError || !agentPipeline) {
+    // Agent não tem pipeline associado - sem tools de stage
+    return [];
+  }
+
+  // Buscar stages do pipeline
+  const { data: stages, error: stagesError } = await supabase
+    .from("stages")
+    .select("id, name, sort_order, pipeline_id")
+    .eq("pipeline_id", agentPipeline.pipeline_id)
+    .order("sort_order", { ascending: true });
+
+  if (stagesError) {
+    logger.warn("Failed to load pipeline stages", {
+      agentId,
+      data: {
+        pipelineId: agentPipeline.pipeline_id,
+        error: stagesError.message,
+      },
+    });
+    return [];
+  }
+
+  return (stages || []) as PipelineStage[];
+}
+
+/**
+ * Move deal para um stage específico
+ */
+async function executeMoveDealToStage(
+  ctx: ToolExecutionContext,
+  targetStage: PipelineStage,
+): Promise<{ success: boolean; message: string; error?: string }> {
+  // Verificar se existe deal para o contato
+  if (!ctx.dealId) {
+    return {
+      success: false,
+      message: "Contato não tem deal associado",
+      error: "NO_DEAL",
+    };
+  }
+
+  // Atualizar stage do deal
+  const { error } = await supabase
+    .from("deals")
+    .update({
+      stage_id: targetStage.id,
+      last_activity_at: new Date().toISOString(),
+    })
+    .eq("id", ctx.dealId);
+
+  if (error) {
+    logger.error("Failed to move deal to stage", {
+      sessionId: ctx.sessionId,
+      data: {
+        dealId: ctx.dealId,
+        stageId: targetStage.id,
+        error: error.message,
+      },
+    });
+    return {
+      success: false,
+      message: `Erro ao mover deal: ${error.message}`,
+      error: error.message,
+    };
+  }
+
+  logger.success("Deal moved to stage", {
+    sessionId: ctx.sessionId,
+    data: { dealId: ctx.dealId, stageName: targetStage.name },
+  });
+
+  return {
+    success: true,
+    message: `Deal movido para "${targetStage.name}"`,
+  };
 }
 
 // =============================================================================
@@ -1206,7 +1331,9 @@ function buildContextInjection(
     }\n`;
 
     if (tags.length > 0) {
-      contactSection += `- **Tags**: ${tags.join(", ")}\n`;
+      contactSection += `- **Tags atuais**: ${tags.join(", ")}\n`;
+      contactSection +=
+        `  *(NÃO adicione tags que já existem - o sistema ignora duplicatas)*\n`;
     }
 
     // Add recent contact_data summary
@@ -1315,6 +1442,7 @@ function createTools(
   serviceKey: string,
   ctx: ToolExecutionContext,
   transferableAgents: TransferableAgent[] = [],
+  pipelineStages: PipelineStage[] = [],
 ) {
   const tools: any[] = [];
 
@@ -1414,6 +1542,33 @@ Mensagens curtas (1-3 frases) são mais naturais.${
 
       const remoteTool = tool(
         async (input: Record<string, any>) => {
+          // ===========================================================
+          // SMART CHECK: add_contact_tag - verificar se tag já existe
+          // ===========================================================
+          if (toolName === "add_contact_tag" && ctx.contactContext) {
+            const existingTags = ctx.contactContext.tags || [];
+            const tagToAdd = input.tag_name?.toLowerCase().trim();
+
+            // Verificar se tag já existe (case-insensitive)
+            const alreadyHasTag = existingTags.some(
+              (t) => t.toLowerCase() === tagToAdd,
+            );
+
+            if (alreadyHasTag) {
+              logger.info("Tag already exists, skipping add", {
+                sessionId: ctx.sessionId,
+                data: { tag: input.tag_name, existingTags },
+              });
+              return JSON.stringify({
+                success: true,
+                already_existed: true,
+                tag: { name: input.tag_name },
+                all_tags: existingTags.map((t) => ({ name: t })),
+                message: `Tag "${input.tag_name}" já existe no contato`,
+              });
+            }
+          }
+
           // Injeta IDs do contexto automaticamente
           const payload = {
             ...input,
@@ -1440,6 +1595,19 @@ Mensagens curtas (1-3 frases) são mais naturais.${
           if (!response.ok) {
             logger.error(`Tool ${toolName} failed`, { data: { result } });
             throw new Error(result.error || `Tool ${toolName} failed`);
+          }
+
+          // ===========================================================
+          // SMART UPDATE: Atualizar contexto local após add_contact_tag
+          // ===========================================================
+          if (
+            toolName === "add_contact_tag" && result.success &&
+            ctx.contactContext
+          ) {
+            const newTag = input.tag_name;
+            if (!ctx.contactContext.tags.includes(newTag)) {
+              ctx.contactContext.tags.push(newTag);
+            }
           }
 
           logger.success(`Tool ${toolName} executed`, { data: { result } });
@@ -1495,6 +1663,44 @@ Mensagens curtas (1-3 frases) são mais naturais.${
       data: {
         count: transferableAgents.length,
         agents: transferableAgents.map((a) => a.name),
+      },
+    });
+  }
+
+  // 4. DYNAMIC STAGE TOOLS - Generated from agent's pipeline stages
+  if (pipelineStages.length > 0) {
+    for (const stage of pipelineStages) {
+      // Normalize stage name for tool name (lowercase, replace spaces with underscores)
+      const normalizedName = stage.name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // Remove accents
+        .replace(/[^a-z0-9]+/g, "_") // Replace non-alphanumeric with underscore
+        .replace(/^_|_$/g, ""); // Trim underscores
+
+      const toolName = `move_deal_to_${normalizedName}`;
+
+      const stageTool = tool(
+        async (_input: Record<string, never>) => {
+          const result = await executeMoveDealToStage(ctx, stage);
+          return JSON.stringify(result);
+        },
+        {
+          name: toolName,
+          description:
+            `Move o deal do contato para a etapa "${stage.name}" do pipeline. Use quando o contato avançar ou retroceder no processo comercial.`,
+          schema: z.object({}),
+        },
+      );
+
+      tools.push(stageTool);
+    }
+
+    logger.info("Stage tools created", {
+      sessionId: ctx.sessionId,
+      data: {
+        count: pipelineStages.length,
+        stages: pipelineStages.map((s) => s.name),
       },
     });
   }
@@ -1607,6 +1813,7 @@ serve(async (req) => {
       platform: payload.platform,
       agent: payload.agent,
       allIntegrations: payload.allIntegrations,
+      contactContext: contactContext || undefined,
       messagesSent: 0,
       isTyping: false,
     };
@@ -1648,6 +1855,21 @@ serve(async (req) => {
     }
 
     // ==========================================================================
+    // 6.5 LOAD PIPELINE STAGES (for dynamic stage tools)
+    // ==========================================================================
+    const pipelineStages = await loadAgentPipelineStages(payload.agent.id);
+
+    if (pipelineStages.length > 0) {
+      logger.info("Pipeline stages loaded", {
+        sessionId: payload.session.id,
+        data: {
+          count: pipelineStages.length,
+          stages: pipelineStages.map((s) => s.name),
+        },
+      });
+    }
+
+    // ==========================================================================
     // 7. CREATE TOOLS
     // ==========================================================================
     const tools = createTools(
@@ -1656,6 +1878,7 @@ serve(async (req) => {
       serviceKey,
       ctx,
       transferableAgents,
+      pipelineStages,
     );
 
     // ==========================================================================
