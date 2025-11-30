@@ -958,30 +958,6 @@ serve(async (req) => {
       .eq("business_id", integration.business_id)
       .eq("status", "active");
 
-    // Ativa typing indicator APÓS o buffer fechar
-    // Isso indica que o agent vai começar a processar (LLM pensando)
-    // O orchestrator vai reativar antes de cada mensagem e cancelar no final
-    if (
-      integration?.credentials?.url &&
-      integration?.credentials?.token &&
-      integration.service === "uazapi"
-    ) {
-      const cleanNumber = context.contact.phone.replace(/^\+/, "");
-      fetch(`${integration.credentials.url}/message/presence`, {
-        method: "POST",
-        headers: {
-          token: integration.credentials.token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          number: cleanNumber,
-          presence: "composing",
-        }),
-      }).catch(() => {});
-
-      logger.debug("Typing indicator activated (buffer closed)", logCtx);
-    }
-
     let totalMessagesProcessed = 0;
     let loopCount = 0;
     const maxLoops = 10; // Limite de segurança

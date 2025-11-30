@@ -1493,11 +1493,6 @@ function createTools(
           );
         }
 
-        // Reativa typing antes de enviar cada mensagem
-        // A API cancela o typing automaticamente quando a mensagem é enviada,
-        // então precisamos reativar para manter o indicador durante múltiplas mensagens
-        await setTypingIndicator(ctx, "composing");
-
         // Valida voice_enabled para áudio
         const finalType = type === "audio" && ctx.agent.voice_enabled
           ? "audio"
