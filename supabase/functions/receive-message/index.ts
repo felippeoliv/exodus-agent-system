@@ -34,40 +34,6 @@ interface ContactUpdates {
   [key: string]: string | undefined;
 }
 
-// =============================================================================
-// TYPING INDICATOR - Mostra "digitando" para o usuário
-// =============================================================================
-
-async function setTypingIndicator(
-  service: string,
-  credentials: { url?: string; token?: string },
-  phone: string,
-  presence: "composing" | "paused",
-): Promise<void> {
-  try {
-    if (service !== "uazapi") return;
-
-    const { url, token } = credentials;
-    if (!url || !token) return;
-
-    const cleanNumber = phone.replace(/^\+/, "");
-
-    await fetch(`${url}/message/presence`, {
-      method: "POST",
-      headers: {
-        token,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        number: cleanNumber,
-        presence,
-      }),
-    });
-  } catch {
-    // Ignora erros de typing indicator
-  }
-}
-
 interface NormalizedWebhookMessage {
   messageId: string;
   platform: "uazapi" | "z-api" | "evolution";
@@ -964,15 +930,6 @@ serve(async (req) => {
 
       logger.success("Session created", { ...logCtx, sessionId: session.id });
     }
-
-    // Ativa typing indicator assim que sessão é confirmada
-    // Isso dá feedback imediato ao usuário de que está sendo atendido
-    setTypingIndicator(
-      integration.service,
-      integration.credentials as { url?: string; token?: string },
-      contact.phone,
-      "composing",
-    );
 
     // Deal (apenas se agent tiver pipeline default ativo)
     const deal = await getOrCreateDeal(
