@@ -176,25 +176,33 @@ serve(async (req) => {
 
     const businessId = contact.business_id;
 
-    // 3. Buscar integration pelo ID fornecido
-    const { data: integration, error: integrationError } = await supabase
-      .from("integrations")
-      .select("id, service, credentials")
-      .eq("id", body.integration_id)
-      .eq("business_id", businessId)
-      .eq("status", "active")
-      .single();
+    // 3. Buscar integration pelo ID E verificar se está vinculada ao agent
+    const { data: agentIntegration, error: agentIntegrationError } =
+      await supabase
+        .from("agent_integrations")
+        .select(`
+          integration:integrations!inner(
+            id,
+            service,
+            credentials
+          )
+        `)
+        .eq("agent_id", body.agent_id)
+        .eq("integration_id", body.integration_id)
+        .eq("integrations.business_id", businessId)
+        .eq("integrations.status", "active")
+        .single();
 
-    if (integrationError || !integration) {
-      logger.error("Integration not found or inactive", {
+    if (agentIntegrationError || !agentIntegration?.integration) {
+      logger.error("Integration not linked to agent or inactive", {
         ...logCtx,
-        error: integrationError?.message,
+        error: agentIntegrationError?.message,
       });
       return new Response(
         JSON.stringify({
           success: false,
           error:
-            "Integration not found, inactive, or does not belong to this business",
+            "Integration not found, not linked to this agent, or inactive",
         }),
         {
           status: 404,
@@ -202,6 +210,12 @@ serve(async (req) => {
         },
       );
     }
+
+    const integration = agentIntegration.integration as {
+      id: string;
+      service: string;
+      credentials: Record<string, unknown>;
+    };
 
     // 4. Buscar todas as integrations (para TTS, etc)
     const { data: allIntegrations } = await supabase
@@ -232,7 +246,9 @@ serve(async (req) => {
       // Continua sem deal - não é crítico
     }
 
-    logger.info("Data loaded, invoking orchestrator", {
+    const elapsed = Math.round(performance.now() - start);
+
+    logger.info("Validation passed, queuing orchestrator execution", {
       ...logCtx,
       data: {
         ...logCtx.data,
@@ -240,107 +256,104 @@ serve(async (req) => {
         agentName: agent.name,
         integrationService: integration.service,
         dealId,
-      },
-    });
-
-    // 6. Ativar typing indicator antes de invocar orchestrator
-    setTypingIndicator(
-      integration.service,
-      integration.credentials as { url?: string; token?: string },
-      contact.phone,
-      "composing",
-    );
-
-    // 7. Invocar orchestrator
-    const orchestratorResponse = await supabase.functions.invoke(
-      "langchain-orchestrator",
-      {
-        body: {
-          trigger: {
-            type: "system_invoke",
-            objective: body.objective,
-            context: body.context || {},
-            constraints: body.constraints || [],
-            source: body.source || "api",
-          },
-          contact: {
-            id: contact.id,
-            name: contact.name || "",
-            phone: contact.phone,
-            email: contact.email,
-            business_id: businessId,
-          },
-          agent: {
-            id: agent.id,
-            name: agent.name,
-            message_delay: agent.message_delay,
-            voice_enabled: agent.voice_enabled,
-            voice_id: agent.voice_id,
-            voice_settings: agent.voice_settings,
-          },
-          deal: dealId ? { id: dealId } : undefined,
-          platform: {
-            service: integration.service,
-            credentials: integration.credentials,
-          },
-          allIntegrations: allIntegrations || [],
-          business_id: businessId,
-          integration_id: integration.id,
-        },
-      },
-    );
-
-    if (orchestratorResponse.error) {
-      throw orchestratorResponse.error;
-    }
-
-    const result = orchestratorResponse.data as {
-      success: boolean;
-      messages_sent?: number;
-      session_id?: string;
-      error?: string;
-    };
-
-    const elapsed = Math.round(performance.now() - start);
-
-    if (result?.success === false) {
-      logger.error("Orchestrator returned error", {
-        ...logCtx,
-        error: result.error,
-        data: { ...logCtx.data, elapsed },
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: result.error || "Orchestrator execution failed",
-          elapsed_ms: elapsed,
-        }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    logger.success("Agent invoked successfully", {
-      ...logCtx,
-      data: {
-        ...logCtx.data,
-        messagesSent: result.messages_sent,
-        sessionId: result.session_id,
         elapsed,
       },
     });
 
+    // 6. FIRE-AND-FORGET: Invocar orchestrator em background
+    // Não aguarda resposta - retorna sucesso imediatamente
+    (async () => {
+      try {
+        // Ativar typing indicator
+        setTypingIndicator(
+          integration.service,
+          integration.credentials as { url?: string; token?: string },
+          contact.phone,
+          "composing",
+        );
+
+        // Invocar orchestrator
+        const orchestratorResponse = await supabase.functions.invoke(
+          "langchain-orchestrator",
+          {
+            body: {
+              trigger: {
+                type: "system_invoke",
+                objective: body.objective,
+                context: body.context || {},
+                constraints: body.constraints || [],
+                source: body.source || "api",
+              },
+              contact: {
+                id: contact.id,
+                name: contact.name || "",
+                phone: contact.phone,
+                email: contact.email,
+                business_id: businessId,
+              },
+              agent: {
+                id: agent.id,
+                name: agent.name,
+                message_delay: agent.message_delay,
+                voice_enabled: agent.voice_enabled,
+                voice_id: agent.voice_id,
+                voice_settings: agent.voice_settings,
+              },
+              deal: dealId ? { id: dealId } : undefined,
+              platform: {
+                service: integration.service,
+                credentials: integration.credentials,
+              },
+              allIntegrations: allIntegrations || [],
+              business_id: businessId,
+              integration_id: integration.id,
+            },
+          },
+        );
+
+        if (orchestratorResponse.error) {
+          throw orchestratorResponse.error;
+        }
+
+        const result = orchestratorResponse.data as {
+          success: boolean;
+          messages_sent?: number;
+          session_id?: string;
+          error?: string;
+        };
+
+        if (result?.success === false) {
+          logger.error("Orchestrator execution failed", {
+            ...logCtx,
+            error: result.error,
+          });
+        } else {
+          logger.success("Agent executed successfully", {
+            ...logCtx,
+            data: {
+              ...logCtx.data,
+              messagesSent: result.messages_sent,
+              sessionId: result.session_id,
+            },
+          });
+        }
+      } catch (bgError) {
+        logger.error("Background orchestrator execution error", {
+          ...logCtx,
+          error: bgError instanceof Error ? bgError.message : String(bgError),
+        });
+      }
+    })();
+
+    // 7. Retornar sucesso imediatamente (sem aguardar orchestrator)
     return new Response(
       JSON.stringify({
         success: true,
-        session_id: result.session_id,
-        messages_sent: result.messages_sent,
+        queued: true,
         elapsed_ms: elapsed,
       }),
       {
-        status: 200,
+        status: 202,
         headers: { "Content-Type": "application/json" },
       },
     );
