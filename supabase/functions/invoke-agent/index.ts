@@ -176,33 +176,24 @@ serve(async (req) => {
 
     const businessId = contact.business_id;
 
-    // 3. Buscar integration pelo ID E verificar se está vinculada ao agent
-    const { data: agentIntegration, error: agentIntegrationError } =
+    // 3. Verificar se integration está vinculada ao agent
+    const { data: agentIntegrationLink, error: agentIntegrationError } =
       await supabase
         .from("agent_integrations")
-        .select(`
-          integration:integrations!inner(
-            id,
-            service,
-            credentials
-          )
-        `)
+        .select("integration_id")
         .eq("agent_id", body.agent_id)
         .eq("integration_id", body.integration_id)
-        .eq("integrations.business_id", businessId)
-        .eq("integrations.status", "active")
         .single();
 
-    if (agentIntegrationError || !agentIntegration?.integration) {
-      logger.error("Integration not linked to agent or inactive", {
+    if (agentIntegrationError || !agentIntegrationLink) {
+      logger.error("Integration not linked to agent", {
         ...logCtx,
         error: agentIntegrationError?.message,
       });
       return new Response(
         JSON.stringify({
           success: false,
-          error:
-            "Integration not found, not linked to this agent, or inactive",
+          error: "Integration not found, not linked to this agent, or inactive",
         }),
         {
           status: 404,
@@ -211,20 +202,40 @@ serve(async (req) => {
       );
     }
 
-    const integration = agentIntegration.integration as {
-      id: string;
-      service: string;
-      credentials: Record<string, unknown>;
-    };
+    // 4. Buscar dados da integration
+    const { data: integration, error: integrationError } = await supabase
+      .from("integrations")
+      .select("id, service, credentials")
+      .eq("id", body.integration_id)
+      .eq("business_id", businessId)
+      .eq("status", "active")
+      .single();
 
-    // 4. Buscar todas as integrations (para TTS, etc)
+    if (integrationError || !integration) {
+      logger.error("Integration not found or inactive", {
+        ...logCtx,
+        error: integrationError?.message,
+      });
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Integration not found, not linked to this agent, or inactive",
+        }),
+        {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // 5. Buscar todas as integrations (para TTS, etc)
     const { data: allIntegrations } = await supabase
       .from("integrations")
       .select("service, provider_type, credentials")
       .eq("business_id", businessId)
       .eq("status", "active");
 
-    // 5. Garantir deal se agent tem pipeline (usa helper centralizado)
+    // 6. Garantir deal se agent tem pipeline (usa helper centralizado)
     let dealId: string | undefined;
 
     try {
@@ -260,7 +271,7 @@ serve(async (req) => {
       },
     });
 
-    // 6. FIRE-AND-FORGET: Invocar orchestrator em background
+    // 7. FIRE-AND-FORGET: Invocar orchestrator em background
     // Não aguarda resposta - retorna sucesso imediatamente
     (async () => {
       try {
@@ -345,7 +356,7 @@ serve(async (req) => {
       }
     })();
 
-    // 7. Retornar sucesso imediatamente (sem aguardar orchestrator)
+    // 8. Retornar sucesso imediatamente (sem aguardar orchestrator)
     return new Response(
       JSON.stringify({
         success: true,
