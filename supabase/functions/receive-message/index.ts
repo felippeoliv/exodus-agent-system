@@ -968,6 +968,27 @@ serve(async (req) => {
       agentId: agent.id,
     });
 
+    // Ativa typing indicator imediatamente (fire-and-forget)
+    // Feedback instantâneo para o usuário enquanto process-message carrega
+    if (integration.service === "uazapi" && integration.credentials?.url) {
+      const credentials = integration.credentials as {
+        url: string;
+        token?: string;
+      };
+      const cleanPhone = contact.phone.replace(/^\+/, "");
+      fetch(`${credentials.url}/message/presence`, {
+        method: "POST",
+        headers: {
+          token: credentials.token || "",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          number: cleanPhone,
+          presence: "composing",
+        }),
+      }).catch(() => {}); // Ignora erros - não bloqueia o fluxo
+    }
+
     // Invoca process-message (async, não bloqueia)
     supabase.functions
       .invoke("process-message", { body: context })
