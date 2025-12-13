@@ -13,6 +13,7 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
+import { Redis } from "@upstash/redis";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { getOrCreateDeal } from "../_shared/crm-helper.ts";
@@ -968,29 +969,40 @@ serve(async (req) => {
       agentId: agent.id,
     });
 
-    // Ativa typing indicator apenas para sessões NOVAS (fire-and-forget)
-    // Se já existe sessão, process-message já está rodando e cuida do typing
-    if (
-      !existingSession &&
-      integration.service === "uazapi" &&
-      integration.credentials?.url
-    ) {
-      const credentials = integration.credentials as {
-        url: string;
-        token?: string;
-      };
-      const cleanPhone = contact.phone.replace(/^\+/, "");
-      fetch(`${credentials.url}/message/presence`, {
-        method: "POST",
-        headers: {
-          token: credentials.token || "",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          number: cleanPhone,
-          presence: "composing",
-        }),
-      }).catch(() => {}); // Ignora erros - não bloqueia o fluxo
+    // Ativa typing indicator com debounce (evita popup duplo em msgs seguidas)
+    // Só ativa se não ativou nos últimos 5 segundos para este contato
+    if (integration.service === "uazapi" && integration.credentials?.url) {
+      const redisUrl = Deno.env.get("UPSTASH_REDIS_URL");
+      const redisToken = Deno.env.get("UPSTASH_REDIS_TOKEN");
+
+      if (redisUrl && redisToken) {
+        const redis = new Redis({ url: redisUrl, token: redisToken });
+        const typingKey = `typing:${contact.id}`;
+
+        // SET NX = só seta se não existir (retorna "OK" se setou, null se já existia)
+        redis.set(typingKey, "1", { nx: true, ex: 5 }).then((result) => {
+          if (result === "OK") {
+            // Não tinha typing ativo, ativa agora
+            const credentials = integration.credentials as {
+              url: string;
+              token?: string;
+            };
+            const cleanPhone = contact.phone.replace(/^\+/, "");
+            fetch(`${credentials.url}/message/presence`, {
+              method: "POST",
+              headers: {
+                token: credentials.token || "",
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                number: cleanPhone,
+                presence: "composing",
+              }),
+            }).catch(() => {});
+          }
+          // Se result é null, typing já estava ativo, não faz nada
+        }).catch(() => {}); // Ignora erros de Redis
+      }
     }
 
     // Invoca process-message (async, não bloqueia)
