@@ -4,7 +4,7 @@
 // Fluxo:
 // 1. Recebe mensagem preparada do prepare-message
 // 2. Valida payload
-// 3. Envia para a plataforma (UAZApi, Z-API, Evolution)
+// 3. Envia para a plataforma via provider adapter
 // 4. Salva mensagem OUTGOING no banco
 // 5. Retorna resultado
 // =============================================================================
@@ -21,35 +21,18 @@ import {
 } from "../_shared/utils/index.ts";
 import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
 
-// Local types for send-message
-interface WhatsAppResult {
-  key?: {
-    id?: string;
-  };
-  id?: string;
-  messageId?: string;
-  [key: string]: unknown;
-}
+// Providers - nova arquitetura de adapters
+import { sendMedia, sendText } from "../_shared/providers/index.ts";
+import type {
+  MediaMessage,
+  ProviderCredentials,
+  ProviderName,
+  SendResult,
+} from "../_shared/providers/index.ts";
 
-interface ApiRequestBody {
-  number?: string;
-  phone?: string;
-  text?: string;
-  message?: string;
-  type?: string;
-  file?: string;
-  url?: string;
-  image?: string;
-  video?: string;
-  audio?: string;
-  document?: string;
-  caption?: string;
-  fileName?: string;
-  docName?: string;
-  mediaUrl?: string;
-  mediatype?: string;
-  [key: string]: string | number | boolean | undefined;
-}
+// =============================================================================
+// TYPES
+// =============================================================================
 
 interface LogContext {
   businessId?: string;
@@ -102,272 +85,17 @@ interface SendMessagePayload {
   [key: string]: unknown;
 }
 
-// ==================== UAZAPI HELPERS ====================
-async function sendUazapiRequest(
-  endpoint: string,
-  body: ApiRequestBody,
-  credentials: IntegrationCredentials,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  const baseUrl = credentials.url || "https://free.uazapi.com";
-  const url = `${baseUrl}${endpoint}`;
-
-  logger.debug("UAZApi request", { ...logCtx, data: { endpoint } });
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      token: credentials.token as string,
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`UAZApi ${response.status}: ${errorText.slice(0, 100)}`);
-  }
-
-  const result = await response.json();
-
-  logger.success("UAZApi request successful", {
-    ...logCtx,
-    data: { messageId: result?.key?.id || result?.id },
-  });
-
-  return result;
+interface WhatsAppResult {
+  key?: { id?: string };
+  id?: string;
+  messageId?: string;
+  [key: string]: unknown;
 }
 
-async function sendUazapiText(
-  credentials: IntegrationCredentials,
-  phone: string,
-  text: string,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info("Sending text message", {
-    ...logCtx,
-    data: { chars: text.length },
-  });
+// =============================================================================
+// MESSAGE PROCESSOR
+// =============================================================================
 
-  return await sendUazapiRequest(
-    "/send/text",
-    { number: phone, text },
-    credentials,
-    logCtx,
-  );
-}
-
-async function sendUazapiMedia(
-  credentials: IntegrationCredentials,
-  phone: string,
-  message: Message,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info(`Sending ${message.type} message`, {
-    ...logCtx,
-    data: { hasCaption: !!message.text },
-  });
-
-  const body: ApiRequestBody = {
-    number: phone,
-    type: message.type,
-    file: message.url,
-  };
-
-  // Caption para imagens/vídeos
-  if (message.text && (message.type === "image" || message.type === "video")) {
-    body.text = message.text;
-  }
-
-  // Nome do documento
-  if (message.docName && message.type === "document") {
-    body.docName = message.docName;
-  }
-
-  return await sendUazapiRequest("/send/media", body, credentials, logCtx);
-}
-
-// ==================== Z-API HELPERS ====================
-async function sendZApiRequest(
-  endpoint: string,
-  body: ApiRequestBody,
-  credentials: IntegrationCredentials,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  const baseUrl = credentials.url || credentials.instanceUrl;
-  const url = `${baseUrl}${endpoint}`;
-
-  logger.debug("Z-API request", { ...logCtx, data: { endpoint } });
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Client-Token": credentials.clientToken as string,
-      "Authorization": `Bearer ${credentials.token}`,
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Z-API ${response.status}: ${errorText.slice(0, 100)}`);
-  }
-
-  return await response.json();
-}
-
-async function sendZApiText(
-  credentials: IntegrationCredentials,
-  phone: string,
-  text: string,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info("Sending Z-API text", {
-    ...logCtx,
-    data: { chars: text.length },
-  });
-
-  return await sendZApiRequest(
-    "/send-text",
-    { phone, message: text },
-    credentials,
-    logCtx,
-  );
-}
-
-async function sendZApiMedia(
-  credentials: IntegrationCredentials,
-  phone: string,
-  message: Message,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info(`Sending Z-API ${message.type}`, logCtx);
-
-  let endpoint = "";
-  const body: ApiRequestBody = { phone };
-
-  switch (message.type) {
-    case "image":
-      endpoint = "/send-image";
-      body.image = message.url;
-      if (message.text) body.caption = message.text;
-      break;
-    case "video":
-      endpoint = "/send-video";
-      body.video = message.url;
-      if (message.text) body.caption = message.text;
-      break;
-    case "audio":
-      endpoint = "/send-audio";
-      body.audio = message.url;
-      break;
-    case "document":
-      endpoint = "/send-document";
-      body.document = message.url;
-      if (message.docName) body.fileName = message.docName;
-      break;
-    default:
-      throw new Error(`Unsupported Z-API media type: ${message.type}`);
-  }
-
-  return await sendZApiRequest(endpoint, body, credentials, logCtx);
-}
-
-// ==================== EVOLUTION HELPERS ====================
-async function sendEvolutionRequest(
-  endpoint: string,
-  body: ApiRequestBody,
-  credentials: IntegrationCredentials,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  const baseUrl = credentials.url || credentials.baseUrl;
-  const url = `${baseUrl}${endpoint}`;
-
-  logger.debug("Evolution request", { ...logCtx, data: { endpoint } });
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "apikey": credentials.apikey as string,
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Evolution ${response.status}: ${errorText.slice(0, 100)}`);
-  }
-
-  return await response.json();
-}
-
-async function sendEvolutionText(
-  credentials: IntegrationCredentials,
-  phone: string,
-  text: string,
-  instanceName: string,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info("Sending Evolution text", {
-    ...logCtx,
-    data: { chars: text.length },
-  });
-
-  return await sendEvolutionRequest(
-    `/message/sendText/${instanceName}`,
-    {
-      number: phone,
-      text: text,
-    },
-    credentials,
-    logCtx,
-  );
-}
-
-async function sendEvolutionMedia(
-  credentials: IntegrationCredentials,
-  phone: string,
-  message: Message,
-  instanceName: string,
-  logCtx: LogContext,
-): Promise<Record<string, unknown>> {
-  logger.info(`Sending Evolution ${message.type}`, logCtx);
-
-  const body: ApiRequestBody = {
-    number: phone,
-    mediaUrl: message.url,
-  };
-
-  if (message.text) body.caption = message.text;
-  if (message.docName) body.fileName = message.docName;
-
-  let endpoint = "";
-  switch (message.type) {
-    case "image":
-      endpoint = `/message/sendMedia/${instanceName}`;
-      body.mediatype = "image";
-      break;
-    case "video":
-      endpoint = `/message/sendMedia/${instanceName}`;
-      body.mediatype = "video";
-      break;
-    case "audio":
-      endpoint = `/message/sendWhatsAppAudio/${instanceName}`;
-      break;
-    case "document":
-      endpoint = `/message/sendMedia/${instanceName}`;
-      body.mediatype = "document";
-      break;
-    default:
-      throw new Error(`Unsupported Evolution media type: ${message.type}`);
-  }
-
-  return await sendEvolutionRequest(endpoint, body, credentials, logCtx);
-}
-
-// ==================== MESSAGE PROCESSOR ====================
 async function processMessage(
   payload: SendMessagePayload,
   logCtx: LogContext,
@@ -375,34 +103,26 @@ async function processMessage(
   { success: boolean; error?: string; result?: Record<string, unknown> }
 > {
   const { message, platform, contact } = payload;
-  const { text, url, type, outputType } = message;
+  const { text, url, type } = message;
 
-  // Extrai plataforma e credenciais
-  // platform agora é um objeto Integration completo
-  const platformService = platform.service;
+  const platformService = platform.service as ProviderName;
   const credentials = platform.credentials;
 
   if (!credentials) {
-    logger.error("Platform credentials not found", {
-      ...logCtx,
-      data: {
-        platformService,
-        hasPlatform: !!platform,
-        platformKeys: platform ? Object.keys(platform) : [],
-      },
-    });
-    throw new Error(`Platform credentials not found for ${platformService}`);
+    throw new AppError(
+      ErrorCode.VALIDATION_ERROR,
+      `Platform credentials not found for ${platformService}`,
+      400,
+    );
   }
 
-  // Validação específica de credenciais por plataforma
-  // IMPORTANTE: Cada plataforma tem suas próprias credenciais obrigatórias
-  // UAZApi: token, Z-API: token + clientToken, Evolution: apikey + instanceName
-  if (platformService === "uazapi" && !credentials.token) {
-    logger.error("UAZApi token missing", {
-      ...logCtx,
-      data: { credentialsKeys: Object.keys(credentials) },
-    });
-    throw new Error("UAZApi token is required but missing in credentials");
+  // Validação de campos obrigatórios
+  if (!credentials.url && !credentials.instanceUrl && !credentials.baseUrl) {
+    throw new AppError(
+      ErrorCode.VALIDATION_ERROR,
+      "Platform URL is required",
+      400,
+    );
   }
 
   const phone = contact.phone;
@@ -412,7 +132,7 @@ async function processMessage(
     data: {
       platform: platformService,
       type,
-      outputType,
+      outputType: message.outputType,
       hasUrl: !!url,
       hasText: !!text,
       isSplit: payload.metadata?.isSplit,
@@ -427,75 +147,65 @@ async function processMessage(
   }
 
   try {
-    let result;
+    let result: SendResult;
 
-    // Envia baseado na plataforma
-    switch (platformService) {
-      case "uazapi":
-        if (
-          url?.trim() &&
-          ["image", "video", "document", "audio", "ptt", "sticker"].includes(
-            type,
-          )
-        ) {
-          result = await sendUazapiMedia(credentials, phone, message, logCtx);
-        } else if (text?.trim()) {
-          result = await sendUazapiText(credentials, phone, text, logCtx);
-        } else {
-          throw new Error("No valid content");
-        }
-        break;
+    // Prepara credentials no formato esperado pelo provider
+    const providerCredentials = normalizeCredentials(
+      platformService,
+      credentials,
+    );
 
-      case "z-api":
-        if (
-          url?.trim() &&
-          ["image", "video", "document", "audio", "ptt"].includes(type)
-        ) {
-          result = await sendZApiMedia(credentials, phone, message, logCtx);
-        } else if (text?.trim()) {
-          result = await sendZApiText(credentials, phone, text, logCtx);
-        } else {
-          throw new Error("No valid content");
-        }
-        break;
+    // Decide se envia como mídia ou texto
+    const isMedia = url?.trim() &&
+      ["image", "video", "document", "audio", "ptt", "sticker"].includes(type);
 
-      case "evolution": {
-        const instanceName =
-          (credentials.instanceName || credentials.instance) as string;
-        if (!instanceName) throw new Error("Evolution instance name not found");
+    if (isMedia) {
+      // Converte para MediaMessage
+      const media: MediaMessage = {
+        type: type as MediaMessage["type"],
+        url: url!,
+        caption: text,
+        filename: message.docName,
+        mimeType: message.mimetype,
+      };
 
-        if (
-          url?.trim() &&
-          ["image", "video", "document", "audio"].includes(type)
-        ) {
-          result = await sendEvolutionMedia(
-            credentials,
-            phone,
-            message,
-            instanceName,
-            logCtx,
-          );
-        } else if (text?.trim()) {
-          result = await sendEvolutionText(
-            credentials,
-            phone,
-            text,
-            instanceName,
-            logCtx,
-          );
-        } else {
-          throw new Error("No valid content");
-        }
-        break;
-      }
+      logger.info(`Sending ${type} message via ${platformService}`, {
+        ...logCtx,
+        data: { hasCaption: !!text },
+      });
 
-      default:
-        throw new Error(`Unsupported platform: ${platformService}`);
+      result = await sendMedia(
+        platformService,
+        providerCredentials,
+        phone,
+        media,
+      );
+    } else if (text?.trim()) {
+      logger.info("Sending text message", {
+        ...logCtx,
+        data: { chars: text.length },
+      });
+
+      result = await sendText(
+        platformService,
+        providerCredentials,
+        phone,
+        text,
+      );
+    } else {
+      throw new Error("No valid content to send");
     }
 
-    logger.success("Message sent to WhatsApp", logCtx);
+    if (!result.success) {
+      throw new Error(result.error || "Failed to send message");
+    }
 
-    // Busca session data (usado em saveOutgoingMessage E saveToChatHistory)
+    logger.success("Message sent to WhatsApp", {
+      ...logCtx,
+      data: { messageId: result.messageId },
+    });
+
+    // Busca session data para salvar mensagem
     const { data: session, error: sessionError } = await supabase
       .from("sessions")
       .select("business_id, integration_id")
@@ -503,28 +213,24 @@ async function processMessage(
       .single();
 
     if (sessionError || !session) {
-      logger.warn("Session not found for chat history save", {
+      logger.warn("Session not found for message save", {
         ...logCtx,
         error: sessionError?.message,
       });
     }
 
-    // ✅ Salvar mensagem OUTGOING no banco (messages table)
+    // Salvar mensagem OUTGOING no banco
     await saveOutgoingMessage(
       payload,
-      result,
+      result.raw as WhatsAppResult || { messageId: result.messageId },
       platformService,
       session,
       logCtx,
     );
 
-    // Memória do agent é gerenciada pelo PostgresSaver (LangGraph checkpointer)
-    // Para journeys: quando o agent for invocado novamente, o histórico completo
-    // pode ser reconstruído a partir da tabela messages se necessário
-
     return {
       success: true,
-      result,
+      result: result.raw as Record<string, unknown>,
     };
   } catch (err) {
     logger.error("Failed to send message", { ...logCtx, error: err });
@@ -535,7 +241,66 @@ async function processMessage(
   }
 }
 
-// ==================== SAVE TO DATABASE ====================
+// =============================================================================
+// CREDENTIALS NORMALIZATION
+// =============================================================================
+
+/**
+ * Normaliza credentials para o formato esperado pelo provider.
+ * Cada provider tem campos diferentes, esta função padroniza.
+ */
+function normalizeCredentials(
+  platform: ProviderName,
+  credentials: IntegrationCredentials,
+): ProviderCredentials {
+  switch (platform) {
+    case "uazapi":
+      return {
+        provider: "uazapi",
+        url: (credentials.url || credentials.instanceUrl ||
+          credentials.baseUrl) as string,
+        token: credentials.token as string,
+      };
+
+    case "z-api":
+      return {
+        provider: "z-api",
+        url: (credentials.url || credentials.instanceUrl) as string,
+        token: credentials.token as string,
+        clientToken: credentials.clientToken as string,
+      };
+
+    case "evolution":
+      return {
+        provider: "evolution",
+        url: (credentials.url || credentials.baseUrl) as string,
+        apikey: credentials.apikey as string,
+        instanceName:
+          (credentials.instanceName || credentials.instance) as string,
+      };
+
+    case "whatsapp-cloud":
+      return {
+        provider: "whatsapp-cloud",
+        url: (credentials.url || "https://graph.facebook.com/v18.0") as string,
+        accessToken: credentials.accessToken as string,
+        phoneNumberId: credentials.phoneNumberId as string,
+        businessAccountId: credentials.businessAccountId as string,
+      };
+
+    default:
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        `Unsupported platform: ${platform}`,
+        400,
+      );
+  }
+}
+
+// =============================================================================
+// SAVE TO DATABASE
+// =============================================================================
+
 async function saveOutgoingMessage(
   payload: SendMessagePayload,
   whatsappResult: WhatsAppResult,
@@ -550,12 +315,10 @@ async function saveOutgoingMessage(
       throw new Error("Session data not provided");
     }
 
-    // Prepara split_group_id
     const splitGroupId = payload.metadata?.isSplit
       ? (payload.metadata.splitGroupId || crypto.randomUUID())
       : null;
 
-    // ✅ Monta MessageInsert (consistente com process-message)
     const messageInsert: MessageInsert = {
       session_id: payload.session.id,
       business_id: session.business_id,
@@ -618,9 +381,12 @@ async function saveOutgoingMessage(
   }
 }
 
-// ==================== MAIN HANDLER ====================
+// =============================================================================
+// MAIN HANDLER
+// =============================================================================
+
 Deno.serve(async (req) => {
-  // CORS - usar helper
+  // CORS
   const corsResponse = handleCORS(req);
   if (corsResponse) return corsResponse;
 
@@ -630,7 +396,6 @@ Deno.serve(async (req) => {
     // Validação Content-Type
     const contentType = req.headers.get("content-type");
     if (!contentType?.includes("application/json")) {
-      logger.error("Invalid Content-Type", { data: { contentType } });
       return createErrorResponse(
         ErrorCode.VALIDATION_ERROR,
         400,
@@ -643,7 +408,6 @@ Deno.serve(async (req) => {
     try {
       const text = await req.text();
       if (!text || text.trim().length === 0) {
-        logger.error("Empty request body");
         return createErrorResponse(
           ErrorCode.VALIDATION_ERROR,
           400,
@@ -652,7 +416,6 @@ Deno.serve(async (req) => {
       }
       payload = JSON.parse(text);
     } catch (parseError) {
-      logger.error("JSON parse failed", { error: parseError });
       const errorMsg = parseError instanceof Error
         ? parseError.message
         : String(parseError);
@@ -664,7 +427,7 @@ Deno.serve(async (req) => {
     }
 
     // Context de log
-    const logCtx = {
+    const logCtx: LogContext = {
       businessId: payload.contact?.business_id,
       sessionId: payload.session?.id,
       contactPhone: payload.contact?.phone,
@@ -683,11 +446,18 @@ Deno.serve(async (req) => {
 
     // Validações
     if (!payload.contact?.phone) {
-      logger.error("Missing phone number", logCtx);
       return createErrorResponse(
         ErrorCode.VALIDATION_ERROR,
         400,
         "contact.phone is required",
+      );
+    }
+
+    if (!payload.platform?.service) {
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "platform.service is required",
       );
     }
 
@@ -703,7 +473,7 @@ Deno.serve(async (req) => {
       });
       return createSuccessResponse(result, elapsed);
     } else {
-      logger.warn("Send-message completed with errors", {
+      logger.warn("Send-message failed", {
         ...logCtx,
         durationMs: elapsed,
         data: { error: result.error },
@@ -715,7 +485,6 @@ Deno.serve(async (req) => {
       );
     }
   } catch (error) {
-    // Error handling tipado
     if (error instanceof AppError) {
       logger.error("Request failed", {
         data: {

@@ -2,7 +2,7 @@
 // RECEIVE-MESSAGE - Recebe webhooks das plataformas WhatsApp
 // =============================================================================
 // Fluxo:
-// 1. Detecta plataforma (UAZApi, Z-API, Evolution)
+// 1. Detecta provider (UAZApi, Z-API, Evolution) via normalizeIncoming
 // 2. Normaliza payload para formato padrao
 // 3. Cria/busca contato
 // 4. Detecta agente (via keywords ou "any")
@@ -23,11 +23,6 @@ import {
   handleCORS,
 } from "../_shared/utils/index.ts";
 import type { Agent, MessageContext, Session } from "../_shared/types/index.ts";
-import {
-  detectPlatform,
-  normalizeWebhook,
-  validateNormalizedMessage,
-} from "../_shared/webhooks/index.ts";
 import { getOrCreateContact } from "../_shared/helpers/contact-helper.ts";
 import {
   detectAgent,
@@ -35,6 +30,17 @@ import {
 } from "../_shared/helpers/session-helper.ts";
 import { getIntegrationByHash } from "../_shared/helpers/integration-helper.ts";
 import { activateTypingIndicator } from "../_shared/platforms/index.ts";
+
+// Providers - nova arquitetura de adapters
+import {
+  normalizeIncoming,
+  setPresence,
+  toMessage,
+} from "../_shared/providers/index.ts";
+import type {
+  ProviderCredentials,
+  ProviderName,
+} from "../_shared/providers/index.ts";
 
 // =============================================================================
 // MAIN HANDLER
@@ -49,56 +55,41 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    const headers: Record<string, string> = {};
-    req.headers.forEach((value, key) => {
-      headers[key] = value;
-    });
+    const headers = req.headers;
 
     logger.info("Webhook received");
 
-    // Detecta plataforma
-    const platform = detectPlatform(body, headers);
-    if (!platform) {
-      logger.warn("Unknown platform");
-      return createErrorResponse(
-        ErrorCode.VALIDATION_ERROR,
-        400,
-        "Unknown platform - could not detect UAZApi, Z-API, or Evolution",
-      );
-    }
+    // Detecta e normaliza automaticamente via provider
+    const incoming = await normalizeIncoming(body, headers);
 
-    // Normaliza mensagem
-    const normalized = await normalizeWebhook(body, platform, headers);
-    if (!normalized) {
-      logger.info("Message skipped");
+    if (!incoming) {
+      logger.info("Message skipped (not detected or filtered)");
       return createSuccessResponse({ message: "Message skipped" });
     }
 
-    // Valida
-    if (!validateNormalizedMessage(normalized)) {
-      logger.warn("Invalid message");
-      return createErrorResponse(
-        ErrorCode.VALIDATION_ERROR,
-        400,
-        "Invalid message - missing required fields or invalid format",
-      );
-    }
-
     // Ignora grupos
-    if (normalized.isGroup) {
+    if (incoming.chat.isGroup) {
       logger.info("Group message ignored");
       return createSuccessResponse({ message: "Group message ignored" });
     }
 
-    // Busca integracao completa
-    const integration = await getIntegrationByHash(
-      normalized.credentialsHash,
-    );
+    // Valida telefone
+    if (!incoming.from.phone || incoming.from.phone.length < 10) {
+      logger.warn("Invalid phone number");
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "Invalid phone number",
+      );
+    }
+
+    // Busca integracao completa via credentials hash
+    const integration = await getIntegrationByHash(incoming.credentialsHash);
 
     const logCtx: Record<string, string> = {
       businessId: integration.business_id,
-      platform: platform,
-      contactPhone: normalized.phone,
+      platform: incoming.provider,
+      contactPhone: incoming.from.phone,
     };
 
     logger.info("Integration loaded", logCtx);
@@ -106,9 +97,9 @@ Deno.serve(async (req) => {
     // Busca ou cria contato
     const contact = await getOrCreateContact(
       integration.business_id,
-      normalized.phone,
-      normalized.name,
-      normalized.email,
+      incoming.from.phone,
+      incoming.from.name || incoming.from.phone, // Fallback para phone se nome ausente
+      incoming.from.email,
     );
     logCtx.contactId = contact.id;
 
@@ -129,6 +120,9 @@ Deno.serve(async (req) => {
     let agent: Agent;
     let session: Session;
 
+    // Converte MessageContent para Message (formato legado)
+    const message = toMessage(incoming.message);
+
     if (existingSession) {
       agent = existingSession.agents;
       session = existingSession;
@@ -142,7 +136,7 @@ Deno.serve(async (req) => {
       // Detecta novo agente
       const detectedAgent = await detectAgent(
         integration.id,
-        normalized.message.text,
+        message.text,
       );
 
       if (!detectedAgent) {
@@ -181,7 +175,7 @@ Deno.serve(async (req) => {
 
     // Prepara contexto para process-message
     const context: MessageContext = {
-      message: normalized.message,
+      message,
       contact: {
         ...contact,
         sessionID: session.id,
@@ -193,12 +187,12 @@ Deno.serve(async (req) => {
         service: integration.service,
         credentials: integration.credentials,
       },
-      integration_hash: normalized.credentialsHash,
-      timestamp: normalized.timestamp,
-      messageId: normalized.messageId,
-      chatId: normalized.chatId,
-      quotedMessageId: normalized.quotedMessageId,
-      rawPayload: normalized.rawPayload,
+      integration_hash: incoming.credentialsHash,
+      timestamp: incoming.timestamp,
+      messageId: incoming.id,
+      chatId: incoming.chat.id,
+      quotedMessageId: incoming.quotedMessageId,
+      rawPayload: incoming.raw,
       allIntegrations: [],
       conversationHistory: [],
     };
@@ -209,18 +203,14 @@ Deno.serve(async (req) => {
       agentId: agent.id,
     });
 
-    // Ativa typing indicator (UAZApi only, com debounce)
-    if (
-      integration.service === "uazapi" &&
-      integration.credentials?.url &&
-      typeof integration.credentials.url === "string"
-    ) {
-      activateTypingIndicator(
-        contact.id,
-        contact.phone,
-        integration.credentials as { url: string; token?: string },
-      ).catch(() => {}); // Fire-and-forget
-    }
+    // Ativa typing indicator (com debounce via Redis)
+    // Usa setPresence para providers que suportam, ou fallback para UAZApi específico
+    activateTyping(
+      incoming.provider,
+      integration.credentials,
+      contact.id,
+      contact.phone,
+    );
 
     // Invoca process-message (async, nao bloqueia)
     supabase.functions
@@ -245,7 +235,7 @@ Deno.serve(async (req) => {
         contact_id: contact.id,
         agent_id: agent.id,
         session_id: session.id,
-        message_type: normalized.message.type,
+        message_type: message.type,
         platform: integration.service,
       },
       elapsed,
@@ -262,3 +252,94 @@ Deno.serve(async (req) => {
     );
   }
 });
+
+// =============================================================================
+// HELPER FUNCTIONS
+// =============================================================================
+
+/**
+ * Ativa typing indicator de forma unificada para todos os providers.
+ * Para UAZApi usa a função existente com Redis debounce.
+ * Para outros providers usa setPresence direto (fire-and-forget).
+ */
+function activateTyping(
+  provider: ProviderName,
+  credentials: Record<string, unknown>,
+  contactId: string,
+  phone: string,
+): void {
+  // Valida que credentials tem URL
+  if (!credentials?.url || typeof credentials.url !== "string") {
+    return;
+  }
+
+  // Monta credentials no formato do provider
+  const providerCredentials = buildProviderCredentials(provider, credentials);
+  if (!providerCredentials) return;
+
+  // UAZApi tem implementação específica com Redis debounce
+  if (provider === "uazapi") {
+    activateTypingIndicator(
+      contactId,
+      phone,
+      { url: credentials.url as string, token: credentials.token as string },
+    ).catch(() => {}); // Fire-and-forget
+    return;
+  }
+
+  // Outros providers: usa setPresence direto (fire-and-forget)
+  setPresence(provider, providerCredentials, phone, "composing").catch(
+    () => {},
+  );
+}
+
+/**
+ * Constroi credentials tipadas para o provider.
+ */
+function buildProviderCredentials(
+  provider: ProviderName,
+  credentials: Record<string, unknown>,
+): ProviderCredentials | null {
+  const url = credentials.url as string;
+
+  switch (provider) {
+    case "uazapi":
+      if (!credentials.token) return null;
+      return {
+        provider: "uazapi",
+        url,
+        token: credentials.token as string,
+      };
+
+    case "z-api":
+      if (!credentials.token || !credentials.clientToken) return null;
+      return {
+        provider: "z-api",
+        url,
+        token: credentials.token as string,
+        clientToken: credentials.clientToken as string,
+      };
+
+    case "evolution":
+      if (!credentials.apikey || !credentials.instanceName) return null;
+      return {
+        provider: "evolution",
+        url,
+        apikey: credentials.apikey as string,
+        instanceName: credentials.instanceName as string,
+      };
+
+    case "whatsapp-cloud":
+      if (!credentials.accessToken || !credentials.phoneNumberId) return null;
+      return {
+        provider: "whatsapp-cloud",
+        url,
+        accessToken: credentials.accessToken as string,
+        phoneNumberId: credentials.phoneNumberId as string,
+        businessAccountId: (credentials.businessAccountId || "") as string,
+      };
+
+    default:
+      return null;
+  }
+}

@@ -4,13 +4,13 @@
 
 import { Redis } from "@upstash/redis";
 import { logger } from "../logger.ts";
-import type { IntegrationCredentials } from "../types/index.ts";
 import { stripPhonePrefix } from "../utils/phone.ts";
 
-/** Credenciais UAZApi */
-interface UAZApiCredentials extends IntegrationCredentials {
+/** Credenciais mínimas para UAZApi typing */
+interface TypingCredentials {
   url: string;
   token?: string;
+  [key: string]: unknown;
 }
 
 /**
@@ -19,13 +19,13 @@ interface UAZApiCredentials extends IntegrationCredentials {
  *
  * @param contactId UUID do contato (para debounce key)
  * @param phone Telefone do contato
- * @param credentials Credenciais UAZApi
+ * @param credentials Credenciais com url e token
  * @param debounceSeconds Segundos de debounce (default: 5)
  */
 export async function activateTypingIndicator(
   contactId: string,
   phone: string,
-  credentials: UAZApiCredentials,
+  credentials: TypingCredentials,
   debounceSeconds = 5,
 ): Promise<void> {
   const redisUrl = Deno.env.get("UPSTASH_REDIS_URL");
