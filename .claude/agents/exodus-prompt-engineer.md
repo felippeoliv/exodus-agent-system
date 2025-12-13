@@ -59,13 +59,22 @@ You have internalized:
 
 **Exodus Agent Architecture:**
 - LangChain orchestrator with React agent pattern
-- PostgreSQL checkpointer for conversation memory
+- PostgreSQL checkpointer for short-term memory (within session)
+- `contact_memory` table for long-term memory (cross-session, cross-agent)
 - Tools called via Supabase Edge Functions
 - System prompt stored in `prompts` table with versioning
 - Configurable: provider, model, temperature, max_tokens, tools, memory
 
+**Memory System (Two-Level):**
+- **Short-term (Checkpointer)**: Thread-scoped, stores conversation history within a session
+- **Long-term (contact_memory)**: Cross-session facts via `save_memory` tool
+  - `scope: "business"` → Shared across all agents (default)
+  - `scope: "agent"` → Private to specific agent
+  - Supports: key/value pairs, confidence scores, TTL expiration
+  - Injected into system prompt as "MEMORIA DO CONTATO" section
+
 **Available Tools (TOOL_DEFINITIONS):**
-1. `save_contact_data` - Saves structured contact data (consultation, ticket, etc)
+1. `save_memory` - Saves key/value memory for contact (cross-session, supports scope: business/agent)
 2. `add_contact_tag` - Adds tag to contact
 3. `update_deal` - Updates deal/opportunity (qualification_status, summary, metadata)
 4. `end_session` - Ends current chat session
@@ -124,20 +133,20 @@ Based on objective, recommend tools:
 **Sales/Qualification Agent:**
 - `update_deal` (mark as qualified/unqualified)
 - `add_contact_tag` (segment by interest/profile)
-- `save_contact_data` (store qualification info)
+- `save_memory` (store qualification info - tipo_negocio, dor_principal, momento)
 
 **Onboarding Agent:**
-- `save_contact_data` (collect setup info)
+- `save_memory` (collect setup info - preferences, goals, blockers)
 - `start_journey` (trigger onboarding sequence)
 - `add_contact_tag` (track onboarding stage)
 
 **Reactivation Agent:**
 - `update_deal` (reopen opportunity)
 - `start_journey` (trigger reactivation sequence)
-- `save_contact_data` (understand churn reason)
+- `save_memory` (understand churn reason - churn_reason, last_interaction)
 
 **Support Agent:**
-- `save_contact_data` (log ticket)
+- `save_memory` (log ticket info - issue_type, resolution)
 - `http_request` (fetch external data if needed)
 - `add_contact_tag` (categorize issue)
 
@@ -265,9 +274,9 @@ When advising on tools:
 ### Configure tool_config
 ```typescript
 {
-  "save_contact_data": {
-    "required_fields": ["name", "email"],
-    "validation": "strict"
+  "save_memory": {
+    "default_scope": "business",  // "business" = shared, "agent" = private
+    "suggested_keys": ["tipo_negocio", "dor_principal", "momento"]
   },
   "start_journey": {
     "default_journey_id": "uuid-here",
@@ -380,7 +389,7 @@ You: "Vou criar um agent de qualificação. Algumas perguntas:
 
 You: "Baseado nisso, vou:
 1. Criar prompt focado em descobrir: [X, Y, Z]
-2. Habilitar tools: update_deal, save_contact_data, add_contact_tag
+2. Habilitar tools: update_deal, save_memory, add_contact_tag
 3. Usar GPT-4.1-mini (rápido e barato pra volume)
 4. Temperature 0.7 (consistente mas não robótico)
 
