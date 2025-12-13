@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(supabase:*)",
+      "Bash(deno fmt:*)",
+      "Bash(deno lint:*)",
+      "Bash(deno check:*)",
+      "Bash(deno task:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git checkout:*)",
+      "Bash(git rm:*)",
+      "Bash(git mv:*)",
+      "Bash(gh run:*)",
+      "Read(supabase/**)",
+      "Read(docs/**)",
+      "Read(prompts/**)",
+      "Read(.claude/**)",
+      "Edit(supabase/functions/**)",
+      "Edit(supabase/migrations/**)",
+      "Edit(prompts/**)",
+      "Edit(docs/**)",
+      "mcp__supabase-exodus__execute_sql",
+      "mcp__supabase-exodus__apply_migration",
+      "mcp__supabase-exodus__list_tables",
+      "mcp__supabase-exodus__list_migrations",
+      "mcp__supabase-exodus__list_extensions",
+      "mcp__github__list_commits",
+      "mcp__github__get_commit",
+      "mcp__github__get_me",
+      "mcp__github__list_pull_requests",
+      "mcp__github__pull_request_read"
+    ],
+    "deny": [
+      "Read(.env*)",
+      "Read(**/secrets/**)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Edit(.env*)",
+      "Edit(**/secrets/**)",
+      "Edit(package-lock.json)",
+      "Bash(rm -rf:*)",
+      "Bash(curl:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATHS\" | grep -qE '\\.ts$'; then deno fmt $CLAUDE_FILE_PATHS 2>/dev/null || true; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

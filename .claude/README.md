@@ -1,29 +1,42 @@
-# Claude Code Agents & Skills - Exodus Platform
+# Claude Code Configuration - Exodus Platform
 
-Este diretório contém agents especializados e skills reutilizáveis para otimizar o desenvolvimento da plataforma Exodus.
+Este diretório contém toda a configuração do Claude Code para o projeto Exodus.
 
 ## 📁 Estrutura
 
 ```
 .claude/
-├── agents/                          # Agents especializados
+├── settings.json                    # Permissões compartilhadas (versionado)
+├── settings.local.json              # Permissões pessoais (gitignored)
+├── README.md                        # Este arquivo
+│
+├── agents/                          # Subagents especializados
 │   ├── edge-function-builder.md    # Criação de Edge Functions
 │   ├── journey-orchestrator.md     # Sistema de journeys
 │   ├── database-architect.md       # Design de banco de dados
 │   ├── integration-tester.md       # Testes de integração
-│   └── code-optimizer.md           # Otimização de código
+│   ├── code-optimizer.md           # Otimização de código
+│   ├── exodus-prompt-engineer.md   # Otimização de prompts
+│   ├── exodus-content-writer.md    # Conteúdo marketing
+│   └── exodus-agent-manager.md     # Gerenciamento de agents
 │
 ├── skills/                          # Skills reutilizáveis
 │   ├── exodus-edge-function-generator/
-│   │   └── SKILL.md                # Geração de Edge Functions
 │   ├── migration-generator/
-│   │   └── SKILL.md                # Geração de migrations
 │   ├── journey-step-creator/
-│   │   └── SKILL.md                # Criação de journey steps
 │   └── integration-test-generator/
-│       └── SKILL.md                # Geração de testes
 │
-└── README.md                        # Este arquivo
+├── rules/                           # Regras contextuais
+│   ├── edge-functions.md           # Padrões para Edge Functions
+│   ├── migrations.md               # Padrões para SQL migrations
+│   └── typescript.md               # Padrões TypeScript/Deno
+│
+└── commands/                        # Slash commands
+    ├── deploy.md                   # /deploy <function>
+    ├── new-function.md             # /new-function <name>
+    ├── new-migration.md            # /new-migration <name>
+    ├── test-function.md            # /test-function <name>
+    └── check.md                    # /check (quality check)
 ```
 
 ## 🤖 Agents Disponíveis

@@ -8,6 +8,9 @@
 .env.*.local
 *.env
 
+# Claude Code (local settings)
+.claude/settings.local.json
+
 # Supabase
 .branches
 .temp

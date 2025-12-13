@@ -16,16 +16,5 @@ export interface Contact {
   sessionID?: string; // Adicionado dinamicamente pelo receive-message
 }
 
-/**
- * ContactData: Dados históricos pesados por agent
- * Use esta tabela para armazenar grandes volumes de dados agent-specific
- * ao invés de contact.metadata (ex: consultas médicas, tickets, transações)
- */
-export interface ContactData {
-  id: string;
-  contact_id: string;
-  agent_id: string;
-  data_type: string; // 'consultation', 'exam', 'ticket', 'transaction', etc
-  data: Record<string, unknown>;
-  created_at: string;
-}
+// ContactData was replaced by ContactMemory
+// See contact-memory.types.ts for the new long-term memory system
