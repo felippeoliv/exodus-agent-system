@@ -15,7 +15,16 @@ export type {
 export type { Message, MessageInsert } from "./message.types.ts";
 
 // Contact
-export type { Contact, ContactData } from "./contact.types.ts";
+export type { Contact } from "./contact.types.ts";
+
+// Contact Memory (long-term memory for contacts)
+export type {
+  ContactMemory,
+  ContactMemoryInput,
+  ContactMemorySaveResponse,
+  ContactMemoryScope,
+} from "./contact-memory.types.ts";
+export { WELL_KNOWN_MEMORY_KEYS } from "./contact-memory.types.ts";
 
 // Agent
 export type { Agent, VoiceSettings } from "./agent.types.ts";

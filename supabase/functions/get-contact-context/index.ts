@@ -75,20 +75,32 @@ serve(async (req) => {
     // 2. Tags
     const tags = await getContactTags(body.contact_id);
 
-    // 3. Contact data (últimos 5 registros)
-    let contactData: Array<
-      { data_type: string; data: unknown; created_at: string }
-    > = [];
-    if (body.agent_id) {
-      const { data } = await supabase
-        .from("contact_data")
-        .select("data_type, data, created_at")
+    // 3. Contact memory (long-term facts)
+    let memories: Array<{
+      key: string;
+      value: unknown;
+      scope: string;
+      confidence: number;
+      source: string;
+    }> = [];
+    {
+      let query = supabase
+        .from("contact_memory")
+        .select("key, value, scope, confidence, source")
         .eq("contact_id", body.contact_id)
-        .eq("agent_id", body.agent_id)
-        .order("created_at", { ascending: false })
-        .limit(5);
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+        .order("updated_at", { ascending: false })
+        .limit(30);
 
-      contactData = data || [];
+      // Filter by agent_id if provided
+      if (body.agent_id) {
+        query = query.or(`agent_id.is.null,agent_id.eq.${body.agent_id}`);
+      } else {
+        query = query.is("agent_id", null); // Only business-scoped
+      }
+
+      const { data } = await query;
+      memories = data || [];
     }
 
     // 4. Deal aberto (se houver)
@@ -133,7 +145,7 @@ serve(async (req) => {
           color: t.color,
           category: t.category,
         })),
-        contact_data: contactData,
+        memory: memories,
         deal: deal
           ? {
             id: deal.id,

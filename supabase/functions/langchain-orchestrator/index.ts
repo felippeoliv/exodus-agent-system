@@ -90,10 +90,12 @@ interface ContactContext {
     created_at: string;
   };
   tags: string[];
-  contact_data: Array<{
-    data_type: string;
-    data: Record<string, any>;
-    created_at: string;
+  memory: Array<{
+    key: string;
+    value: unknown;
+    scope: "business" | "agent";
+    confidence: number;
+    source: string;
   }>;
   deal?: {
     id: string;
@@ -845,18 +847,21 @@ const REMOTE_TOOL_DEFINITIONS: Record<
     endpoint: string;
   }
 > = {
-  save_contact_data: {
+  save_memory: {
     description:
-      "Salva dados estruturados do contato. Se já existir dado do mesmo tipo, atualiza (merge). Use para qualificação, diagnóstico, tickets, etc.",
+      "Salva informacao importante sobre o contato na memoria de longo prazo. Use para nome, empresa, cargo, dores, orcamento, timeline, etc. Informacoes com scope='business' sao compartilhadas entre todos os agentes.",
     schema: z.object({
-      data_type: z.string().describe(
-        "Tipo de dado: qualification, sales_diagnosis, support_ticket, etc",
+      key: z.string().describe(
+        "Chave da memoria: name, company, role, pain_points, budget_range, timeline, objections, interests, last_topic, etc",
       ),
-      data: z.record(z.any()).describe(
-        "Dados a serem salvos (serão mesclados com dados existentes do mesmo tipo)",
+      value: z.any().describe(
+        "Valor a ser salvo (string, numero, array, objeto)",
+      ),
+      scope: z.enum(["business", "agent"]).optional().describe(
+        "Escopo: 'business' (compartilhado entre agentes, default) ou 'agent' (especifico deste agente)",
       ),
     }),
-    endpoint: "/functions/v1/save-contact-data",
+    endpoint: "/functions/v1/save-memory",
   },
 
   add_contact_tag: {
@@ -1212,14 +1217,15 @@ async function loadContactContext(
       .map((ct: any) => ct.tag?.name)
       .filter(Boolean);
 
-    // 2. Load recent contact_data (last 5)
-    const { data: contactData } = await supabase
-      .from("contact_data")
-      .select("data_type, data, created_at")
+    // 2. Load contact memories (business + agent scoped)
+    const { data: contactMemories } = await supabase
+      .from("contact_memory")
+      .select("key, value, scope, confidence, source")
       .eq("contact_id", contactId)
-      .eq("agent_id", agentId)
-      .order("created_at", { ascending: false })
-      .limit(5);
+      .or(`agent_id.is.null,agent_id.eq.${agentId}`)
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .order("updated_at", { ascending: false })
+      .limit(30);
 
     // 3. Load open deal (if agent uses CRM)
     let deal: ContactContext["deal"] | undefined;
@@ -1283,7 +1289,13 @@ async function loadContactContext(
         created_at: contact.created_at,
       },
       tags,
-      contact_data: contactData || [],
+      memory: (contactMemories || []).map((m: any) => ({
+        key: m.key,
+        value: m.value,
+        scope: m.scope,
+        confidence: m.confidence,
+        source: m.source,
+      })),
       deal,
       recent_messages: recentMessages,
     };
@@ -1293,7 +1305,7 @@ async function loadContactContext(
         contactId,
         hasName: !!contact.name,
         tagsCount: tags.length,
-        dataCount: contactData?.length || 0,
+        memoryCount: contactMemories?.length || 0,
         hasDeal: !!deal,
         messagesCount: recentMessages.length,
       },
@@ -1321,7 +1333,7 @@ function buildContextInjection(
 
   // 1. Contact info (always inject if available)
   if (contactContext) {
-    const { contact, tags, contact_data, deal } = contactContext;
+    const { contact, tags, memory, deal } = contactContext;
 
     let contactSection = `## CONTEXTO DO CONTATO\n\n`;
     contactSection += `- **Nome**: ${contact.name || "Não informado"}\n`;
@@ -1338,15 +1350,45 @@ function buildContextInjection(
         `  *(NÃO adicione tags que já existem - o sistema ignora duplicatas)*\n`;
     }
 
-    // Add recent contact_data summary
-    if (contact_data.length > 0) {
-      contactSection += `\n### Dados recentes:\n`;
-      for (const data of contact_data.slice(0, 3)) {
-        const summary = JSON.stringify(data.data).slice(0, 200);
-        contactSection += `- [${data.data_type}] ${summary}${
-          summary.length >= 200 ? "..." : ""
-        }\n`;
+    // Add memory (long-term facts about contact)
+    if (memory.length > 0) {
+      const businessMemory = memory.filter((m) => m.scope === "business");
+      const agentMemory = memory.filter((m) => m.scope === "agent");
+
+      if (businessMemory.length > 0) {
+        contactSection += `\n### Informacoes Gerais (compartilhadas):\n`;
+        for (const m of businessMemory.slice(0, 10)) {
+          const valueStr = typeof m.value === "string"
+            ? m.value
+            : JSON.stringify(m.value);
+          const truncated = valueStr.length > 150
+            ? valueStr.slice(0, 150) + "..."
+            : valueStr;
+          contactSection += `- **${m.key}**: ${truncated}`;
+          if (m.confidence < 1) {
+            contactSection += ` _(${
+              Math.round(m.confidence * 100)
+            }% confianca)_`;
+          }
+          contactSection += "\n";
+        }
       }
+
+      if (agentMemory.length > 0) {
+        contactSection += `\n### Contexto deste Agente:\n`;
+        for (const m of agentMemory.slice(0, 10)) {
+          const valueStr = typeof m.value === "string"
+            ? m.value
+            : JSON.stringify(m.value);
+          const truncated = valueStr.length > 150
+            ? valueStr.slice(0, 150) + "..."
+            : valueStr;
+          contactSection += `- **${m.key}**: ${truncated}\n`;
+        }
+      }
+
+      contactSection +=
+        `\n*Use save_memory para salvar informacoes importantes sobre o contato.*\n`;
     }
 
     // Add deal info if exists
