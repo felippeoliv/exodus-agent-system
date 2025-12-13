@@ -974,27 +974,6 @@ serve(async (req) => {
           break;
         }
 
-        // Ativa/reativa typing no início de cada iteração
-        // Necessário porque send_message cancela o typing
-        if (
-          integration?.credentials?.url &&
-          integration?.credentials?.token &&
-          integration.service === "uazapi"
-        ) {
-          const cleanNumber = context.contact.phone.replace(/^\+/, "");
-          fetch(`${integration.credentials.url}/message/presence`, {
-            method: "POST",
-            headers: {
-              token: integration.credentials.token,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              number: cleanNumber,
-              presence: "composing",
-            }),
-          }).catch(() => {});
-        }
-
         // Agrega mensagens
         const parsedMessages: MessageBlock[] = messages.map((m) =>
           typeof m === "string" ? JSON.parse(m) : m
