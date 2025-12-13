@@ -21,10 +21,12 @@ export {
   JSON_HEADERS,
 } from "./cors.ts";
 
-// Validation
+// Validation - Funcoes
 export {
   normalizePhone,
+  safeValidate,
   sanitizeString,
+  validate,
   validateEmail,
   validateEnum,
   validateNumberRange,
@@ -33,6 +35,31 @@ export {
   validateStringLength,
   validateURL,
   validateUUID,
+} from "./validation.ts";
+
+// Validation - Zod Schemas
+export {
+  // Base schemas
+  agentIdSchema,
+  audioMessageSchema,
+  baseContactRequestSchema,
+  baseSessionRequestSchema,
+  businessIdSchema,
+  contactIdSchema,
+  dealIdSchema,
+  documentMessageSchema,
+  emailSchema,
+  imageMessageSchema,
+  messagePayloadSchema,
+  phoneSchema,
+  sessionIdSchema,
+  textMessageSchema,
+  timestampSchema,
+  urlSchema,
+  uuidSchema,
+  videoMessageSchema,
+  // Zod re-export
+  z,
 } from "./validation.ts";
 
 // Response
@@ -47,3 +74,4 @@ export {
 
 // Types
 export type { ErrorResponse, SuccessResponse } from "./response.ts";
+export type { ZodError, ZodSchema } from "./validation.ts";

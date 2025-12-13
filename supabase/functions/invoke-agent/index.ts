@@ -12,10 +12,35 @@
 // - Monta o payload completo
 // - Invoca o orchestrator com system_invoke
 
-import { serve } from "std/http/server.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { getOrCreateDeal } from "../_shared/crm-helper.ts";
+import {
+  AppError,
+  createErrorResponse,
+  createSuccessResponse,
+  ErrorCode,
+  handleCORS,
+  validate,
+  z,
+} from "../_shared/utils/index.ts";
+
+// =============================================================================
+// SCHEMA - Validação com Zod
+// =============================================================================
+
+const invokeAgentSchema = z.object({
+  contact_id: z.string().uuid("Invalid contact_id format"),
+  agent_id: z.string().uuid("Invalid agent_id format"),
+  integration_id: z.string().uuid("Invalid integration_id format"),
+  objective: z.string().min(1, "Objective cannot be empty"),
+  context: z.record(z.unknown()).optional(),
+  constraints: z.array(z.string()).optional(),
+  source: z.string().default("api"),
+});
+
+type InvokeAgentRequest = z.output<typeof invokeAgentSchema>;
 
 // =============================================================================
 // TYPING INDICATOR - Mostra "digitando" para o usuário
@@ -51,58 +76,29 @@ async function setTypingIndicator(
   }
 }
 
-interface InvokeAgentRequest {
-  contact_id: string;
-  agent_id: string;
-  integration_id: string; // Obrigatório - define o canal (WhatsApp, Email, etc)
-  objective: string;
-  context?: Record<string, unknown>;
-  constraints?: string[];
-  source?: string; // Origem da invocação (api, webhook, manual, etc)
-}
+// =============================================================================
+// MAIN HANDLER
+// =============================================================================
 
-serve(async (req) => {
+Deno.serve(async (req) => {
+  // CORS - usar helper
+  const corsResponse = handleCORS(req);
+  if (corsResponse) return corsResponse;
+
   const start = performance.now();
 
   try {
-    // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
-        },
-      });
-    }
+    const rawBody = await req.json();
 
-    const body: InvokeAgentRequest = await req.json();
-
-    // Validações básicas
-    if (
-      !body.contact_id || !body.agent_id || !body.integration_id ||
-      !body.objective
-    ) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error:
-            "Missing required fields: contact_id, agent_id, integration_id, objective",
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
+    // Validação com Zod
+    const body = validate(rawBody, invokeAgentSchema);
 
     const logCtx = {
       contactId: body.contact_id,
       agentId: body.agent_id,
       data: {
         objective: body.objective.slice(0, 50),
-        source: body.source || "api",
+        source: body.source,
       },
     };
 
@@ -116,19 +112,11 @@ serve(async (req) => {
       .single();
 
     if (contactError || !contact) {
-      logger.error("Contact not found", {
-        ...logCtx,
-        error: contactError?.message,
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Contact not found",
-        }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        },
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        "Contact not found",
+        404,
+        { contactId: body.contact_id },
       );
     }
 
@@ -143,33 +131,23 @@ serve(async (req) => {
       .single();
 
     if (agentError || !agent) {
-      logger.error("Agent not found or inactive", {
-        ...logCtx,
-        error: agentError?.message,
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Agent not found or inactive",
-        }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        },
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        "Agent not found or inactive",
+        404,
+        { agentId: body.agent_id },
       );
     }
 
     // Verificar se contact e agent são do mesmo business
     if (contact.business_id !== agent.business_id) {
-      logger.error("Contact and agent belong to different businesses", logCtx);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Contact and agent must belong to the same business",
-        }),
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "Contact and agent must belong to the same business",
+        400,
         {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
+          contactBusiness: contact.business_id,
+          agentBusiness: agent.business_id,
         },
       );
     }
@@ -186,19 +164,11 @@ serve(async (req) => {
         .single();
 
     if (agentIntegrationError || !agentIntegrationLink) {
-      logger.error("Integration not linked to agent", {
-        ...logCtx,
-        error: agentIntegrationError?.message,
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Integration not found, not linked to this agent, or inactive",
-        }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        },
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        "Integration not found, not linked to this agent, or inactive",
+        404,
+        { integrationId: body.integration_id, agentId: body.agent_id },
       );
     }
 
@@ -212,19 +182,11 @@ serve(async (req) => {
       .single();
 
     if (integrationError || !integration) {
-      logger.error("Integration not found or inactive", {
-        ...logCtx,
-        error: integrationError?.message,
-      });
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Integration not found, not linked to this agent, or inactive",
-        }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        },
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        "Integration not found, not active, or not from this business",
+        404,
+        { integrationId: body.integration_id },
       );
     }
 
@@ -293,7 +255,7 @@ serve(async (req) => {
                 objective: body.objective,
                 context: body.context || {},
                 constraints: body.constraints || [],
-                source: body.source || "api",
+                source: body.source,
               },
               contact: {
                 id: contact.id,
@@ -357,33 +319,35 @@ serve(async (req) => {
     })();
 
     // 8. Retornar sucesso imediatamente (sem aguardar orchestrator)
-    return new Response(
-      JSON.stringify({
-        success: true,
-        queued: true,
-        elapsed_ms: elapsed,
-      }),
+    // Status 202 Accepted indica que a requisição foi aceita para processamento
+    return createSuccessResponse(
       {
-        status: 202,
-        headers: { "Content-Type": "application/json" },
+        queued: true,
+        contact_id: body.contact_id,
+        agent_id: body.agent_id,
       },
+      elapsed,
     );
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
+    // Error handling tipado
+    if (error instanceof AppError) {
+      logger.error("Request failed", {
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
+      });
+      return createErrorResponse(error.code, error.statusCode, error.message);
+    }
 
+    const errorMessage = error instanceof Error ? error.message : String(error);
     logger.error("Invoke agent failed", { error: errorMessage });
 
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: errorMessage,
-        stack: errorStack,
-      }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+    return createErrorResponse(
+      ErrorCode.PROCESSING_ERROR,
+      500,
+      errorMessage,
     );
   }
 });

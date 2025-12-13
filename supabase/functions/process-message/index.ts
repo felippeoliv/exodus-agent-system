@@ -11,10 +11,17 @@
 // 7. Envia para LangChain orchestrator
 // =============================================================================
 
-import { serve } from "std/http/server.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { Redis } from "@upstash/redis";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
+import {
+  AppError,
+  createErrorResponse,
+  createSuccessResponse,
+  ErrorCode,
+  handleCORS,
+} from "../_shared/utils/index.ts";
 import type { MessageContext, MessageInsert, MessageType } from "@/types";
 
 // Local LogContext type for process-message
@@ -674,22 +681,14 @@ async function getAIIntegrations(businessId: string) {
 }
 
 // ==================== MAIN HANDLER ====================
-serve(async (req) => {
+Deno.serve(async (req) => {
+  // CORS - usar helper
+  const corsResponse = handleCORS(req);
+  if (corsResponse) return corsResponse;
+
   const start = performance.now();
 
   try {
-    // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
-        },
-      });
-    }
-
     const context: MessageContext = await req.json();
 
     const logCtx: LogContext = {
@@ -717,7 +716,12 @@ serve(async (req) => {
       .single();
 
     if (!integration) {
-      throw new Error("Integration not found");
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        "Integration not found",
+        404,
+        { hash: context.integration_hash },
+      );
     }
 
     // Busca integrações de IA
@@ -907,7 +911,11 @@ serve(async (req) => {
     const redisToken = Deno.env.get("UPSTASH_REDIS_TOKEN");
 
     if (!redisUrl || !redisToken) {
-      throw new Error("Missing Redis credentials");
+      throw new AppError(
+        ErrorCode.PROCESSING_ERROR,
+        "Missing Redis credentials (UPSTASH_REDIS_URL, UPSTASH_REDIS_TOKEN)",
+        500,
+      );
     }
 
     const redis = new Redis({ url: redisUrl, token: redisToken });
@@ -932,17 +940,10 @@ serve(async (req) => {
 
     if (bufferResult === "queued") {
       logger.info("Message queued in buffer", logCtx);
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          queued: true,
-          session_id: sessionId,
-        }),
-        {
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+      return createSuccessResponse({
+        queued: true,
+        session_id: sessionId,
+      });
     }
 
     // ========================================================================
@@ -1108,31 +1109,34 @@ serve(async (req) => {
       data: { totalMessagesProcessed, loops: loopCount },
     });
 
-    return new Response(
-      JSON.stringify({
-        success: true,
+    return createSuccessResponse(
+      {
         session_id: sessionId,
         messages_processed: totalMessagesProcessed,
         loops: loopCount,
-        elapsed_ms: elapsed,
-      }),
-      {
-        headers: { "Content-Type": "application/json" },
       },
+      elapsed,
     );
   } catch (error) {
-    logger.error("Processing failed", { error });
+    // Error handling tipado
+    if (error instanceof AppError) {
+      logger.error("Request failed", {
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
+      });
+      return createErrorResponse(error.code, error.statusCode, error.message);
+    }
 
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: "PROCESSING_ERROR",
-        message: error instanceof Error ? error.message : String(error),
-      }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Processing failed", { error: errorMessage });
+
+    return createErrorResponse(
+      ErrorCode.PROCESSING_ERROR,
+      500,
+      errorMessage,
     );
   }
 });

@@ -12,11 +12,18 @@
 // 8. Retorna 200 imediatamente
 // =============================================================================
 
-import { serve } from "std/http/server.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { Redis } from "@upstash/redis";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { getOrCreateDeal } from "../_shared/crm-helper.ts";
+import {
+  AppError,
+  createErrorResponse,
+  createSuccessResponse,
+  ErrorCode,
+  handleCORS,
+} from "../_shared/utils/index.ts";
 import type {
   Agent,
   Contact,
@@ -765,29 +772,26 @@ async function getIntegrationWithCredentials(integrationHash: string) {
     .single();
 
   if (error || !integration) {
-    throw new Error("Integration not found");
+    throw new AppError(
+      ErrorCode.NOT_FOUND,
+      "Integration not found or inactive",
+      404,
+      { integrationHash },
+    );
   }
 
   return integration;
 }
 
 // ==================== MAIN HANDLER ====================
-serve(async (req) => {
+Deno.serve(async (req) => {
+  // CORS - usar helper
+  const corsResponse = handleCORS(req);
+  if (corsResponse) return corsResponse;
+
   const start = performance.now();
 
   try {
-    // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type, z-api-token",
-        },
-      });
-    }
-
     const body = await req.json();
     const headers: Record<string, string> = {};
     req.headers.forEach((value, key) => {
@@ -800,12 +804,10 @@ serve(async (req) => {
     const platform = detectPlatform(body, headers);
     if (!platform) {
       logger.warn("Unknown platform");
-      return new Response(
-        JSON.stringify({ success: false, error: "UNKNOWN_PLATFORM" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "Unknown platform - could not detect UAZApi, Z-API, or Evolution",
       );
     }
 
@@ -813,37 +815,23 @@ serve(async (req) => {
     const normalized = await normalizeMessage(body, platform, headers);
     if (!normalized) {
       logger.info("Message skipped");
-      return new Response(
-        JSON.stringify({ success: true, message: "Message skipped" }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+      return createSuccessResponse({ message: "Message skipped" });
     }
 
     // Valida
     if (!validateNormalizedMessage(normalized)) {
       logger.warn("Invalid message");
-      return new Response(
-        JSON.stringify({ success: false, error: "INVALID_MESSAGE" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "Invalid message - missing required fields or invalid format",
       );
     }
 
     // Ignora grupos
     if (normalized.isGroup) {
       logger.info("Group message ignored");
-      return new Response(
-        JSON.stringify({ success: true, message: "Group message ignored" }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+      return createSuccessResponse({ message: "Group message ignored" });
     }
 
     // Busca integração completa
@@ -901,16 +889,10 @@ serve(async (req) => {
 
       if (!detectedAgent) {
         logger.info("No agent triggered");
-        return new Response(
-          JSON.stringify({
-            success: true,
-            message: "No agent triggered",
-            elapsed_ms: Math.round(performance.now() - start),
-          }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          },
+        const elapsed = Math.round(performance.now() - start);
+        return createSuccessResponse(
+          { message: "No agent triggered" },
+          elapsed,
         );
       }
 
@@ -1023,34 +1005,36 @@ serve(async (req) => {
       durationMs: elapsed,
     });
 
-    return new Response(
-      JSON.stringify({
-        success: true,
+    return createSuccessResponse(
+      {
         contact_id: contact.id,
         agent_id: agent.id,
         session_id: session.id,
         message_type: normalized.message.type,
         platform: integration.service,
-        elapsed_ms: elapsed,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
       },
+      elapsed,
     );
   } catch (error) {
-    logger.error("Fatal error in receive-message", { error });
+    // Error handling tipado
+    if (error instanceof AppError) {
+      logger.error("Request failed", {
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
+      });
+      return createErrorResponse(error.code, error.statusCode, error.message);
+    }
 
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Fatal error in receive-message", { error: errorMessage });
+
+    return createErrorResponse(
+      ErrorCode.PROCESSING_ERROR,
+      500,
+      errorMessage,
     );
   }
 });

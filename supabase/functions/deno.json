@@ -4,7 +4,9 @@
     "std-assert": "https://deno.land/std@0.220.0/assert/mod.ts",
     "std-flags": "https://deno.land/std@0.220.0/flags/mod.ts",
     "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2",
+    "@supabase/functions-js": "jsr:@supabase/functions-js@2",
     "@upstash/redis": "https://esm.sh/@upstash/redis@1.31.6",
+    "zod": "https://esm.sh/zod@3.23.8",
     "@/shared/": "./_shared/",
     "@/types": "./_shared/types/index.ts"
   },

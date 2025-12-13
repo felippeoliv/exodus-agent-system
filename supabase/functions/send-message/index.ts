@@ -9,9 +9,16 @@
 // 5. Retorna resultado
 // =============================================================================
 
-import { serve } from "std/http/server.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
+import {
+  AppError,
+  createErrorResponse,
+  createSuccessResponse,
+  ErrorCode,
+  handleCORS,
+} from "../_shared/utils/index.ts";
 import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
 
 // Local types for send-message
@@ -612,77 +619,47 @@ async function saveOutgoingMessage(
 }
 
 // ==================== MAIN HANDLER ====================
-serve(async (req) => {
+Deno.serve(async (req) => {
+  // CORS - usar helper
+  const corsResponse = handleCORS(req);
+  if (corsResponse) return corsResponse;
+
   const start = performance.now();
 
   try {
-    // CORS
-    if (req.method === "OPTIONS") {
-      return new Response("ok", {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers":
-            "authorization, x-client-info, apikey, content-type",
-        },
-      });
-    }
-
     // Validação Content-Type
     const contentType = req.headers.get("content-type");
     if (!contentType?.includes("application/json")) {
       logger.error("Invalid Content-Type", { data: { contentType } });
-
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "INVALID_CONTENT_TYPE",
-          message: "Content-Type must be application/json",
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "Content-Type must be application/json",
       );
     }
 
     // Parse body
-    let payload;
+    let payload: SendMessagePayload;
     try {
       const text = await req.text();
       if (!text || text.trim().length === 0) {
         logger.error("Empty request body");
-
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "EMPTY_BODY",
-            message: "Request body cannot be empty",
-          }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          },
+        return createErrorResponse(
+          ErrorCode.VALIDATION_ERROR,
+          400,
+          "Request body cannot be empty",
         );
       }
       payload = JSON.parse(text);
     } catch (parseError) {
       logger.error("JSON parse failed", { error: parseError });
-
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "INVALID_JSON",
-          message: `Failed to parse JSON: ${
-            parseError instanceof Error
-              ? parseError.message
-              : String(parseError)
-          }`,
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      const errorMsg = parseError instanceof Error
+        ? parseError.message
+        : String(parseError);
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        `Failed to parse JSON: ${errorMsg}`,
       );
     }
 
@@ -691,7 +668,7 @@ serve(async (req) => {
       businessId: payload.contact?.business_id,
       sessionId: payload.session?.id,
       contactPhone: payload.contact?.phone,
-      platform: payload.platform?.service || payload.platform,
+      platform: payload.platform?.service,
     };
 
     logger.info("Send-message started", {
@@ -707,17 +684,10 @@ serve(async (req) => {
     // Validações
     if (!payload.contact?.phone) {
       logger.error("Missing phone number", logCtx);
-
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "MISSING_PHONE",
-          message: "contact.phone is required",
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "contact.phone is required",
       );
     }
 
@@ -731,44 +701,39 @@ serve(async (req) => {
         ...logCtx,
         durationMs: elapsed,
       });
+      return createSuccessResponse(result, elapsed);
     } else {
       logger.warn("Send-message completed with errors", {
         ...logCtx,
         durationMs: elapsed,
         data: { error: result.error },
       });
+      return createErrorResponse(
+        ErrorCode.PLATFORM_ERROR,
+        500,
+        result.error || "Failed to send message",
+      );
+    }
+  } catch (error) {
+    // Error handling tipado
+    if (error instanceof AppError) {
+      logger.error("Request failed", {
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
+      });
+      return createErrorResponse(error.code, error.statusCode, error.message);
     }
 
-    return new Response(
-      JSON.stringify({
-        success: result.success,
-        result,
-        elapsed_ms: elapsed,
-      }),
-      {
-        status: result.success ? 200 : 500,
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-        },
-      },
-    );
-  } catch (error) {
-    logger.error("Send-message fatal error", { error });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error("Send-message fatal error", { error: errorMessage });
 
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: "SEND_MESSAGE_ERROR",
-        message: error instanceof Error ? error.message : String(error),
-      }),
-      {
-        status: 500,
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-        },
-      },
+    return createErrorResponse(
+      ErrorCode.PROCESSING_ERROR,
+      500,
+      errorMessage,
     );
   }
 });
