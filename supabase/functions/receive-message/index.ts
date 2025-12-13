@@ -968,9 +968,13 @@ serve(async (req) => {
       agentId: agent.id,
     });
 
-    // Ativa typing indicator imediatamente (fire-and-forget)
-    // Feedback instantâneo para o usuário enquanto process-message carrega
-    if (integration.service === "uazapi" && integration.credentials?.url) {
+    // Ativa typing indicator apenas para sessões NOVAS (fire-and-forget)
+    // Se já existe sessão, process-message já está rodando e cuida do typing
+    if (
+      !existingSession &&
+      integration.service === "uazapi" &&
+      integration.credentials?.url
+    ) {
       const credentials = integration.credentials as {
         url: string;
         token?: string;

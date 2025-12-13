@@ -974,11 +974,9 @@ serve(async (req) => {
           break;
         }
 
-        // Reativa typing apenas a partir da 2ª iteração
-        // Na 1ª iteração, o receive-message já ativou o typing
-        // Nas iterações seguintes, precisa reativar porque send_message cancela
+        // Ativa/reativa typing no início de cada iteração
+        // Necessário porque send_message cancela o typing
         if (
-          loopCount > 1 &&
           integration?.credentials?.url &&
           integration?.credentials?.token &&
           integration.service === "uazapi"
