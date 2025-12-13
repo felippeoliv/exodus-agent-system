@@ -857,9 +857,10 @@ const REMOTE_TOOL_DEFINITIONS: Record<
       value: z.any().describe(
         "Valor a ser salvo (string, numero, array, objeto)",
       ),
-      scope: z.enum(["business", "agent"]).nullable().default("business").describe(
-        "Escopo: 'business' (compartilhado entre agentes, default) ou 'agent' (especifico deste agente)",
-      ),
+      scope: z.enum(["business", "agent"]).nullable().default("business")
+        .describe(
+          "Escopo: 'business' (compartilhado entre agentes, default) ou 'agent' (especifico deste agente)",
+        ),
     }),
     endpoint: "/functions/v1/save-memory",
   },
