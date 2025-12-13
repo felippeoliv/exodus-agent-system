@@ -37,7 +37,7 @@ exodus-agent-system/
 │   │   ├── process-scheduled-actions/ # Motor de journeys
 │   │   ├── activate-scheduled-journeys/
 │   │   ├── add-contact-tag/      # Tool: adiciona tag
-│   │   ├── save-contact-data/    # Tool: salva dados
+│   │   ├── save-memory/          # Tool: salva memoria longo prazo
 │   │   ├── get-contact-context/  # Tool: obtem contexto
 │   │   ├── update-deal/          # Tool: atualiza deal
 │   │   ├── http-request/         # Tool: HTTP generico
@@ -154,7 +154,7 @@ Tools sao Edge Functions que o agent pode chamar durante a execucao.
 
 | Tool | Tabela | Descricao |
 |------|--------|-----------|
-| `save-contact-data` | contact_data | Salva dados estruturados do contato |
+| `save-memory` | contact_memory | Salva memoria de longo prazo (key/value, cross-session) |
 | `add-contact-tag` | contact_tags | Adiciona tag ao contato |
 | `update-deal` | deals | Atualiza deal no pipeline |
 | `end-session` | sessions | Encerra sessao de chat |
@@ -189,8 +189,8 @@ Tools sao Edge Functions que o agent pode chamar durante a execucao.
         │
         ▼
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  contact_data   │     │  contact_tags   │────>│      tags       │
-│                 │     │                 │     │                 │
+│ contact_memory  │     │  contact_tags   │────>│      tags       │
+│  (long-term)    │     │                 │     │                 │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
         │
         ▼
@@ -237,7 +237,7 @@ SELECT
   temperature,
   max_tokens,
   system_prompt,      -- Prompt do agent
-  enabled_tools,      -- ['save_contact_data', 'end_session', ...]
+  enabled_tools,      -- ['save_memory', 'end_session', ...]
   memory_type,        -- 'postgres'
   memory_window,      -- Quantas mensagens de contexto
   output_format,      -- JSON schema do output

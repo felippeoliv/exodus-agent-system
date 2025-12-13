@@ -54,7 +54,7 @@ LinkedIn/Substack → WhatsApp ("DEMO") → Qualificação → Jornadas
    - Principal dor/problema
    - Urgência (quando precisa?)
    - Budget aproximado
-4. Agent Qualifier → Salva dados (save_contact_data com data_type="qualificacao")
+4. Agent Qualifier → Salva dados (save_memory com keys de qualificação)
 5. Agent Qualifier → Adiciona tags (add_contact_tag: "lead-qualificado" ou "lead-nurturing")
 6. Agent Qualifier → Inicia jornada apropriada (start_journey)
    - Se qualificado → Jornada de Conversão
@@ -62,20 +62,16 @@ LinkedIn/Substack → WhatsApp ("DEMO") → Qualificação → Jornadas
    - Se não fit → end_session
 ```
 
-**Dados capturados** (contact_data):
-```json
-{
-  "data_type": "qualificacao",
-  "data": {
-    "tipo_negocio": "infoproduto",
-    "volume_mensal": "5000-10000",
-    "principal_dor": "mensagens repetitivas consomem 4h/dia",
-    "urgencia": "alta",
-    "budget_range": "500-1500",
-    "fit_score": 8,
-    "notas": "Produtor digital com curso online, problema claro e urgente"
-  }
-}
+**Dados capturados** (contact_memory):
+```typescript
+// Via tool save_memory (uma chamada por key)
+save_memory({ key: "tipo_negocio", value: "infoproduto" })
+save_memory({ key: "volume_mensal", value: "5000-10000" })
+save_memory({ key: "principal_dor", value: "mensagens repetitivas consomem 4h/dia" })
+save_memory({ key: "urgencia", value: "alta" })
+save_memory({ key: "budget_range", value: "500-1500" })
+save_memory({ key: "fit_score", value: 8 })
+save_memory({ key: "qualification_notes", value: "Produtor digital com curso online, problema claro e urgente" })
 ```
 
 **Tags adicionadas**:
@@ -572,7 +568,7 @@ PROCESSO DE QUALIFICAÇÃO:
 5. Calcular fit score (0-10)
 
 TOOLS DISPONÍVEIS:
-- save_contact_data: Salvar dados da qualificação
+- save_memory: Salvar dados da qualificação
 - add_contact_tag: Marcar lead como "qualificado", "nurturing" ou "descartado"
 - start_journey: Iniciar jornada apropriada (conversão ou nutrição)
 - http_request: Agendar call no Calendly (se lead converter)
@@ -589,7 +585,7 @@ TOM: Consultivo, amigável, curioso. Faça perguntas abertas. Não seja vendedor
 ```json
 {
   "enabled_tools": [
-    "save_contact_data",
+    "save_memory",
     "add_contact_tag",
     "start_journey",
     "http_request",
@@ -631,7 +627,7 @@ RESPONSABILIDADES:
 4. UPSELL: Identificar oportunidades de expansão
 
 TOOLS DISPONÍVEIS:
-- save_contact_data: Salvar feedback, check-ins, notas
+- save_memory: Salvar feedback, check-ins, notas
 - add_contact_tag: Marcar status do cliente ("ativo", "em-risco", "churned")
 - get_contact_context: Ver histórico completo do cliente
 - transfer_to_human: Escalar para humano quando necessário
@@ -656,7 +652,7 @@ TOM: Empático, proativo, orientado a soluções. Você está do lado do cliente
 ```json
 {
   "enabled_tools": [
-    "save_contact_data",
+    "save_memory",
     "add_contact_tag",
     "get_contact_context",
     "transfer_to_human",
@@ -738,7 +734,7 @@ Jornada de Qualificação inicia
 |-------|---------|-------------------|------------|
 | **Tráfego** | Cliques no CTA | 50-100 | UTM tracking ou contagem manual |
 | **Qualificação** | Leads que enviaram "DEMO" | 30-50 | `SELECT COUNT(*) FROM sessions WHERE agent_id = 'qualifier'` |
-| **Conversão** | Leads qualificados (fit >= 7) | 10-20 | `SELECT COUNT(*) FROM contact_data WHERE data_type = 'qualificacao' AND data->>'fit_score' >= '7'` |
+| **Conversão** | Leads qualificados (fit >= 7) | 10-20 | `SELECT COUNT(*) FROM contact_memory WHERE key = 'fit_score' AND (value::text)::int >= 7` |
 | **Demo Agendada** | Calls marcadas | 5-10 | Tags `demo-agendada` |
 | **Clientes** | Conversões | 3-5 | Clientes na Jornada de Onboarding |
 | **Retenção** | Clientes ativos após 30 dias | 80%+ | Clientes que completaram Onboarding |
@@ -837,13 +833,13 @@ VALUES
 
 **Checklist Dia 4**:
 - [ ] Escrever system prompt completo do Agent Qualifier
-- [ ] Configurar `enabled_tools` do Qualifier: `["save_contact_data", "add_contact_tag", "start_journey", "http_request", "end_session"]`
+- [ ] Configurar `enabled_tools` do Qualifier: `["save_memory", "add_contact_tag", "start_journey", "http_request", "end_session"]`
 - [ ] Atualizar registro do Qualifier na tabela `prompts` (ou criar se não existir)
 - [ ] Testar Qualifier com mensagem "DEMO" simulada
 
 **Checklist Dia 5**:
 - [ ] Escrever system prompt completo do Agent Support
-- [ ] Configurar `enabled_tools` do Support: `["save_contact_data", "add_contact_tag", "get_contact_context", "transfer_to_human", "end_session"]`
+- [ ] Configurar `enabled_tools` do Support: `["save_memory", "add_contact_tag", "get_contact_context", "transfer_to_human", "end_session"]`
 - [ ] Atualizar registro do Support na tabela `prompts`
 - [ ] Testar Support com simulação de cliente em Onboarding
 
@@ -879,7 +875,7 @@ SELECT
   'groq',
   'llama-3.1-70b-versatile',
   0.7,
-  ARRAY['save_contact_data', 'add_contact_tag', 'start_journey', 'http_request', 'end_session'],
+  ARRAY['save_memory', 'add_contact_tag', 'start_journey', 'http_request', 'end_session'],
   1,
   true,
   'active'
@@ -900,7 +896,7 @@ WHERE a.name = 'Exodus Qualifier';
   - Enviar "DEMO" no WhatsApp
   - Agent Qualifier deve responder
   - Simular conversa de qualificação (fit score alto)
-  - Verificar se `save_contact_data` foi chamado
+  - Verificar se `save_memory` foi chamado
   - Verificar se `add_contact_tag("lead-qualificado")` foi chamado
   - Verificar se `start_journey("conversao")` foi chamado
   - Confirmar que Jornada de Conversão foi iniciada: `SELECT * FROM contact_journeys WHERE journey_id = '<conversao-id>'`
@@ -1036,15 +1032,15 @@ VALUES ('<contact-id>', '<agent-id>', '<journey-id>', 'active', NOW());
 **Ver dados de qualificação salvos**:
 ```sql
 SELECT
-  cd.id,
+  cm.id,
   c.name as contact_name,
-  cd.data_type,
-  cd.data,
-  cd.created_at
-FROM contact_data cd
-JOIN contacts c ON c.id = cd.contact_id
-WHERE cd.data_type = 'qualificacao'
-ORDER BY cd.created_at DESC;
+  cm.key,
+  cm.value,
+  cm.created_at
+FROM contact_memory cm
+JOIN contacts c ON c.id = cm.contact_id
+WHERE cm.key IN ('tipo_negocio', 'principal_dor', 'fit_score', 'qualification_notes')
+ORDER BY cm.created_at DESC;
 ```
 
 ---

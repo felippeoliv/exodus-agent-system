@@ -112,7 +112,7 @@ exodus-agent-system/
 |   |   |-- activate-scheduled-journeys/ # Ativa journeys agendadas
 |   |   |-- transfer-agent/           # Transfere atendimento
 |   |   |-- add-contact-tag/          # Tool: adiciona tag
-|   |   |-- save-contact-data/        # Tool: salva dados
+|   |   |-- save-memory/              # Tool: salva memoria longo prazo
 |   |   |-- get-contact-context/      # Tool: obtem contexto
 |   |   |-- update-deal/              # Tool: atualiza deal
 |   |   |-- http-request/             # Tool: HTTP generico
@@ -160,7 +160,7 @@ exodus-agent-system/
 | `activate-scheduled-journeys` | Ativa journeys agendadas | FUNCIONAL |
 | `transfer-agent` | Transfere atendimento | FUNCIONAL |
 | `add-contact-tag` | Tool: adiciona tag | FUNCIONAL |
-| `save-contact-data` | Tool: salva dados custom | FUNCIONAL |
+| `save-memory` | Tool: salva memoria de longo prazo | FUNCIONAL |
 | `get-contact-context` | Tool: obtem contexto | FUNCIONAL |
 | `update-deal` | Tool: atualiza pipeline | FUNCIONAL |
 | `http-request` | Tool: HTTP generico | FUNCIONAL |
@@ -237,7 +237,7 @@ flowchart TB
 
         subgraph "Tools"
             ACT[add-contact-tag]
-            SCD[save-contact-data]
+            SM2[save-memory]
             GCC[get-contact-context]
             UD[update-deal]
             HR[http-request]
@@ -1071,7 +1071,7 @@ exodus-agent-system/
 |   |   |
 |   |   |-- # === TOOLS (Chamadas do agent) ===
 |   |   |-- add-contact-tag/
-|   |   |-- save-contact-data/
+|   |   |-- save-memory/
 |   |   |-- get-contact-context/
 |   |   |-- update-deal/
 |   |   |-- http-request/

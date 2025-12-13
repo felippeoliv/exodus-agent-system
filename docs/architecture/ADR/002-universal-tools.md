@@ -24,11 +24,11 @@ Criar **Tools Universais** como Edge Functions separadas que qualquer agent pode
 
 | Tool | Edge Function | Descricao |
 |------|---------------|-----------|
-| save_contact_data | `save-contact-data/` | Salva dados do contato |
+| save_memory | `save-memory/` | Salva memoria de longo prazo (key/value, scope: business/agent) |
 | add_contact_tag | `add-contact-tag/` | Adiciona tag |
 | update_deal | `update-deal/` | Atualiza deal |
 | end_session | `end-session/` | Encerra sessao |
-| get_contact_context | `get-contact-context/` | Obtem contexto |
+| get_contact_context | `get-contact-context/` | Obtem contexto (inclui memorias) |
 | start_journey | `start-journey/` | Inicia journey |
 | cancel_journey | `cancel-journey/` | Cancela journey |
 | http_request | `http-request/` | HTTP generico |
@@ -47,11 +47,15 @@ const tools = createTools(config.enabled_tools, supabaseUrl, serviceKey);
 
 // Cada tool e um DynamicStructuredTool que chama Edge Function
 new DynamicStructuredTool({
-  name: "save_contact_data",
+  name: "save_memory",
   func: async (params) => {
-    return await fetch(`${supabaseUrl}/functions/v1/save-contact-data`, {
+    return await fetch(`${supabaseUrl}/functions/v1/save-memory`, {
       method: "POST",
-      body: JSON.stringify({ ...params, contact_id: context.contactId }),
+      body: JSON.stringify({
+        ...params,
+        contact_id: context.contactId,
+        business_id: context.businessId,
+      }),
     });
   }
 });
@@ -80,5 +84,5 @@ new DynamicStructuredTool({
 ## Referencias
 
 - `docs/architecture/UNIVERSAL_TOOLS_REFERENCE.md`
-- `supabase/functions/save-contact-data/`
+- `supabase/functions/save-memory/`
 - `supabase/functions/add-contact-tag/`
