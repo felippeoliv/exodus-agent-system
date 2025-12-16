@@ -5,6 +5,19 @@
 // Cada step define objective/context/constraints e o LLM decide a ação
 
 /**
+ * ScheduleMode: Modo de agendamento para journey steps
+ * - absolute: Agendamento por dia/hora específico (padrão)
+ * - immediate: Executa imediatamente ao iniciar a journey
+ * - relative_previous: Delay relativo ao step anterior
+ * - relative_start: Delay relativo ao início da journey
+ */
+export type ScheduleMode =
+  | "absolute"
+  | "immediate"
+  | "relative_previous"
+  | "relative_start";
+
+/**
  * AgentJourney: Sequência automatizada de ações (ex: "Onboarding 5 dias", "Follow-up Vendas")
  * Pode ser disparada manualmente ou por eventos (tag adicionada, stage mudado, etc)
  */
@@ -30,22 +43,34 @@ export interface AgentJourney {
 
 /**
  * AgentJourneyStep: Etapa individual dentro de uma journey
- * Define O QUE fazer (objective) e QUANDO (day + time + timezone)
+ * Define O QUE fazer (objective) e QUANDO (schedule_mode + campos relacionados)
  *
  * ARQUITETURA: Tudo passa pelo langchain-orchestrator via system_invoke
  * - objective: O que o LLM deve buscar alcançar
  * - context: Informações adicionais para o LLM
  * - constraints: Restrições/limites para a ação
+ *
+ * MODOS DE AGENDAMENTO:
+ * - absolute: day + time + timezone (ex: "dia 2 às 08:00")
+ * - immediate: executa imediatamente ao iniciar journey
+ * - relative_previous: delay_minutes após step anterior
+ * - relative_start: delay_minutes após início da journey
  */
 export interface AgentJourneyStep {
   id: string;
   journey_id: string;
   step: number;
 
-  // Agendamento
-  day: number; // 0 = imediato, 1 = 24h depois, 2 = 48h depois...
-  time: string; // time without timezone (ex: "08:00:00")
-  timezone: string; // IANA timezone (ex: "America/Sao_Paulo")
+  // Modo de agendamento (default: 'absolute' para retrocompatibilidade)
+  schedule_mode: ScheduleMode;
+
+  // Agendamento absoluto (usado quando schedule_mode = 'absolute')
+  day?: number | null; // Dias após início (0 = mesmo dia, 1 = +1 dia...)
+  time?: string | null; // time without timezone (ex: "08:00:00")
+  timezone?: string; // IANA timezone (ex: "America/Sao_Paulo")
+
+  // Agendamento relativo (usado quando schedule_mode = 'relative_*')
+  delay_minutes?: number; // Minutos de delay (default: 0)
 
   // Campos para orchestrator (tudo passa pelo LLM)
   objective: string; // O que o LLM deve buscar alcançar

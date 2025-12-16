@@ -5,7 +5,11 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import { calculateScheduledTime } from "../_shared/journey-helper.ts";
+import {
+  calculateAllStepsSchedule,
+  type StepScheduleResult,
+} from "../_shared/journey-helper.ts";
+import type { AgentJourneyStep, ScheduleMode } from "../_shared/types/index.ts";
 
 interface StartJourneyRequest {
   contact_id: string;
@@ -15,12 +19,17 @@ interface StartJourneyRequest {
   scheduled_start_date?: string; // ISO timestamp para agendar início
 }
 
-interface JourneyStep {
+// Tipo para os steps vindos do banco (com novos campos opcionais)
+interface JourneyStepFromDB {
   id: string;
   step: number;
-  day: number;
-  time: string;
-  timezone: string;
+  // Novos campos de agendamento
+  schedule_mode?: ScheduleMode;
+  delay_minutes?: number;
+  // Campos legados (para retrocompatibilidade)
+  day?: number | null;
+  time?: string | null;
+  timezone?: string;
   integration_id?: string;
   // Campos para orchestrator (tudo passa pelo LLM)
   objective: string;
@@ -136,7 +145,7 @@ serve(async (req) => {
       .eq("journey_id", body.journey_id)
       .order("step", { ascending: true });
 
-    const typedSteps = steps as JourneyStep[] | null;
+    const typedSteps = steps as JourneyStepFromDB[] | null;
 
     if (stepsError) throw stepsError;
 
@@ -224,35 +233,54 @@ serve(async (req) => {
       );
     }
 
-    // 7. Se ativa, criar scheduled_actions para cada step (comportamento atual)
+    // 7. Se ativa, criar scheduled_actions para cada step
     const baseDate = new Date();
-    const scheduledActions = typedSteps.map((step: JourneyStep) => {
-      const scheduledFor = calculateScheduledTime(
-        step.day,
-        step.time,
-        step.timezone,
-        baseDate,
-      );
 
-      return {
-        contact_id: body.contact_id,
-        agent_id: body.agent_id,
-        journey_id: body.journey_id,
-        step_id: step.id,
-        integration_id: step.integration_id || "",
-        deal_id: deal?.id || null,
-        contact_journey_id: contactJourney.id,
-        type: "journey" as const,
-        // Campos para orchestrator (tudo passa pelo LLM)
-        objective: step.objective,
-        context: step.context || {},
-        constraints: step.constraints || null,
-        trigger_source: "journey",
-        status: "pending" as const,
-        scheduled_for: scheduledFor,
-        retry_count: 0,
-      };
-    });
+    // Converter steps do banco para o formato esperado por calculateAllStepsSchedule
+    const stepsForCalc: AgentJourneyStep[] = typedSteps.map((step) => ({
+      id: step.id,
+      journey_id: body.journey_id,
+      step: step.step,
+      schedule_mode: step.schedule_mode || "absolute",
+      day: step.day,
+      time: step.time,
+      timezone: step.timezone || "America/Sao_Paulo",
+      delay_minutes: step.delay_minutes || 0,
+      objective: step.objective,
+      context: step.context,
+      constraints: step.constraints,
+      integration_id: step.integration_id,
+      created_at: "", // Não usado no cálculo
+    }));
+
+    // Calcular scheduled_for para todos os steps de uma vez
+    // Isso lida com todos os schedule_modes: absolute, immediate, relative_previous, relative_start
+    const scheduleResults = calculateAllStepsSchedule(stepsForCalc, baseDate);
+
+    const scheduledActions = typedSteps.map(
+      (step: JourneyStepFromDB, index: number) => {
+        const scheduleResult = scheduleResults[index];
+
+        return {
+          contact_id: body.contact_id,
+          agent_id: body.agent_id,
+          journey_id: body.journey_id,
+          step_id: step.id,
+          integration_id: step.integration_id || "",
+          deal_id: deal?.id || null,
+          contact_journey_id: contactJourney.id,
+          type: "journey" as const,
+          // Campos para orchestrator (tudo passa pelo LLM)
+          objective: step.objective,
+          context: step.context || {},
+          constraints: step.constraints || null,
+          trigger_source: "journey",
+          status: "pending" as const,
+          scheduled_for: scheduleResult.scheduledFor,
+          retry_count: 0,
+        };
+      },
+    );
 
     const { data: insertedActions, error: actionsError } = await supabase
       .from("scheduled_actions")
@@ -261,21 +289,43 @@ serve(async (req) => {
 
     if (actionsError) throw actionsError;
 
+    // Contar steps imediatos vs agendados
+    const immediateCount = scheduleResults.filter((r) => r.isImmediate).length;
+    const scheduledCount = scheduleResults.length - immediateCount;
+
     logger.success("Scheduled actions created", {
       ...logCtx,
-      data: { actionsCount: insertedActions.length },
+      data: {
+        actionsCount: insertedActions.length,
+        immediateCount,
+        scheduledCount,
+      },
     });
 
     const elapsed = Math.round(performance.now() - start);
 
     // Formatar resposta com resumo dos steps agendados
-    const stepsSummary = typedSteps.map((step: JourneyStep, index: number) => ({
-      step: step.step,
-      objective: step.objective,
-      scheduled_for: scheduledActions[index].scheduled_for,
-      day: step.day,
-      time: step.time,
-    }));
+    const stepsSummary = typedSteps.map(
+      (step: JourneyStepFromDB, index: number) => {
+        const scheduleResult = scheduleResults[index];
+        return {
+          step: step.step,
+          objective: step.objective,
+          scheduled_for: scheduleResult.scheduledFor,
+          schedule_mode: step.schedule_mode || "absolute",
+          is_immediate: scheduleResult.isImmediate,
+          // Incluir campos específicos do modo
+          ...(step.schedule_mode === "absolute" && {
+            day: step.day,
+            time: step.time,
+          }),
+          ...((step.schedule_mode === "relative_previous" ||
+            step.schedule_mode === "relative_start") && {
+            delay_minutes: step.delay_minutes,
+          }),
+        };
+      },
+    );
 
     return new Response(
       JSON.stringify({
@@ -283,9 +333,11 @@ serve(async (req) => {
         contact_journey_id: contactJourney.id,
         journey_name: journey.name,
         steps_scheduled: insertedActions.length,
+        immediate_steps: immediateCount,
         steps_summary: stepsSummary,
         message:
-          `Journey "${journey.name}" iniciada com ${insertedActions.length} ações agendadas`,
+          `Journey "${journey.name}" iniciada com ${insertedActions.length} ações agendadas` +
+          (immediateCount > 0 ? ` (${immediateCount} imediatas)` : ""),
         elapsed_ms: elapsed,
       }),
       {

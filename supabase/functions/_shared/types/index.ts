@@ -46,6 +46,7 @@ export type {
   JourneyVariableContext,
   Prompt,
   ScheduledAction,
+  ScheduleMode,
 } from "./journey.types.ts";
 
 // Context

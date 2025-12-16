@@ -2,7 +2,11 @@
 // JOURNEY HELPER - Utilitários para sistema de journeys
 // =============================================================================
 
-import type { JourneyVariableContext } from "@/types";
+import type {
+  AgentJourneyStep,
+  JourneyVariableContext,
+  ScheduleMode,
+} from "@/types";
 
 // Tipos locais para metadata (evita dependências circulares)
 type ContactMetadata = Record<string, unknown>;
@@ -285,4 +289,134 @@ export function validateVariables(
 export function extractVariables(template: string): string[] {
   const matches = template.matchAll(/\{\{([^}]+)\}\}/g);
   return Array.from(matches).map((match) => match[1].trim());
+}
+
+/**
+ * Parâmetros para calcular o scheduled_for de um step
+ */
+export interface CalculateStepScheduleParams {
+  step: AgentJourneyStep;
+  journeyStartDate: Date;
+  previousStepScheduledFor?: Date;
+}
+
+/**
+ * Resultado do cálculo de agendamento
+ */
+export interface StepScheduleResult {
+  scheduledFor: string; // ISO string UTC
+  isImmediate: boolean; // Se true, pode ser executado inline
+}
+
+/**
+ * Calcula o timestamp de agendamento para um step baseado em seu schedule_mode
+ *
+ * @param params Parâmetros incluindo step, data de início e step anterior
+ * @returns Objeto com scheduledFor (ISO string) e flag isImmediate
+ * @throws Error se step relativo não tiver referência anterior
+ *
+ * @example
+ * // Step absoluto (dia 2 às 08:00)
+ * calculateStepScheduledTime({ step: { schedule_mode: 'absolute', day: 2, time: '08:00:00' }, journeyStartDate })
+ *
+ * // Step imediato
+ * calculateStepScheduledTime({ step: { schedule_mode: 'immediate' }, journeyStartDate })
+ *
+ * // Step 30min após anterior
+ * calculateStepScheduledTime({ step: { schedule_mode: 'relative_previous', delay_minutes: 30 }, journeyStartDate, previousStepScheduledFor })
+ */
+export function calculateStepScheduledTime(
+  params: CalculateStepScheduleParams,
+): StepScheduleResult {
+  const { step, journeyStartDate, previousStepScheduledFor } = params;
+  const mode: ScheduleMode = step.schedule_mode || "absolute";
+
+  switch (mode) {
+    case "immediate": {
+      // Executa imediatamente (agora)
+      return {
+        scheduledFor: new Date().toISOString(),
+        isImmediate: true,
+      };
+    }
+
+    case "relative_previous": {
+      // Delay relativo ao step anterior
+      if (!previousStepScheduledFor) {
+        throw new Error(
+          `Step ${step.step} has schedule_mode='relative_previous' but no previous step scheduled_for provided`,
+        );
+      }
+      const delayMs = (step.delay_minutes || 0) * 60 * 1000;
+      const scheduledFor = new Date(
+        previousStepScheduledFor.getTime() + delayMs,
+      );
+      return {
+        scheduledFor: scheduledFor.toISOString(),
+        isImmediate: false,
+      };
+    }
+
+    case "relative_start": {
+      // Delay relativo ao início da journey
+      const delayMs = (step.delay_minutes || 0) * 60 * 1000;
+      const scheduledFor = new Date(journeyStartDate.getTime() + delayMs);
+      return {
+        scheduledFor: scheduledFor.toISOString(),
+        isImmediate: false,
+      };
+    }
+
+    case "absolute":
+    default: {
+      // Agendamento absoluto (comportamento legado)
+      if (step.day === null || step.day === undefined || !step.time) {
+        throw new Error(
+          `Step ${step.step} has schedule_mode='absolute' but missing day or time`,
+        );
+      }
+      const scheduledFor = calculateScheduledTime(
+        step.day,
+        step.time,
+        step.timezone || "America/Sao_Paulo",
+        journeyStartDate,
+      );
+      return {
+        scheduledFor,
+        isImmediate: false,
+      };
+    }
+  }
+}
+
+/**
+ * Calcula scheduled_for para todos os steps de uma journey
+ * Retorna array na mesma ordem dos steps
+ *
+ * @param steps Lista de steps ordenados por step number
+ * @param journeyStartDate Data de início da journey
+ * @returns Array de StepScheduleResult na mesma ordem
+ */
+export function calculateAllStepsSchedule(
+  steps: AgentJourneyStep[],
+  journeyStartDate: Date,
+): StepScheduleResult[] {
+  const results: StepScheduleResult[] = [];
+
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    const previousScheduledFor = i > 0
+      ? new Date(results[i - 1].scheduledFor)
+      : undefined;
+
+    const result = calculateStepScheduledTime({
+      step,
+      journeyStartDate,
+      previousStepScheduledFor: previousScheduledFor,
+    });
+
+    results.push(result);
+  }
+
+  return results;
 }
