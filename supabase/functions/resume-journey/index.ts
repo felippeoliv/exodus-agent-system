@@ -47,10 +47,15 @@ Deno.serve(async (req) => {
   try {
     // 2. Parse e validacao
     const body: ResumeJourneyRequest = await req.json();
-    validateRequired(body, ["contact_journey_id"]);
+    validateRequired(
+      body as unknown as Record<string, unknown>,
+      ["contact_journey_id"],
+    );
 
     const logCtx = {
-      contactJourneyId: body.contact_journey_id,
+      data: {
+        contactJourneyId: body.contact_journey_id,
+      },
     };
 
     logger.info("Resuming journey", logCtx);
@@ -249,9 +254,11 @@ Deno.serve(async (req) => {
     const immediateCount = scheduleResults.filter((r) => r.isImmediate).length;
 
     logger.success("Journey resumed successfully", {
-      ...logCtx,
-      rescheduledCount: insertedActions?.length || 0,
-      immediateCount,
+      data: {
+        ...logCtx.data,
+        rescheduledCount: insertedActions?.length || 0,
+        immediateCount,
+      },
     });
 
     const elapsed = Math.round(performance.now() - start);
@@ -288,9 +295,11 @@ Deno.serve(async (req) => {
   } catch (error) {
     if (isAppError(error)) {
       logger.error("Failed to resume journey", {
-        code: error.code,
-        message: error.message,
-        context: error.context,
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
       });
       return createErrorResponse(error.code, error.statusCode, error.message);
     }

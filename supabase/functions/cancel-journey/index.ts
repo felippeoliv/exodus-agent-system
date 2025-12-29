@@ -70,8 +70,10 @@ Deno.serve(async (req) => {
     }
 
     const logCtx = {
-      contactJourneyId,
-      reason: body.reason,
+      data: {
+        contactJourneyId,
+        reason: body.reason,
+      },
     };
 
     logger.info("Cancelling journey", logCtx);
@@ -162,8 +164,10 @@ Deno.serve(async (req) => {
     const cancelledCount = cancelledActions?.length || 0;
 
     logger.success("Journey cancelled successfully", {
-      ...logCtx,
-      cancelledActionsCount: cancelledCount,
+      data: {
+        ...logCtx.data,
+        cancelledActionsCount: cancelledCount,
+      },
     });
 
     const elapsed = Math.round(performance.now() - start);
@@ -181,9 +185,11 @@ Deno.serve(async (req) => {
   } catch (error) {
     if (isAppError(error)) {
       logger.error("Failed to cancel journey", {
-        code: error.code,
-        message: error.message,
-        context: error.context,
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
       });
       return createErrorResponse(error.code, error.statusCode, error.message);
     }
