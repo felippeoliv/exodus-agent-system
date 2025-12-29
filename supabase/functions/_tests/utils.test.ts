@@ -84,7 +84,10 @@ Deno.test("validateURL: rejeita URL inválida", () => {
 
 Deno.test("sanitizeString: remove caracteres perigosos", () => {
   // Remove < e > (tags HTML)
-  assertEquals(sanitizeString("<script>alert('xss')</script>"), "scriptalert('xss')/script");
+  assertEquals(
+    sanitizeString("<script>alert('xss')</script>"),
+    "scriptalert('xss')/script",
+  );
   // Preserva caracteres especiais que não são perigosos
   assertEquals(sanitizeString("Hello World"), "Hello World");
   // Faz trim de espaços nas bordas
@@ -122,7 +125,10 @@ Deno.test("validate: lança AppError para dados inválidos", () => {
 
 Deno.test("safeValidate: retorna success=true para dados válidos", () => {
   const schema = z.object({ id: z.string().uuid() });
-  const result = safeValidate({ id: "123e4567-e89b-12d3-a456-426614174000" }, schema);
+  const result = safeValidate(
+    { id: "123e4567-e89b-12d3-a456-426614174000" },
+    schema,
+  );
 
   assertEquals(result.success, true);
   if (result.success) {
@@ -187,7 +193,10 @@ Deno.test("AppError: cria erro com propriedades corretas", () => {
 });
 
 Deno.test("AppError: usa statusCode padrão 500", () => {
-  const error = new AppError(ErrorCode.PROCESSING_ERROR, "Something went wrong");
+  const error = new AppError(
+    ErrorCode.PROCESSING_ERROR,
+    "Something went wrong",
+  );
   assertEquals(error.statusCode, 500);
 });
 
@@ -228,7 +237,11 @@ Deno.test("createSuccessResponse: inclui elapsed_ms quando fornecido", async () 
 });
 
 Deno.test("createErrorResponse: cria resposta de erro", async () => {
-  const response = createErrorResponse(ErrorCode.NOT_FOUND, 404, "User not found");
+  const response = createErrorResponse(
+    ErrorCode.NOT_FOUND,
+    404,
+    "User not found",
+  );
 
   assertEquals(response.status, 404);
   assertEquals(response.headers.get("Content-Type"), "application/json");
@@ -295,7 +308,11 @@ Deno.test("Integração: retorna erro para payload inválido", async () => {
     validate(invalidPayload, createContactSchema);
   } catch (error) {
     if (error instanceof AppError) {
-      const response = createErrorResponse(error.code, error.statusCode, error.message);
+      const response = createErrorResponse(
+        error.code,
+        error.statusCode,
+        error.message,
+      );
       const body = await response.json();
 
       assertEquals(body.success, false);
