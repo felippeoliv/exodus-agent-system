@@ -23,7 +23,6 @@ export {
 
 // Validation - Funcoes
 export {
-  normalizePhone,
   safeValidate,
   sanitizeString,
   validate,
@@ -36,6 +35,12 @@ export {
   validateURL,
   validateUUID,
 } from "./validation.ts";
+
+// Phone utils
+export { normalizePhone, stripPhonePrefix } from "./phone.ts";
+
+// Hash utils
+export { createHash } from "./hash.ts";
 
 // Validation - Zod Schemas
 export {

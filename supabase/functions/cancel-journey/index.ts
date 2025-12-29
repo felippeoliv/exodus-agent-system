@@ -2,7 +2,7 @@
 // TOOL: cancel-journey - Cancela journey permanentemente
 // =============================================================================
 
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { handleCORS } from "../_shared/utils/cors.ts";

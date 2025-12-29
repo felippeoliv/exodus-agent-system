@@ -76,6 +76,8 @@ interface TriggerInfo {
   journey_id?: string;
   /** ID do step da jornada (se aplicável) */
   step_id?: string;
+  /** ID do contact_journey (para pause/cancel) */
+  contact_journey_id?: string;
 }
 
 /** Contexto do contato carregado do banco */
@@ -172,6 +174,8 @@ interface ToolExecutionContext {
   businessId: string;
   integrationId: string;
   dealId?: string;
+  // Journey context (para tools pause/cancel)
+  contactJourneyId?: string;
   platform: {
     service: string;
     credentials: Record<string, string>;
@@ -930,6 +934,28 @@ const REMOTE_TOOL_DEFINITIONS: Record<
     endpoint: "/functions/v1/get-contact-context",
   },
 
+  pause_journey: {
+    description:
+      "Pausa a jornada atual do contato. Use quando o objetivo foi atingido antes do fim da jornada, quando o contato pediu para parar, ou quando não faz mais sentido continuar. A jornada pode ser retomada posteriormente.",
+    schema: z.object({
+      reason: z.string().describe(
+        "Motivo da pausa (ex: 'Cliente já comprou', 'Pediu para não enviar mais', 'Objetivo atingido')",
+      ),
+    }),
+    endpoint: "/functions/v1/pause-journey",
+  },
+
+  cancel_journey: {
+    description:
+      "Cancela a jornada atual do contato permanentemente. Use quando a jornada não deve mais continuar e não faz sentido retomar depois (ex: cliente desistiu completamente, lead desqualificado).",
+    schema: z.object({
+      reason: z.string().describe(
+        "Motivo do cancelamento (ex: 'Lead desqualificado', 'Cliente solicitou remoção')",
+      ),
+    }),
+    endpoint: "/functions/v1/cancel-journey",
+  },
+
   http_request: {
     description: "Faz requisição HTTP externa genérica",
     schema: z.object({
@@ -1646,6 +1672,8 @@ Mensagens curtas (1-3 frases) são mais naturais.${
             session_id: ctx.sessionId,
             business_id: ctx.businessId,
             deal_id: ctx.dealId,
+            // Para pause/cancel journey
+            contact_journey_id: ctx.contactJourneyId,
           };
 
           logger.info(`Calling tool: ${toolName}`, { data: { payload } });
@@ -1951,6 +1979,7 @@ serve(async (req) => {
       businessId: payload.business_id,
       integrationId: payload.integration_id,
       dealId: payload.deal?.id || contactContext?.deal?.id,
+      contactJourneyId: trigger.contact_journey_id,
       platform: payload.platform,
       agent: payload.agent,
       allIntegrations: payload.allIntegrations,

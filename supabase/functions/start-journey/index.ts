@@ -5,10 +5,7 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import {
-  calculateAllStepsSchedule,
-  type StepScheduleResult,
-} from "../_shared/journey-helper.ts";
+import { calculateAllStepsSchedule } from "../_shared/journey-helper.ts";
 import type { AgentJourneyStep, ScheduleMode } from "../_shared/types/index.ts";
 
 interface StartJourneyRequest {

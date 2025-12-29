@@ -2,7 +2,7 @@
 // TOOL: resume-journey - Retoma journey pausada a partir do step atual
 // =============================================================================
 
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { handleCORS } from "../_shared/utils/cors.ts";

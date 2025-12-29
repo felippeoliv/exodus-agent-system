@@ -153,6 +153,7 @@ serve(async (req) => {
                 source: action.trigger_source || "journey",
                 journey_id: action.journey_id,
                 step_id: action.step_id,
+                contact_journey_id: action.contact_journey_id,
               },
               contact: {
                 id: action.contact_id,

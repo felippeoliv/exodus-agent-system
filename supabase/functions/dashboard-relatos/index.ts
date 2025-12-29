@@ -2,7 +2,7 @@
 // DASHBOARD-RELATOS - Dashboard HTML para visualizar relatos de campo
 // =============================================================================
 
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import "@supabase/functions-js/edge-runtime.d.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
 import { CORS_HEADERS } from "../_shared/utils/cors.ts";
@@ -123,7 +123,7 @@ function calcularAgregacoes(relatos: Relato[]): Agregacoes {
 function gerarHTML(
   relatos: Relato[],
   agregacoes: Agregacoes,
-  businessId: string,
+  _businessId: string,
 ): string {
   const urgentesCount = agregacoes.porUrgencia["urgente"] || 0;
   const atencaoCount = agregacoes.porUrgencia["atencao"] || 0;
