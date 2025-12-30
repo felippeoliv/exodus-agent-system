@@ -388,11 +388,11 @@ async function uploadToGeminiFiles(
   fileUrl: string,
   mimeType: string,
   sessionId: string,
+  geminiKey?: string,
 ): Promise<string | null> {
   try {
-    const geminiKey = Deno.env.get("GOOGLE_API_KEY");
     if (!geminiKey) {
-      logger.warn("GOOGLE_API_KEY not set, cannot upload to Files API", {
+      logger.warn("Google API key not available, cannot upload to Files API", {
         sessionId,
       });
       return null;
@@ -544,6 +544,7 @@ async function buildMultimodalContent(
   mediaParts: MediaPart[],
   sessionId: string,
   provider: string,
+  googleKey?: string,
 ): Promise<Array<{ type: string; [key: string]: unknown }>> {
   const contentParts: Array<{ type: string; [key: string]: unknown }> = [];
 
@@ -602,6 +603,7 @@ async function buildMultimodalContent(
           part.url,
           mediaData.mimeType,
           sessionId,
+          googleKey,
         );
         if (fileUri) {
           contentParts.push({
@@ -981,6 +983,63 @@ const SEND_MESSAGE_SCHEMA = z.object({
     "Tipo da mensagem: 'text' (padrão) ou 'audio' (mensagem de voz). Só use 'audio' se voice_enabled estiver ativo.",
   ),
 });
+
+// =============================================================================
+// AI INTEGRATIONS LOADER
+// =============================================================================
+
+interface AIIntegrations {
+  openaiKey?: string;
+  anthropicKey?: string;
+  groqKey?: string;
+  googleKey?: string;
+}
+
+/**
+ * Busca API keys das integrações de IA do business
+ * Prioriza credenciais do banco sobre variáveis de ambiente
+ */
+async function getAIIntegrations(businessId: string): Promise<AIIntegrations> {
+  const { data: integrations } = await supabase
+    .from("integrations")
+    .select("service, credentials")
+    .eq("business_id", businessId)
+    .eq("provider_type", "ai_model")
+    .eq("status", "active");
+
+  const result: AIIntegrations = {};
+
+  // Busca do banco primeiro
+  for (const integration of integrations || []) {
+    const apiKey = integration.credentials?.api_key;
+    if (!apiKey) continue;
+
+    switch (integration.service) {
+      case "openai":
+        result.openaiKey = apiKey;
+        break;
+      case "anthropic":
+        result.anthropicKey = apiKey;
+        break;
+      case "groq":
+        result.groqKey = apiKey;
+        break;
+      case "google":
+        result.googleKey = apiKey;
+        break;
+    }
+  }
+
+  // Fallback para variáveis de ambiente se não encontrar no banco
+  if (!result.openaiKey) result.openaiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!result.anthropicKey) {
+    result.anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  }
+  if (!result.groqKey) result.groqKey = Deno.env.get("GROQ_API_KEY");
+  if (!result.googleKey) result.googleKey = Deno.env.get("GOOGLE_API_KEY");
+
+  return result;
+}
 
 // =============================================================================
 // HELPERS
@@ -1467,7 +1526,10 @@ function buildContextInjection(
   return sections.join("\n");
 }
 
-function createLLM(config: PromptConfig): BaseChatModel {
+function createLLM(
+  config: PromptConfig,
+  aiKeys: AIIntegrations,
+): BaseChatModel {
   const baseConfig = {
     model: config.model,
     temperature: config.temperature,
@@ -1479,27 +1541,39 @@ function createLLM(config: PromptConfig): BaseChatModel {
 
   switch (config.provider) {
     case "openai":
+      if (!aiKeys.openaiKey) {
+        throw new Error("OpenAI API key not configured");
+      }
       return new ChatOpenAI({
         ...baseConfig,
-        apiKey: Deno.env.get("OPENAI_API_KEY"),
+        apiKey: aiKeys.openaiKey,
       }) as unknown as BaseChatModel;
 
     case "anthropic":
+      if (!aiKeys.anthropicKey) {
+        throw new Error("Anthropic API key not configured");
+      }
       return new ChatAnthropic({
         ...baseConfig,
-        apiKey: Deno.env.get("ANTHROPIC_API_KEY"),
+        apiKey: aiKeys.anthropicKey,
       }) as unknown as BaseChatModel;
 
     case "groq":
+      if (!aiKeys.groqKey) {
+        throw new Error("Groq API key not configured");
+      }
       return new ChatGroq({
         ...baseConfig,
-        apiKey: Deno.env.get("GROQ_API_KEY"),
+        apiKey: aiKeys.groqKey,
       }) as unknown as BaseChatModel;
 
     case "google":
+      if (!aiKeys.googleKey) {
+        throw new Error("Google API key not configured");
+      }
       return new ChatGoogleGenerativeAI({
         ...baseConfig,
-        apiKey: Deno.env.get("GOOGLE_API_KEY"),
+        apiKey: aiKeys.googleKey,
       }) as unknown as BaseChatModel;
 
     default:
@@ -1990,9 +2064,22 @@ serve(async (req) => {
     };
 
     // ==========================================================================
-    // 4. CREATE LLM
+    // 4. LOAD AI INTEGRATIONS & CREATE LLM
     // ==========================================================================
-    const llm = createLLM(config);
+    const aiKeys = await getAIIntegrations(payload.business_id);
+
+    logger.info("AI integrations loaded", {
+      sessionId: sessionId,
+      data: {
+        hasOpenAI: !!aiKeys.openaiKey,
+        hasAnthropic: !!aiKeys.anthropicKey,
+        hasGroq: !!aiKeys.groqKey,
+        hasGoogle: !!aiKeys.googleKey,
+        provider: config.provider,
+      },
+    });
+
+    const llm = createLLM(config, aiKeys);
 
     // ==========================================================================
     // 5. CREATE CHECKPOINTER (MEMORY)
@@ -2128,6 +2215,7 @@ Exemplos de uso natural:
           trigger.mediaParts!,
           sessionId!,
           config.provider,
+          aiKeys.googleKey,
         );
 
         logger.info("Building multimodal message", {
