@@ -13,6 +13,7 @@ import type {
 } from "../types.ts";
 import { httpRequest } from "../utils/http.ts";
 import { createHash } from "../utils/hash.ts";
+import { normalizePhone } from "../../utils/phone.ts";
 
 // =============================================================================
 // INTERNAL TYPES
@@ -279,25 +280,6 @@ export const uazapiAdapter: MessagingProvider<UAZApiCredentials> = {
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================
-
-function normalizePhone(phone: string): string {
-  if (!phone) return "";
-
-  // Remove tudo exceto dígitos
-  let cleaned = phone.replace(/[^\d]/g, "");
-
-  // Remove @s.whatsapp.net ou @c.us
-  cleaned = cleaned.replace(/@.*$/, "");
-
-  // Se for número brasileiro sem código do país, adiciona
-  if (cleaned.length === 11 && cleaned.startsWith("1") === false) {
-    cleaned = "55" + cleaned;
-  } else if (cleaned.length === 10) {
-    cleaned = "55" + cleaned;
-  }
-
-  return cleaned;
-}
 
 function extractMessageContent(
   message: UAZApiMessage,

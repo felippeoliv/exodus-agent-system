@@ -13,6 +13,7 @@ import type {
 } from "../types.ts";
 import { httpRequest } from "../utils/http.ts";
 import { createHash } from "../utils/hash.ts";
+import { normalizePhone } from "../../utils/phone.ts";
 
 // =============================================================================
 // INTERNAL TYPES
@@ -313,19 +314,6 @@ export const evolutionAdapter: MessagingProvider<EvolutionCredentials> = {
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================
-
-function normalizePhone(phone: string): string {
-  if (!phone) return "";
-  // Remove @s.whatsapp.net ou @c.us
-  let cleaned = phone.replace(/@.*$/, "");
-  cleaned = cleaned.replace(/[^\d]/g, "");
-  if (cleaned.length === 11 && !cleaned.startsWith("1")) {
-    cleaned = "55" + cleaned;
-  } else if (cleaned.length === 10) {
-    cleaned = "55" + cleaned;
-  }
-  return cleaned;
-}
 
 function extractMessageContent(message: EvolutionMessage): MessageContent {
   // Text

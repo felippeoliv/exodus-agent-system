@@ -13,6 +13,7 @@ import type {
 } from "../types.ts";
 import { httpRequest } from "../utils/http.ts";
 import { createHash } from "../utils/hash.ts";
+import { normalizePhone } from "../../utils/phone.ts";
 
 // =============================================================================
 // INTERNAL TYPES
@@ -267,17 +268,6 @@ export const zapiAdapter: MessagingProvider<ZApiCredentials> = {
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================
-
-function normalizePhone(phone: string): string {
-  if (!phone) return "";
-  let cleaned = phone.replace(/[^\d]/g, "");
-  if (cleaned.length === 11 && !cleaned.startsWith("1")) {
-    cleaned = "55" + cleaned;
-  } else if (cleaned.length === 10) {
-    cleaned = "55" + cleaned;
-  }
-  return cleaned;
-}
 
 function extractMessageContent(payload: ZApiWebhookPayload): MessageContent {
   // Audio

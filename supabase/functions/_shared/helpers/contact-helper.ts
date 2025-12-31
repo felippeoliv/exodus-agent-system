@@ -5,6 +5,7 @@
 import type { Contact } from "../types/index.ts";
 import { supabase } from "../supabase.ts";
 import { logger } from "../logger.ts";
+import { normalizePhone } from "../utils/phone.ts";
 
 /** Interface para updates de contato */
 interface ContactUpdates {
@@ -17,9 +18,10 @@ interface ContactUpdates {
 /**
  * Busca ou cria contato
  * Atualiza nome/email se mudou
+ * SEMPRE normaliza telefone para formato E.164 (+XXXXXXXXXXX)
  *
  * @param businessId UUID do business
- * @param phone Telefone normalizado (+XXXXXXXXXXX)
+ * @param phone Telefone (qualquer formato, sera normalizado)
  * @param name Nome do contato
  * @param email Email (opcional)
  * @returns Contact
@@ -30,12 +32,15 @@ export async function getOrCreateContact(
   name: string,
   email?: string,
 ): Promise<Contact> {
+  // SEMPRE normaliza telefone para evitar duplicatas
+  const normalizedPhone = normalizePhone(phone);
+
   // Busca existente
   const { data: existingContact } = await supabase
     .from("contacts")
     .select("*")
     .eq("business_id", businessId)
-    .eq("phone", phone)
+    .eq("phone", normalizedPhone)
     .single();
 
   if (existingContact) {
@@ -75,7 +80,7 @@ export async function getOrCreateContact(
     .from("contacts")
     .insert({
       business_id: businessId,
-      phone,
+      phone: normalizedPhone,
       name,
       email: email || null,
       status: "active",
@@ -87,7 +92,7 @@ export async function getOrCreateContact(
     logger.error("Failed to create contact", {
       data: {
         businessId,
-        phone,
+        phone: normalizedPhone,
         error: error.message,
       },
     });
@@ -97,7 +102,7 @@ export async function getOrCreateContact(
   logger.success("Contact created", {
     data: {
       contactId: newContact.id,
-      phone,
+      phone: normalizedPhone,
     },
   });
 
