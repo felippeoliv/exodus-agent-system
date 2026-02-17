@@ -10,6 +10,10 @@
 
 # Claude Code (local settings)
 .claude/settings.local.json
+.mcp.json
+
+# Crash dumps
+*.stackdump
 
 # Supabase
 .branches
@@ -51,3 +55,4 @@ coverage/
 # OS
 Thumbs.db
 .DS_Store
+.vercel

@@ -200,15 +200,22 @@ serve(async (req) => {
 
         // Atualizar current_step em contact_journey
         if (action.contact_journey_id) {
-          await supabase
-            .from("contact_journeys")
-            .update({
-              current_step: supabase.rpc("increment_step", {
-                journey_id: action.contact_journey_id,
-              }),
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", action.contact_journey_id);
+          const { data: newStep, error: stepError } = await supabase
+            .rpc("increment_step", {
+              journey_id: action.contact_journey_id,
+            });
+
+          if (stepError) {
+            logger.warn("Failed to increment journey step", {
+              ...logCtx,
+              error: stepError.message,
+            });
+          } else {
+            logger.info("Journey step incremented", {
+              ...logCtx,
+              data: { ...logCtx.data, newStep },
+            });
+          }
         }
 
         const elapsed = Math.round(performance.now() - actionStart);
