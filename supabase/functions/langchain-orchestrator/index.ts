@@ -777,16 +777,6 @@ async function sendToWhatsApp(
           }),
         });
         result = await response.json();
-
-        if (!response.ok) {
-          logger.error("UAZApi media send failed", {
-            sessionId: ctx.sessionId,
-            data: {
-              status: response.status,
-              response: JSON.stringify(result).slice(0, 500),
-            },
-          });
-        }
       } else {
         // Envia texto
         const response = await fetch(`${baseUrl}/send/text`, {
@@ -801,16 +791,6 @@ async function sendToWhatsApp(
           }),
         });
         result = await response.json();
-
-        if (!response.ok) {
-          logger.error("UAZApi send failed", {
-            sessionId: ctx.sessionId,
-            data: {
-              status: response.status,
-              response: JSON.stringify(result).slice(0, 500),
-            },
-          });
-        }
       }
     } else {
       // TODO: Suporte para Z-API e Evolution
@@ -818,15 +798,6 @@ async function sendToWhatsApp(
     }
 
     const messageId = result?.key?.id || result?.id || result?.messageId;
-
-    logger.info("WhatsApp API response", {
-      sessionId: ctx.sessionId,
-      data: {
-        hasMessageId: !!messageId,
-        responseKeys: Object.keys(result || {}),
-        response: JSON.stringify(result).slice(0, 300),
-      },
-    });
 
     // Salva no banco de dados
     const { error: dbError } = await supabase.from("messages").insert({
