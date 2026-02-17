@@ -62,11 +62,11 @@ registry.register(instagramAdapter);
 // =============================================================================
 
 import type {
+  BaseCredentials,
   IncomingMessage,
   MediaMessage,
   MessageContent,
   MessagingProvider,
-  ProviderCredentials,
   ProviderName,
   SendResult,
 } from "./types.ts";
@@ -158,7 +158,7 @@ export async function normalizeIncoming(
  */
 export async function sendText(
   providerName: ProviderName,
-  credentials: ProviderCredentials,
+  credentials: BaseCredentials,
   to: string,
   text: string,
 ): Promise<SendResult> {
@@ -184,7 +184,7 @@ export async function sendText(
  */
 export async function sendMedia(
   providerName: ProviderName,
-  credentials: ProviderCredentials,
+  credentials: BaseCredentials,
   to: string,
   media: MediaMessage,
 ): Promise<SendResult> {
@@ -207,7 +207,7 @@ export async function sendMedia(
  */
 export async function setPresence(
   providerName: ProviderName,
-  credentials: ProviderCredentials,
+  credentials: BaseCredentials,
   to: string,
   presence: "composing" | "paused",
 ): Promise<void> {
@@ -229,7 +229,7 @@ export async function setPresence(
  */
 export async function markAsRead(
   providerName: ProviderName,
-  credentials: ProviderCredentials,
+  credentials: BaseCredentials,
   messageId: string,
 ): Promise<void> {
   const provider = registry.get(providerName);
@@ -248,7 +248,7 @@ export async function markAsRead(
  */
 export async function react(
   providerName: ProviderName,
-  credentials: ProviderCredentials,
+  credentials: BaseCredentials,
   messageId: string,
   emoji: string,
 ): Promise<void> {

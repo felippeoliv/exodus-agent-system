@@ -288,22 +288,22 @@ function activateTyping(
 
     // UAZApi tem implementação específica com Redis debounce
     if (providerName === "uazapi") {
+      const creds = providerCredentials as { url: string; token: string };
       activateTypingIndicator(
         contactId,
         phone,
-        {
-          url: providerCredentials.url,
-          token: (providerCredentials as Record<string, unknown>)
-            .token as string,
-        },
+        { url: creds.url, token: creds.token },
       ).catch(() => {});
       return;
     }
 
     // Outros providers: usa setPresence direto (fire-and-forget)
-    setPresence(providerName, providerCredentials, phone, "composing").catch(
-      () => {},
-    );
+    setPresence(
+      providerName,
+      providerCredentials,
+      phone,
+      "composing",
+    ).catch(() => {});
   } catch {
     // Silently ignore - typing is best-effort
   }
