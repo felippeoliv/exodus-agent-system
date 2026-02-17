@@ -13,6 +13,7 @@ interface StartJourneyRequest {
   journey_id: string;
   agent_id: string;
   business_id: string;
+  integration_id?: string; // Falls back to agent's default integration
   scheduled_start_date?: string; // ISO timestamp para agendar início
 }
 
@@ -172,7 +173,33 @@ serve(async (req) => {
       .eq("status", "open")
       .single();
 
-    // 5. Criar contact_journey (agendada ou ativa)
+    // 5. Resolver integration_id (step > request > agent default)
+    let defaultIntegrationId = body.integration_id || null;
+    if (!defaultIntegrationId) {
+      const { data: agentInt } = await supabase
+        .from("agent_integrations")
+        .select("integration_id")
+        .eq("agent_id", body.agent_id)
+        .limit(1)
+        .single();
+      defaultIntegrationId = agentInt?.integration_id || null;
+    }
+
+    if (!defaultIntegrationId) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error:
+            "No integration found. Provide integration_id or link agent to an integration.",
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // 6. Criar contact_journey (agendada ou ativa)
     const isScheduled = !!body.scheduled_start_date;
     const now = new Date().toISOString();
 
@@ -263,7 +290,7 @@ serve(async (req) => {
           agent_id: body.agent_id,
           journey_id: body.journey_id,
           step_id: step.id,
-          integration_id: step.integration_id || "",
+          integration_id: step.integration_id || defaultIntegrationId,
           deal_id: deal?.id || null,
           contact_journey_id: contactJourney.id,
           type: "journey" as const,
