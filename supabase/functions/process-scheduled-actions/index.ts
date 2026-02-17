@@ -174,7 +174,15 @@ serve(async (req) => {
           },
         );
 
-        if (orchestratorResponse.error) throw orchestratorResponse.error;
+        if (orchestratorResponse.error) {
+          // Try to extract error details from response data
+          const errData = orchestratorResponse.data as {
+            error?: string;
+            stack?: string;
+          } | null;
+          const detail = errData?.error || String(orchestratorResponse.error);
+          throw new Error(`Orchestrator error: ${detail}`);
+        }
 
         const toolData = orchestratorResponse.data as {
           success: boolean;
