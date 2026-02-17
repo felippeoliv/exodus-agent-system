@@ -1557,7 +1557,7 @@ function createLLM(
         model: config.model,
         temperature: config.temperature,
         maxTokens: config.max_tokens,
-        topP: config.top_p,
+        // Note: Anthropic API does not allow both temperature and top_p
         apiKey: aiKeys.anthropicKey,
       }) as unknown as BaseChatModel;
 
