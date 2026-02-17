@@ -22,10 +22,9 @@ import {
 import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
 
 // Providers - nova arquitetura de adapters
-import { sendMedia, sendText } from "../_shared/providers/index.ts";
+import { getProvider, sendMedia, sendText } from "../_shared/providers/index.ts";
 import type {
   MediaMessage,
-  ProviderCredentials,
   ProviderName,
   SendResult,
 } from "../_shared/providers/index.ts";
@@ -149,10 +148,10 @@ async function processMessage(
   try {
     let result: SendResult;
 
-    // Prepara credentials no formato esperado pelo provider
-    const providerCredentials = normalizeCredentials(
-      platformService,
-      credentials,
+    // Prepara credentials via provider adapter (elimina switch hardcoded)
+    const provider = getProvider(platformService);
+    const providerCredentials = provider.parseCredentials(
+      credentials as Record<string, unknown>,
     );
 
     // Decide se envia como mídia ou texto
@@ -238,62 +237,6 @@ async function processMessage(
       success: false,
       error: err instanceof Error ? err.message : String(err),
     };
-  }
-}
-
-// =============================================================================
-// CREDENTIALS NORMALIZATION
-// =============================================================================
-
-/**
- * Normaliza credentials para o formato esperado pelo provider.
- * Cada provider tem campos diferentes, esta função padroniza.
- */
-function normalizeCredentials(
-  platform: ProviderName,
-  credentials: IntegrationCredentials,
-): ProviderCredentials {
-  switch (platform) {
-    case "uazapi":
-      return {
-        provider: "uazapi",
-        url: (credentials.url || credentials.instanceUrl ||
-          credentials.baseUrl) as string,
-        token: credentials.token as string,
-      };
-
-    case "z-api":
-      return {
-        provider: "z-api",
-        url: (credentials.url || credentials.instanceUrl) as string,
-        token: credentials.token as string,
-        clientToken: credentials.clientToken as string,
-      };
-
-    case "evolution":
-      return {
-        provider: "evolution",
-        url: (credentials.url || credentials.baseUrl) as string,
-        apikey: credentials.apikey as string,
-        instanceName:
-          (credentials.instanceName || credentials.instance) as string,
-      };
-
-    case "whatsapp-cloud":
-      return {
-        provider: "whatsapp-cloud",
-        url: (credentials.url || "https://graph.facebook.com/v18.0") as string,
-        accessToken: credentials.accessToken as string,
-        phoneNumberId: credentials.phoneNumberId as string,
-        businessAccountId: credentials.businessAccountId as string,
-      };
-
-    default:
-      throw new AppError(
-        ErrorCode.VALIDATION_ERROR,
-        `Unsupported platform: ${platform}`,
-        400,
-      );
   }
 }
 

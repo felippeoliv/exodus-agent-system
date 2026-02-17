@@ -7,7 +7,7 @@ Sistema de orquestração de agentes de IA para automação de vendas SaaS via W
 - **Runtime**: Supabase Edge Functions (Deno + TypeScript)
 - **Database**: PostgreSQL (Supabase)
 - **AI**: LangChain.js + OpenAI/Anthropic
-- **Messaging**: WhatsApp via uazapi/z-api/evolution
+- **Messaging**: Multi-channel via Provider Plugins (WhatsApp: uazapi/z-api/evolution; Instagram: Graph API)
 - **Automation**: n8n workflows
 
 ## Estrutura do Projeto
@@ -60,23 +60,26 @@ supabase/functions/_shared/
 │   ├── retry.ts            # withRetry
 │   └── constants.ts        # Magic numbers centralizados
 │
-├── helpers/                 # Business logic
-│   ├── crm-helper.ts       # getOrCreateDeal, updateDealStage
-│   ├── journey-helper.ts   # resolveVariables, scheduleActions
-│   ├── tags-helper.ts      # applyTags, removeTags
-│   └── session-helper.ts   # getOrCreateSession (CRIAR)
+├── crm-helper.ts            # getOrCreateDeal, updateDealStage
+├── journey-helper.ts        # resolveVariables, scheduleActions
+├── tags-helper.ts           # applyTags, removeTags
+├── memory-helper.ts         # saveMemory, getMemory
 │
-├── platforms/               # Platform integrations (CRIAR)
-│   ├── uazapi.ts           # sendUazapiMessage
-│   ├── z-api.ts            # sendZApiMessage
-│   ├── evolution.ts        # sendEvolutionMessage
-│   └── index.ts            # sendPlatformMessage (unified)
+├── helpers/                 # Business logic (novos helpers)
+│   ├── session-helper.ts   # getOrCreateSession
+│   ├── integration-helper.ts # getIntegration
+│   └── contact-helper.ts   # contact operations
 │
-├── webhooks/                # Webhook normalization (CRIAR)
-│   ├── uazapi.ts           # normalizeUAZApiWebhook
-│   ├── z-api.ts            # normalizeZApiWebhook
-│   ├── evolution.ts        # normalizeEvolutionWebhook
-│   └── index.ts            # normalizeWebhook (unified)
+├── providers/               # Provider Adapter Pattern (multi-canal)
+│   ├── types.ts            # ProviderName, SenderIdentity, MessagingProvider interface
+│   ├── registry.ts         # ProviderRegistry singleton
+│   ├── index.ts            # Public API: getProvider, normalizeIncoming, sendText, etc
+│   ├── adapters/           # One file per provider
+│   │   ├── uazapi.adapter.ts
+│   │   ├── z-api.adapter.ts
+│   │   ├── evolution.adapter.ts
+│   │   └── instagram.adapter.ts
+│   └── utils/              # http.ts, hash.ts
 │
 ├── media/                   # Media processing (CRIAR)
 │   ├── transcription.ts    # transcribeAudio
@@ -181,8 +184,11 @@ import { createSuccessResponse } from "../_shared/utils/response.ts";
 import { handleCORS } from "../_shared/utils/cors.ts";
 import { AppError, ErrorCode } from "../_shared/utils/error-handler.ts";
 
-// Helpers
-import { getOrCreateDeal } from "../_shared/helpers/crm-helper.ts";
+// Helpers (raiz do _shared/)
+import { getOrCreateDeal } from "../_shared/crm-helper.ts";
+
+// Helpers (subpasta helpers/)
+import { getOrCreateSession } from "../_shared/helpers/session-helper.ts";
 
 // Core
 import { logger } from "../_shared/logger.ts";
@@ -212,6 +218,16 @@ receive-message → langchain-orchestrator → [tools] → send-message
 - `system_invoke`: Invocacao proativa via API
 - `journey_action`: Step de journey automatizado
 
+### Provider Plugin System (Multi-Canal)
+
+Adicionar canal novo = 1 arquivo + 2 linhas:
+1. Criar `_shared/providers/adapters/meu-canal.adapter.ts` (implementa `MessagingProvider`)
+2. Import + `registry.register()` em `_shared/providers/index.ts`
+3. Row na tabela `integrations` com credentials do canal
+
+Key types: `SenderIdentity` (channel, channelId, phone?), `parseCredentials()` no adapter
+Contact lookup: `contact_identifiers` (business_id, channel, value) → multi-canal unificado
+
 ## Documentacao
 
 @docs/architecture/ARCHITECTURE.md
@@ -229,6 +245,9 @@ receive-message → langchain-orchestrator → [tools] → send-message
 | **Integration** | Conexao com servico externo (WhatsApp, etc) |
 | **Session** | Conversa ativa com timeout |
 | **Tool** | Funcao que o agent pode executar |
+| **Provider** | Adapter para canal de mensageria (WhatsApp, Instagram, etc) |
+| **Channel** | Tipo de canal: whatsapp, instagram, webchat, email |
+| **SenderIdentity** | Identificacao multi-canal do remetente (channel + channelId) |
 
 ## Refatoracao em Andamento
 

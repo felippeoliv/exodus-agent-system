@@ -108,3 +108,115 @@ export async function getOrCreateContact(
 
   return newContact;
 }
+
+/**
+ * Busca ou cria contato usando identificador de canal.
+ * Para WhatsApp, delega para getOrCreateContact (backward compat).
+ * Para outros canais, usa contact_identifiers para lookup.
+ *
+ * @param businessId UUID do business
+ * @param channel Canal de origem (whatsapp, instagram, webchat, email)
+ * @param channelId Identificador no canal (phone, instagram_id, email, etc.)
+ * @param name Nome do contato
+ * @param email Email (opcional)
+ * @param integrationId UUID da integration (opcional)
+ * @returns Contact
+ */
+export async function getOrCreateContactByChannel(
+  businessId: string,
+  channel: string,
+  channelId: string,
+  name: string,
+  email?: string,
+  integrationId?: string,
+): Promise<Contact> {
+  // WhatsApp: delega para a função original (backward compat)
+  if (channel === "whatsapp") {
+    return getOrCreateContact(businessId, channelId, name, email);
+  }
+
+  // Outros canais: busca via contact_identifiers
+  const { data: existingIdentifier } = await supabase
+    .from("contact_identifiers")
+    .select("contact_id, contacts(*)")
+    .eq("business_id", businessId)
+    .eq("channel", channel)
+    .eq("value", channelId)
+    .single();
+
+  if (existingIdentifier?.contacts) {
+    const contact = existingIdentifier.contacts as unknown as Contact;
+
+    // Atualiza nome/email se mudou
+    const updates: ContactUpdates = { updated_at: new Date().toISOString() };
+    if (contact.name !== name) updates.name = name;
+    if (email && contact.email !== email) updates.email = email;
+
+    if (Object.keys(updates).length > 1) {
+      await supabase
+        .from("contacts")
+        .update(updates)
+        .eq("id", contact.id);
+
+      logger.info("Contact updated via channel identifier", {
+        data: {
+          contactId: contact.id,
+          channel,
+          updates: Object.keys(updates).filter((k) => k !== "updated_at"),
+        },
+      });
+
+      return { ...contact, ...updates };
+    }
+
+    return contact;
+  }
+
+  // Cria novo contato (sem telefone obrigatório)
+  const { data: newContact, error } = await supabase
+    .from("contacts")
+    .insert({
+      business_id: businessId,
+      phone: null,
+      name,
+      email: email || null,
+      status: "active",
+    })
+    .select()
+    .single();
+
+  if (error) {
+    logger.error("Failed to create contact for channel", {
+      data: { businessId, channel, channelId, error: error.message },
+    });
+    throw error;
+  }
+
+  // Cria identifier para o canal
+  const { error: identifierError } = await supabase
+    .from("contact_identifiers")
+    .insert({
+      contact_id: newContact.id,
+      business_id: businessId,
+      channel,
+      value: channelId,
+      integration_id: integrationId || null,
+    });
+
+  if (identifierError) {
+    logger.warn("Failed to create contact identifier", {
+      data: {
+        contactId: newContact.id,
+        channel,
+        channelId,
+        error: identifierError.message,
+      },
+    });
+  }
+
+  logger.success("Contact created via channel identifier", {
+    data: { contactId: newContact.id, channel, channelId },
+  });
+
+  return newContact;
+}

@@ -8,11 +8,32 @@
 // PROVIDER IDENTIFICATION
 // =============================================================================
 
-/** Providers de mensageria suportados */
-export type ProviderName = "uazapi" | "z-api" | "evolution" | "whatsapp-cloud";
+/** Provider name - open string for plugin extensibility */
+export type ProviderName = string;
+
+/** Channel type - open string for multi-channel support */
+export type ChannelType = string;
 
 /** Tipo do provider */
 export type ProviderType = "official" | "unofficial";
+
+// =============================================================================
+// SENDER IDENTITY - Identidade multi-canal do remetente
+// =============================================================================
+
+/** Identidade do remetente normalizada para qualquer canal */
+export interface SenderIdentity {
+  /** Canal de origem (whatsapp, instagram, webchat, email, etc.) */
+  channel: ChannelType;
+  /** Identificador único no canal (phone E.164, instagram_id, email, etc.) */
+  channelId: string;
+  /** Telefone E.164 (presente para WhatsApp, opcional para outros canais) */
+  phone?: string;
+  /** Nome do remetente */
+  name?: string;
+  /** Email do remetente */
+  email?: string;
+}
 
 // =============================================================================
 // CREDENTIALS - Discriminated Union para type-safety
@@ -152,12 +173,8 @@ export interface IncomingMessage {
   /** Timestamp Unix (ms) */
   timestamp: number;
 
-  /** Dados do remetente */
-  from: {
-    phone: string;
-    name?: string;
-    email?: string;
-  };
+  /** Dados do remetente (multi-canal) */
+  from: SenderIdentity;
 
   /** Dados do chat */
   chat: {
@@ -267,6 +284,19 @@ export interface MessagingProvider<
 
   /** Capabilities suportadas */
   readonly capabilities: ProviderCapabilities;
+
+  /** Canal que este provider opera (ex: "whatsapp", "instagram") */
+  readonly channel: ChannelType;
+
+  // ─────────────────────────────────────────────────────────────
+  // CREDENTIALS
+  // ─────────────────────────────────────────────────────────────
+
+  /**
+   * Parseia credentials brutos (JSONB do banco) para o formato tipado do provider.
+   * Elimina a necessidade de switches hardcoded em send-message/receive-message.
+   */
+  parseCredentials(raw: Record<string, unknown>): TCredentials;
 
   // ─────────────────────────────────────────────────────────────
   // INCOMING: Recebimento de webhooks

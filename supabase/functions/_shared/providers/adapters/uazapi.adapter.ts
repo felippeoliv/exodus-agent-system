@@ -81,6 +81,7 @@ export const uazapiAdapter: MessagingProvider<UAZApiCredentials> = {
   name: "uazapi",
   type: "unofficial",
   apiVersion: "1.0",
+  channel: "whatsapp",
 
   capabilities: {
     supportsTyping: true,
@@ -99,6 +100,19 @@ export const uazapiAdapter: MessagingProvider<UAZApiCredentials> = {
       "location",
       "contact",
     ],
+  },
+
+  // ─────────────────────────────────────────────────────────────
+  // CREDENTIALS
+  // ─────────────────────────────────────────────────────────────
+
+  parseCredentials(raw: Record<string, unknown>): UAZApiCredentials {
+    const url = (raw.url || raw.instanceUrl || raw.baseUrl) as string;
+    const token = raw.token as string;
+    if (!url || !token) {
+      throw new Error("UAZApi credentials require 'url' and 'token'");
+    }
+    return { provider: "uazapi", url, token };
   },
 
   // ─────────────────────────────────────────────────────────────
@@ -168,7 +182,7 @@ export const uazapiAdapter: MessagingProvider<UAZApiCredentials> = {
       timestamp: message.messageTimestamp
         ? message.messageTimestamp * 1000
         : Date.now(),
-      from: { phone, name, email },
+      from: { channel: "whatsapp", channelId: phone, phone, name, email },
       chat: { id: chatId, isGroup },
       message: messageContent,
       quotedMessageId,

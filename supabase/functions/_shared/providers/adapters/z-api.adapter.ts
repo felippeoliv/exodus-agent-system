@@ -53,6 +53,7 @@ export const zapiAdapter: MessagingProvider<ZApiCredentials> = {
   name: "z-api",
   type: "unofficial",
   apiVersion: "1.0",
+  channel: "whatsapp",
 
   capabilities: {
     supportsTyping: true,
@@ -70,6 +71,20 @@ export const zapiAdapter: MessagingProvider<ZApiCredentials> = {
       "sticker",
       "location",
     ],
+  },
+
+  // ─────────────────────────────────────────────────────────────
+  // CREDENTIALS
+  // ─────────────────────────────────────────────────────────────
+
+  parseCredentials(raw: Record<string, unknown>): ZApiCredentials {
+    const url = (raw.url || raw.instanceUrl) as string;
+    const token = raw.token as string;
+    const clientToken = raw.clientToken as string;
+    if (!url || !token || !clientToken) {
+      throw new Error("Z-API credentials require 'url', 'token', and 'clientToken'");
+    }
+    return { provider: "z-api", url, token, clientToken };
   },
 
   // ─────────────────────────────────────────────────────────────
@@ -116,6 +131,8 @@ export const zapiAdapter: MessagingProvider<ZApiCredentials> = {
       provider: "z-api",
       timestamp: body.timestamp || Date.now(),
       from: {
+        channel: "whatsapp",
+        channelId: phone,
         phone,
         name: body.senderName || body.chatName || phone,
       },

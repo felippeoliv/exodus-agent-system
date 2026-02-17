@@ -2,7 +2,7 @@
 // PLATFORM TYPES - Tipos relacionados a plataformas de mensageria
 // =============================================================================
 
-export type Platform = "uazapi" | "z-api" | "evolution";
+export type Platform = string;
 
 export type MessageType =
   | "text"

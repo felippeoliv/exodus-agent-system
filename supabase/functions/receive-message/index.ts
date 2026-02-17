@@ -23,7 +23,7 @@ import {
   handleCORS,
 } from "../_shared/utils/index.ts";
 import type { Agent, MessageContext, Session } from "../_shared/types/index.ts";
-import { getOrCreateContact } from "../_shared/helpers/contact-helper.ts";
+import { getOrCreateContactByChannel } from "../_shared/helpers/contact-helper.ts";
 import {
   detectAgent,
   getOrCreateSession,
@@ -33,12 +33,12 @@ import { activateTypingIndicator } from "../_shared/platforms/index.ts";
 
 // Providers - nova arquitetura de adapters
 import {
+  getProvider,
   normalizeIncoming,
   setPresence,
   toMessage,
 } from "../_shared/providers/index.ts";
 import type {
-  ProviderCredentials,
   ProviderName,
 } from "../_shared/providers/index.ts";
 
@@ -73,8 +73,21 @@ Deno.serve(async (req) => {
       return createSuccessResponse({ message: "Group message ignored" });
     }
 
-    // Valida telefone
-    if (!incoming.from.phone || incoming.from.phone.length < 10) {
+    // Valida identificador do canal
+    if (!incoming.from.channelId) {
+      logger.warn("Missing channel identifier");
+      return createErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        400,
+        "Missing channel identifier",
+      );
+    }
+
+    // Valida telefone apenas para canal WhatsApp
+    if (
+      incoming.from.channel === "whatsapp" &&
+      (!incoming.from.phone || incoming.from.phone.length < 10)
+    ) {
       logger.warn("Invalid phone number");
       return createErrorResponse(
         ErrorCode.VALIDATION_ERROR,
@@ -89,17 +102,20 @@ Deno.serve(async (req) => {
     const logCtx: Record<string, string> = {
       businessId: integration.business_id,
       platform: incoming.provider,
-      contactPhone: incoming.from.phone,
+      channel: incoming.from.channel,
+      contactIdentifier: incoming.from.channelId,
     };
 
     logger.info("Integration loaded", logCtx);
 
-    // Busca ou cria contato
-    const contact = await getOrCreateContact(
+    // Busca ou cria contato (channel-aware)
+    const contact = await getOrCreateContactByChannel(
       integration.business_id,
-      incoming.from.phone,
-      incoming.from.name || incoming.from.phone, // Fallback para phone se nome ausente
+      incoming.from.channel,
+      incoming.from.channelId,
+      incoming.from.name || incoming.from.channelId,
       incoming.from.email,
+      integration.id,
     );
     logCtx.contactId = contact.id;
 
@@ -209,7 +225,7 @@ Deno.serve(async (req) => {
       incoming.provider,
       integration.credentials,
       contact.id,
-      contact.phone,
+      incoming.from.channelId,
     );
 
     // Invoca process-message (async, nao bloqueia)
@@ -263,83 +279,30 @@ Deno.serve(async (req) => {
  * Para outros providers usa setPresence direto (fire-and-forget).
  */
 function activateTyping(
-  provider: ProviderName,
+  providerName: ProviderName,
   credentials: Record<string, unknown>,
   contactId: string,
   phone: string,
 ): void {
-  // Valida que credentials tem URL
-  if (!credentials?.url || typeof credentials.url !== "string") {
-    return;
-  }
+  try {
+    const provider = getProvider(providerName);
+    const providerCredentials = provider.parseCredentials(credentials);
 
-  // Monta credentials no formato do provider
-  const providerCredentials = buildProviderCredentials(provider, credentials);
-  if (!providerCredentials) return;
+    // UAZApi tem implementação específica com Redis debounce
+    if (providerName === "uazapi") {
+      activateTypingIndicator(
+        contactId,
+        phone,
+        { url: providerCredentials.url, token: (providerCredentials as Record<string, unknown>).token as string },
+      ).catch(() => {});
+      return;
+    }
 
-  // UAZApi tem implementação específica com Redis debounce
-  if (provider === "uazapi") {
-    activateTypingIndicator(
-      contactId,
-      phone,
-      { url: credentials.url as string, token: credentials.token as string },
-    ).catch(() => {}); // Fire-and-forget
-    return;
-  }
-
-  // Outros providers: usa setPresence direto (fire-and-forget)
-  setPresence(provider, providerCredentials, phone, "composing").catch(
-    () => {},
-  );
-}
-
-/**
- * Constroi credentials tipadas para o provider.
- */
-function buildProviderCredentials(
-  provider: ProviderName,
-  credentials: Record<string, unknown>,
-): ProviderCredentials | null {
-  const url = credentials.url as string;
-
-  switch (provider) {
-    case "uazapi":
-      if (!credentials.token) return null;
-      return {
-        provider: "uazapi",
-        url,
-        token: credentials.token as string,
-      };
-
-    case "z-api":
-      if (!credentials.token || !credentials.clientToken) return null;
-      return {
-        provider: "z-api",
-        url,
-        token: credentials.token as string,
-        clientToken: credentials.clientToken as string,
-      };
-
-    case "evolution":
-      if (!credentials.apikey || !credentials.instanceName) return null;
-      return {
-        provider: "evolution",
-        url,
-        apikey: credentials.apikey as string,
-        instanceName: credentials.instanceName as string,
-      };
-
-    case "whatsapp-cloud":
-      if (!credentials.accessToken || !credentials.phoneNumberId) return null;
-      return {
-        provider: "whatsapp-cloud",
-        url,
-        accessToken: credentials.accessToken as string,
-        phoneNumberId: credentials.phoneNumberId as string,
-        businessAccountId: (credentials.businessAccountId || "") as string,
-      };
-
-    default:
-      return null;
+    // Outros providers: usa setPresence direto (fire-and-forget)
+    setPresence(providerName, providerCredentials, phone, "composing").catch(
+      () => {},
+    );
+  } catch {
+    // Silently ignore - typing is best-effort
   }
 }

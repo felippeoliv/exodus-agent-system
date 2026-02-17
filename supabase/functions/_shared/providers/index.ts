@@ -20,10 +20,12 @@ import { registry } from "./registry.ts";
 import { uazapiAdapter } from "./adapters/uazapi.adapter.ts";
 import { zapiAdapter } from "./adapters/z-api.adapter.ts";
 import { evolutionAdapter } from "./adapters/evolution.adapter.ts";
+import { instagramAdapter } from "./adapters/instagram.adapter.ts";
 
 // Re-export types for consumers
 export type {
   BaseCredentials,
+  ChannelType,
   EvolutionCredentials,
   IncomingMessage,
   MediaMessage,
@@ -33,12 +35,14 @@ export type {
   ProviderCredentials,
   ProviderName,
   ProviderType,
+  SenderIdentity,
   SendOptions,
   SendResult,
   UAZApiCredentials,
   WhatsAppCloudCredentials,
   ZApiCredentials,
 } from "./types.ts";
+export type { InstagramCredentials } from "./adapters/instagram.adapter.ts";
 
 // Re-export registry for advanced use cases
 export { registry } from "./registry.ts";
@@ -51,6 +55,7 @@ export { registry } from "./registry.ts";
 registry.register(uazapiAdapter);
 registry.register(zapiAdapter);
 registry.register(evolutionAdapter);
+registry.register(instagramAdapter);
 
 // =============================================================================
 // PUBLIC API - Funções de alto nível
@@ -124,7 +129,7 @@ export function detectProvider(
  * if (!incoming) {
  *   return createSuccessResponse({ message: 'Skipped' });
  * }
- * // incoming.provider, incoming.from.phone, incoming.message.text, etc.
+ * // incoming.provider, incoming.from.channel, incoming.from.channelId, etc.
  */
 export async function normalizeIncoming(
   payload: unknown,

@@ -85,6 +85,7 @@ export const evolutionAdapter: MessagingProvider<EvolutionCredentials> = {
   name: "evolution",
   type: "unofficial",
   apiVersion: "1.0",
+  channel: "whatsapp",
 
   capabilities: {
     supportsTyping: true,
@@ -102,6 +103,22 @@ export const evolutionAdapter: MessagingProvider<EvolutionCredentials> = {
       "sticker",
       "location",
     ],
+  },
+
+  // ─────────────────────────────────────────────────────────────
+  // CREDENTIALS
+  // ─────────────────────────────────────────────────────────────
+
+  parseCredentials(raw: Record<string, unknown>): EvolutionCredentials {
+    const url = (raw.url || raw.baseUrl) as string;
+    const apikey = raw.apikey as string;
+    const instanceName = (raw.instanceName || raw.instance) as string;
+    if (!url || !apikey || !instanceName) {
+      throw new Error(
+        "Evolution credentials require 'url', 'apikey', and 'instanceName'",
+      );
+    }
+    return { provider: "evolution", url, apikey, instanceName };
   },
 
   // ─────────────────────────────────────────────────────────────
@@ -156,7 +173,7 @@ export const evolutionAdapter: MessagingProvider<EvolutionCredentials> = {
       id: key.id || crypto.randomUUID(),
       provider: "evolution",
       timestamp: (data.messageTimestamp || 0) * 1000,
-      from: { phone, name },
+      from: { channel: "whatsapp", channelId: phone, phone, name },
       chat: {
         id: key.remoteJid,
         isGroup: key.remoteJid.includes("@g.us"),
