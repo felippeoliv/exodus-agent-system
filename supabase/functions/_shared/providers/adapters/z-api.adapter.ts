@@ -82,7 +82,9 @@ export const zapiAdapter: MessagingProvider<ZApiCredentials> = {
     const token = raw.token as string;
     const clientToken = raw.clientToken as string;
     if (!url || !token || !clientToken) {
-      throw new Error("Z-API credentials require 'url', 'token', and 'clientToken'");
+      throw new Error(
+        "Z-API credentials require 'url', 'token', and 'clientToken'",
+      );
     }
     return { provider: "z-api", url, token, clientToken };
   },

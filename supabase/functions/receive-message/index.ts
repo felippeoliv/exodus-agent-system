@@ -38,9 +38,7 @@ import {
   setPresence,
   toMessage,
 } from "../_shared/providers/index.ts";
-import type {
-  ProviderName,
-} from "../_shared/providers/index.ts";
+import type { ProviderName } from "../_shared/providers/index.ts";
 
 // =============================================================================
 // MAIN HANDLER
@@ -293,7 +291,11 @@ function activateTyping(
       activateTypingIndicator(
         contactId,
         phone,
-        { url: providerCredentials.url, token: (providerCredentials as Record<string, unknown>).token as string },
+        {
+          url: providerCredentials.url,
+          token: (providerCredentials as Record<string, unknown>)
+            .token as string,
+        },
       ).catch(() => {});
       return;
     }

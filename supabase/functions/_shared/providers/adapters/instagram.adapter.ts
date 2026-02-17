@@ -93,7 +93,8 @@ export const instagramAdapter: MessagingProvider<InstagramCredentials> = {
     }
     return {
       provider: "instagram",
-      url: (raw.url || `https://graph.facebook.com/${instagramAdapter.apiVersion}`) as string,
+      url: (raw.url ||
+        `https://graph.facebook.com/${instagramAdapter.apiVersion}`) as string,
       pageAccessToken,
       pageId,
     };

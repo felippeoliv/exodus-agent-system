@@ -22,7 +22,11 @@ import {
 import type { IntegrationCredentials, Message, MessageInsert } from "@/types";
 
 // Providers - nova arquitetura de adapters
-import { getProvider, sendMedia, sendText } from "../_shared/providers/index.ts";
+import {
+  getProvider,
+  sendMedia,
+  sendText,
+} from "../_shared/providers/index.ts";
 import type {
   MediaMessage,
   ProviderName,
