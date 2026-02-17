@@ -1554,7 +1554,10 @@ function createLLM(
         throw new Error("Anthropic API key not configured");
       }
       return new ChatAnthropic({
-        ...baseConfig,
+        model: config.model,
+        temperature: config.temperature,
+        maxTokens: config.max_tokens,
+        topP: config.top_p,
         apiKey: aiKeys.anthropicKey,
       }) as unknown as BaseChatModel;
 
