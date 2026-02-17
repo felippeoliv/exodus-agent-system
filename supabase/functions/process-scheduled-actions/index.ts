@@ -175,13 +175,24 @@ serve(async (req) => {
         );
 
         if (orchestratorResponse.error) {
-          // Try to extract error details from response data
-          const errData = orchestratorResponse.data as {
-            error?: string;
-            stack?: string;
-          } | null;
-          const detail = errData?.error || String(orchestratorResponse.error);
-          throw new Error(`Orchestrator error: ${detail}`);
+          // Extract error body from FunctionsHttpError
+          let detail = String(orchestratorResponse.error);
+          try {
+            const errContext =
+              (orchestratorResponse.error as { context?: Response })?.context;
+            if (errContext?.json) {
+              const errBody = await errContext.json();
+              detail = errBody?.error || errBody?.message ||
+                JSON.stringify(errBody);
+            }
+          } catch {
+            // Fall back to data if context parsing fails
+            const errData = orchestratorResponse.data as {
+              error?: string;
+            } | null;
+            if (errData?.error) detail = errData.error;
+          }
+          throw new Error(`Orchestrator: ${detail}`);
         }
 
         const toolData = orchestratorResponse.data as {
