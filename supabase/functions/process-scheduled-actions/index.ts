@@ -202,7 +202,7 @@ serve(async (req) => {
         if (action.contact_journey_id) {
           const { data: newStep, error: stepError } = await supabase
             .rpc("increment_step", {
-              journey_id: action.contact_journey_id,
+              p_journey_id: action.contact_journey_id,
             });
 
           if (stepError) {
