@@ -1549,18 +1549,22 @@ function createLLM(
         apiKey: aiKeys.openaiKey,
       }) as unknown as BaseChatModel;
 
-    case "anthropic":
+    case "anthropic": {
       if (!aiKeys.anthropicKey) {
         throw new Error("Anthropic API key not configured");
       }
-      return new ChatAnthropic({
+      const anthropicLLM = new ChatAnthropic({
         model: config.model,
         temperature: config.temperature,
         maxTokens: config.max_tokens,
-        topP: undefined,
-        topK: undefined,
         apiKey: aiKeys.anthropicKey,
-      }) as unknown as BaseChatModel;
+      });
+      // ChatAnthropic defaults topP/topK to -1 which Anthropic API rejects.
+      // Override after instantiation to prevent sending invalid values.
+      (anthropicLLM as unknown as Record<string, unknown>).topP = undefined;
+      (anthropicLLM as unknown as Record<string, unknown>).topK = undefined;
+      return anthropicLLM as unknown as BaseChatModel;
+    }
 
     case "groq":
       if (!aiKeys.groqKey) {
