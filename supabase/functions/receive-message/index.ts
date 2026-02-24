@@ -302,7 +302,10 @@ function pauseJourneysOnReply(
       const now = new Date().toISOString();
 
       for (const cj of activeJourneys) {
-        const behaviorConfig = (cj.agent_journeys as any)?.behavior_config;
+        const behaviorConfig = (cj.agent_journeys as {
+          behavior_config?: { pause_on_reply?: boolean };
+        })
+          ?.behavior_config;
         if (!behaviorConfig?.pause_on_reply) continue;
 
         // Pausa a journey
