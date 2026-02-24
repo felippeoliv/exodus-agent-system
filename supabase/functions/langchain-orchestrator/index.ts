@@ -1893,6 +1893,71 @@ Mensagens curtas (1-3 frases) são mais naturais.${
 }
 
 // =============================================================================
+// CHECKPOINT CORRUPTION HANDLER
+// =============================================================================
+// LangGraph persists tool_use + tool_result pairs in checkpoints. If a tool
+// fails mid-execution (timeout, HTTP error), the checkpoint may contain
+// tool_use blocks without matching tool_result blocks. Subsequent invocations
+// with the same thread_id will fail with INVALID_TOOL_RESULTS from the API.
+//
+// This helper detects and cleans corrupted checkpoints by deleting all
+// checkpoint data for the affected thread_id, allowing a fresh start.
+
+/**
+ * Detects if an error is caused by corrupted checkpoint (orphaned tool_use)
+ */
+function isCorruptedCheckpointError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    (msg.includes("tool_use") && msg.includes("tool_result")) ||
+    msg.includes("INVALID_TOOL_RESULTS") ||
+    msg.includes("tool_use` ids were found without")
+  );
+}
+
+/**
+ * Deletes all checkpoint data for a thread_id, allowing a fresh conversation.
+ * Deletion order: writes → blobs → checkpoints (respects implicit FK ordering).
+ */
+async function cleanCorruptedCheckpoint(threadId: string): Promise<void> {
+  const { error: writesErr } = await supabase
+    .from("checkpoint_writes")
+    .delete()
+    .eq("thread_id", threadId);
+
+  if (writesErr) {
+    logger.warn("Failed to clean checkpoint_writes", {
+      error: writesErr.message,
+      data: { threadId },
+    });
+  }
+
+  const { error: blobsErr } = await supabase
+    .from("checkpoint_blobs")
+    .delete()
+    .eq("thread_id", threadId);
+
+  if (blobsErr) {
+    logger.warn("Failed to clean checkpoint_blobs", {
+      error: blobsErr.message,
+      data: { threadId },
+    });
+  }
+
+  const { error: checkpointsErr } = await supabase
+    .from("checkpoints")
+    .delete()
+    .eq("thread_id", threadId);
+
+  if (checkpointsErr) {
+    logger.warn("Failed to clean checkpoints", {
+      error: checkpointsErr.message,
+      data: { threadId },
+    });
+  }
+}
+
+// =============================================================================
 // MAIN HANDLER
 // =============================================================================
 
@@ -2283,14 +2348,39 @@ Exemplos de uso natural:
     });
 
     // ==========================================================================
-    // 12. INVOKE AGENT
+    // 12. INVOKE AGENT (with corrupted checkpoint recovery)
     // ==========================================================================
-    const result = await agent.invoke(
-      {
-        messages: [inputMessage],
-      },
-      agentConfig,
-    );
+    let result;
+    try {
+      result = await agent.invoke(
+        { messages: [inputMessage] },
+        agentConfig,
+      );
+    } catch (invokeError) {
+      if (isCorruptedCheckpointError(invokeError)) {
+        logger.warn("Corrupted checkpoint detected, cleaning and retrying", {
+          sessionId: sessionId,
+          error: invokeError instanceof Error
+            ? invokeError.message
+            : String(invokeError),
+        });
+
+        // Delete corrupted checkpoint data for this thread
+        await cleanCorruptedCheckpoint(sessionId!);
+
+        // Retry invoke — now starts with clean history
+        result = await agent.invoke(
+          { messages: [inputMessage] },
+          agentConfig,
+        );
+
+        logger.info("Agent invocation succeeded after checkpoint cleanup", {
+          sessionId: sessionId,
+        });
+      } else {
+        throw invokeError;
+      }
+    }
 
     // ==========================================================================
     // 13. STOP TYPING INDICATOR
@@ -2343,7 +2433,6 @@ Exemplos de uso natural:
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
 
     // Garante que typing indicator é desligado em caso de erro
     if (ctx) {
@@ -2356,7 +2445,6 @@ Exemplos de uso natural:
       JSON.stringify({
         success: false,
         error: errorMessage,
-        stack: errorStack,
       }),
       {
         status: 500,

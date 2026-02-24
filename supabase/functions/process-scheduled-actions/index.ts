@@ -15,6 +15,25 @@ import { supabase } from "../_shared/supabase.ts";
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;
 const RETRY_DELAYS_MS = [5000, 15000, 60000]; // 5s, 15s, 1min
+const RATE_LIMIT_RETRY_DELAY_MS = 120_000; // 2min for 429 errors
+
+/**
+ * Detect errors that should not be retried (corrupted checkpoint / invalid tool results).
+ * The orchestrator now self-heals these (cleans checkpoint and retries internally),
+ * so if the error still surfaces here, retrying won't help.
+ */
+function isCorruptedCheckpointError(msg: string): boolean {
+  return (
+    (msg.includes("tool_use") && msg.includes("tool_result")) ||
+    msg.includes("INVALID_TOOL_RESULTS")
+  );
+}
+
+/** Detect rate limit errors (429) that need longer backoff */
+function isRateLimitError(msg: string): boolean {
+  return msg.includes("rate_limit") || msg.includes("429") ||
+    msg.includes("Rate limit");
+}
 
 serve(async (req) => {
   const startTime = performance.now();
@@ -279,13 +298,32 @@ serve(async (req) => {
           },
         });
 
-        // Lógica de retry
+        // Lógica de retry com tratamento especial por tipo de erro
         const currentRetry = action.retry_count;
 
-        if (currentRetry < MAX_RETRIES) {
-          // Revert to pending with new scheduled_for for retry
-          const retryDelay = RETRY_DELAYS_MS[currentRetry] ||
-            RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
+        if (isCorruptedCheckpointError(errorMessage)) {
+          // Corrupted checkpoint — orchestrator tried self-heal but still failed.
+          // Retrying won't help. Mark as failed immediately (dead letter).
+          await supabase
+            .from("scheduled_actions")
+            .update({
+              status: "failed",
+              error_message: `Corrupted checkpoint (unrecoverable): ${errorMessage}`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", action.id);
+
+          logger.error("Action failed: corrupted checkpoint (no retry)", {
+            ...logCtx,
+            data: { ...logCtx.data, errorType: "corrupted_checkpoint" },
+          });
+          results.failed++;
+        } else if (currentRetry < MAX_RETRIES) {
+          // Retryable error — use longer backoff for rate limits
+          const retryDelay = isRateLimitError(errorMessage)
+            ? RATE_LIMIT_RETRY_DELAY_MS
+            : (RETRY_DELAYS_MS[currentRetry] ||
+              RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
           const nextRetryTime = new Date(Date.now() + retryDelay).toISOString();
 
           await supabase
@@ -305,11 +343,12 @@ serve(async (req) => {
               ...logCtx.data,
               retry: currentRetry + 1,
               nextRetry: nextRetryTime,
+              isRateLimit: isRateLimitError(errorMessage),
             },
           });
           results.retrying++;
         } else {
-          // Max retries atingido, marcar como failed
+          // Max retries exceeded — mark as failed
           await supabase
             .from("scheduled_actions")
             .update({
