@@ -178,7 +178,19 @@ serve(async (req) => {
           .eq("id", action.agent_id)
           .single();
 
-        // Invocar orchestrator - sessão será criada automaticamente se necessário
+        // Buscar sessão ativa existente para reutilizar
+        // Um contato = uma sessão ativa (global, sem filtro de agent/integration)
+        const { data: existingSessions } = await supabase
+          .from("sessions")
+          .select("id, status")
+          .eq("contact_id", action.contact_id)
+          .eq("status", "active")
+          .order("started_at", { ascending: false })
+          .limit(1);
+
+        const activeSession = existingSessions?.[0] ?? null;
+
+        // Invocar orchestrator - passa session se existir, senão orchestrator cria
         const orchestratorResponse = await supabase.functions.invoke(
           "langchain-orchestrator",
           {
@@ -201,7 +213,9 @@ serve(async (req) => {
                 business_id: businessId,
               },
               agent: agentDetails || { id: action.agent_id, name: "Unknown" },
-              // session OMITIDO - orchestrator cria automaticamente
+              session: activeSession
+                ? { id: activeSession.id, status: activeSession.status }
+                : undefined,
               platform: {
                 service: integration?.service || "uazapi",
                 credentials: integration?.credentials || {},

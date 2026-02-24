@@ -79,6 +79,30 @@ serve(async (req) => {
       try {
         logger.info("Activating scheduled journey", logCtx);
 
+        // 2.0. Check if contact already has another active journey (one-at-a-time rule)
+        const { data: otherActive } = await supabase
+          .from("contact_journeys")
+          .select("id, journey_id")
+          .eq("contact_id", contactJourney.contact_id)
+          .eq("status", "active")
+          .neq("id", contactJourney.id)
+          .limit(1);
+
+        if (otherActive && otherActive.length > 0) {
+          logger.warn(
+            "Skipping activation: contact already has active journey",
+            {
+              ...logCtx,
+              data: {
+                ...logCtx.data,
+                conflictingJourneyId: otherActive[0].id,
+              },
+            },
+          );
+          // Don't activate — keep as scheduled, will retry next cron cycle
+          continue;
+        }
+
         // 2.1. Buscar steps da journey
         const { data: steps, error: stepsError } = await supabase
           .from("agent_journey_steps")

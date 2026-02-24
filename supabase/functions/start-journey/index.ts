@@ -113,21 +113,26 @@ serve(async (req) => {
       );
     }
 
-    // 2. Verificar se contato já está em journey ativa/agendada
-    const { data: existingJourney } = await supabase
+    // 2. Verificar se contato já está em QUALQUER journey ativa/agendada
+    // Regra: um contato só pode ter uma journey ativa por vez
+    const { data: existingJourneys } = await supabase
       .from("contact_journeys")
-      .select("id, status")
+      .select("id, status, journey_id, agent_journeys!inner(name)")
       .eq("contact_id", body.contact_id)
-      .eq("journey_id", body.journey_id)
       .in("status", ["scheduled", "active", "paused"])
-      .single();
+      .limit(1);
+
+    const existingJourney = existingJourneys?.[0];
 
     if (existingJourney) {
+      const journeyName =
+        (existingJourney.agent_journeys as { name?: string })?.name ||
+        existingJourney.journey_id;
       return new Response(
         JSON.stringify({
           success: false,
           error:
-            `Contact already in this journey (status: ${existingJourney.status})`,
+            `Contact already in a journey: "${journeyName}" (status: ${existingJourney.status}). Cancel it first.`,
         }),
         {
           status: 400,

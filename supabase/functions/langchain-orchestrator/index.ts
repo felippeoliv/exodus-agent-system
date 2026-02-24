@@ -2018,14 +2018,18 @@ serve(async (req) => {
         },
       });
 
-      // Verificar se já existe sessão ativa para este contato+agent
-      const { data: existingSession } = await supabase
+      // Verificar se já existe sessão ativa para este contato (global)
+      // Um contato = uma sessão ativa. Não importa agent ou integration.
+      // Uses .limit(1) instead of .single() to avoid error if duplicates exist.
+      const { data: existingSessions } = await supabase
         .from("sessions")
-        .select("id, status")
+        .select("id, status, agent_id")
         .eq("contact_id", payload.contact.id)
-        .eq("agent_id", payload.agent.id)
         .eq("status", "active")
-        .single();
+        .order("started_at", { ascending: false })
+        .limit(1);
+
+      const existingSession = existingSessions?.[0] ?? null;
 
       if (existingSession) {
         // Reutiliza sessão existente
