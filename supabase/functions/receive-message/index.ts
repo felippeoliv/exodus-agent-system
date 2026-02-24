@@ -180,6 +180,11 @@ Deno.serve(async (req) => {
       logger.success("Session created", { ...logCtx, sessionId: session.id });
     }
 
+    // Pause-on-reply: pausa journeys ativas que têm esse comportamento configurado
+    // Feito ANTES do process-message para garantir que o cron não dispare mais actions
+    // enquanto a mensagem do contato está sendo processada.
+    pauseJourneysOnReply(contact.id, agent.id, logCtx);
+
     // Deal (apenas se agent tiver pipeline default ativo)
     const deal = await getOrCreateDeal(
       contact.id,
@@ -270,6 +275,71 @@ Deno.serve(async (req) => {
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================
+
+/**
+ * Pausa journeys ativas do contato que tenham pause_on_reply habilitado.
+ * Fire-and-forget: não bloqueia o fluxo principal.
+ *
+ * Funciona porque claim_scheduled_actions só processa journeys com status='active'.
+ * Ao mudar para 'paused', as actions pendentes param automaticamente.
+ */
+function pauseJourneysOnReply(
+  contactId: string,
+  agentId: string,
+  logCtx: Record<string, string>,
+): void {
+  (async () => {
+    try {
+      // Busca journeys ativas do contato com dados do template
+      const { data: activeJourneys, error } = await supabase
+        .from("contact_journeys")
+        .select("id, journey_id, agent_journeys!inner(behavior_config)")
+        .eq("contact_id", contactId)
+        .eq("status", "active");
+
+      if (error || !activeJourneys || activeJourneys.length === 0) return;
+
+      const now = new Date().toISOString();
+
+      for (const cj of activeJourneys) {
+        const behaviorConfig = (cj.agent_journeys as any)?.behavior_config;
+        if (!behaviorConfig?.pause_on_reply) continue;
+
+        // Pausa a journey
+        const { error: updateError } = await supabase
+          .from("contact_journeys")
+          .update({
+            status: "paused",
+            paused_at: now,
+            updated_at: now,
+            metadata: {
+              pause_reason: "contact_replied",
+              paused_by: "pause_on_reply",
+              reply_agent_id: agentId,
+            },
+          })
+          .eq("id", cj.id)
+          .eq("status", "active"); // Optimistic lock: only if still active
+
+        if (!updateError) {
+          logger.info("Journey paused on contact reply", {
+            ...logCtx,
+            data: {
+              contactJourneyId: cj.id,
+              journeyId: cj.journey_id,
+            },
+          });
+        }
+      }
+    } catch (err) {
+      // Best-effort: don't break message flow if pause fails
+      logger.warn("Failed to pause journeys on reply", {
+        ...logCtx,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  })();
+}
 
 /**
  * Ativa typing indicator de forma unificada para todos os providers.
