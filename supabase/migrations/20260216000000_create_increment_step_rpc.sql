@@ -10,7 +10,7 @@
 --           mutable search_path advisor warning.
 --
 -- Called by: supabase/functions/process-scheduled-actions/index.ts
---   supabase.rpc("increment_step", { journey_id: action.contact_journey_id })
+--   supabase.rpc("increment_step", { p_journey_id: action.contact_journey_id })
 -- =============================================================================
 
 -- Drop the function if it already exists so this migration is idempotent.
@@ -22,7 +22,7 @@ DROP FUNCTION IF EXISTS public.increment_step(UUID);
 -- FUNCTION: increment_step
 -- =============================================================================
 -- Parameters:
---   journey_id  UUID  -- contact_journeys.id (the enrollment record, NOT agent_journeys.id)
+--   p_journey_id  UUID  -- contact_journeys.id (the enrollment record, NOT agent_journeys.id)
 --
 -- Returns:
 --   INTEGER  -- the NEW current_step value after incrementing
@@ -34,7 +34,7 @@ DROP FUNCTION IF EXISTS public.increment_step(UUID);
 --      for this contact_journey_id, sets status = 'completed' and
 --      completed_at = NOW().
 -- =============================================================================
-CREATE OR REPLACE FUNCTION public.increment_step(journey_id UUID)
+CREATE OR REPLACE FUNCTION public.increment_step(p_journey_id UUID)
 RETURNS INTEGER
 LANGUAGE plpgsql
 -- SECURITY DEFINER: runs with the privileges of the function owner (postgres)
@@ -60,13 +60,13 @@ BEGIN
   SET
     current_step = current_step + 1,
     updated_at   = NOW()
-  WHERE id = journey_id
+  WHERE id = p_journey_id
   RETURNING current_step INTO v_new_step;
 
   -- Guard: if no row was found, raise a clear error rather than returning NULL.
   IF v_new_step IS NULL THEN
     RAISE EXCEPTION
-      'increment_step: contact_journey not found for id = %', journey_id
+      'increment_step: contact_journey not found for id = %', p_journey_id
       USING ERRCODE = 'no_data_found';
   END IF;
 
@@ -79,7 +79,7 @@ BEGIN
   SELECT COUNT(*)::INTEGER
   INTO v_total_steps
   FROM public.scheduled_actions
-  WHERE contact_journey_id = journey_id;
+  WHERE contact_journey_id = p_journey_id;
 
   -- ------------------------------------------------------------------
   -- STEP 3: Auto-complete the journey when all steps are done.
@@ -94,7 +94,7 @@ BEGIN
       status       = 'completed',
       completed_at = NOW(),
       updated_at   = NOW()
-    WHERE id = journey_id
+    WHERE id = p_journey_id
       -- Only transition from non-terminal states to avoid overwriting a
       -- manual cancellation that happened concurrently.
       AND status NOT IN ('completed', 'cancelled');
@@ -121,7 +121,7 @@ GRANT EXECUTE ON FUNCTION public.increment_step(UUID) TO service_role;
 COMMENT ON FUNCTION public.increment_step(UUID) IS
   'Atomically increments current_step on contact_journeys and auto-completes '
   'the journey when all scheduled_actions have been processed. '
-  'Parameter journey_id is contact_journeys.id. '
+  'Parameter p_journey_id is contact_journeys.id. '
   'Returns the new INTEGER current_step value. '
   'Called by the process-scheduled-actions Edge Function after each '
   'successful orchestrator invocation.';
