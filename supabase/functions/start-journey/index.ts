@@ -371,14 +371,12 @@ serve(async (req) => {
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
     logger.error("Failed to start journey", { error: errorMessage });
 
     return new Response(
       JSON.stringify({
         success: false,
         error: errorMessage,
-        stack: errorStack,
       }),
       {
         status: 500,

@@ -7,6 +7,7 @@ import type {
   JourneyVariableContext,
   ScheduleMode,
 } from "@/types";
+import { logger } from "./logger.ts";
 
 // Tipos locais para metadata (evita dependências circulares)
 type ContactMetadata = Record<string, unknown>;
@@ -181,27 +182,58 @@ export function calculateScheduledTime(
 ): string {
   const base = baseDate || new Date();
 
-  // Adiciona dias
-  const targetDate = new Date(base);
-  targetDate.setDate(targetDate.getDate() + day);
+  // Resolve the target calendar date in the desired timezone.
+  // We use Intl to find what date it is "now" (baseDate) in the target timezone,
+  // then add `day` days to that calendar date.
+  const baseDateFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const baseParts = baseDateFormatter.formatToParts(base);
+  const basePartsObj: Record<string, string> = {};
+  baseParts.forEach((p) => {
+    if (p.type !== "literal") basePartsObj[p.type] = p.value;
+  });
+
+  const baseCalendarDate = new Date(
+    `${basePartsObj.year}-${basePartsObj.month}-${basePartsObj.day}T00:00:00Z`,
+  );
+  baseCalendarDate.setUTCDate(baseCalendarDate.getUTCDate() + day);
+
+  const targetYear = baseCalendarDate.getUTCFullYear();
+  const targetMonth = String(baseCalendarDate.getUTCMonth() + 1).padStart(
+    2,
+    "0",
+  );
+  const targetDay = String(baseCalendarDate.getUTCDate()).padStart(2, "0");
 
   // Parse time (HH:MM:SS)
   const [hours, minutes, seconds = 0] = time.split(":").map(Number);
 
-  // Construir data/hora local no timezone especificado
-  // Formato: YYYY-MM-DDTHH:mm:ss
-  const localDateStr = `${targetDate.getFullYear()}-${
-    String(targetDate.getMonth() + 1).padStart(2, "0")
-  }-${String(targetDate.getDate()).padStart(2, "0")}T${
+  // Strategy: We want to find the UTC instant that corresponds to
+  // "targetYear-targetMonth-targetDay hours:minutes:seconds" in the given timezone.
+  //
+  // We use a binary-search-like approach via Intl.DateTimeFormat:
+  // 1. Start with a UTC guess assuming the local time IS UTC.
+  // 2. Format that guess in the target timezone to see what local time it maps to.
+  // 3. Compute the difference and adjust.
+  //
+  // This correctly handles DST transitions and all IANA timezones.
+
+  const targetLocalStr = `${targetYear}-${targetMonth}-${targetDay}T${
     String(hours).padStart(2, "0")
-  }:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }:${String(minutes).padStart(2, "0")}:${
+    String(seconds).padStart(2, "0")
+  }Z`;
 
-  // Converter para UTC usando Intl API
   try {
-    const localDate = new Date(localDateStr);
+    // First guess: treat desired local time as UTC
+    const guessUTC = new Date(targetLocalStr);
 
-    // Criar formatter para o timezone
-    const formatter = new Intl.DateTimeFormat("en-US", {
+    // Format the guess in the target timezone to see what local time we get
+    const formatter = new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
       year: "numeric",
       month: "2-digit",
@@ -212,28 +244,29 @@ export function calculateScheduledTime(
       hour12: false,
     });
 
-    // Obter offset do timezone
-    const parts = formatter.formatToParts(localDate);
-    const dateObj: Record<string, string> = {};
-    parts.forEach((part) => {
-      if (part.type !== "literal") {
-        dateObj[part.type] = part.value;
-      }
+    const parts = formatter.formatToParts(guessUTC);
+    const pObj: Record<string, string> = {};
+    parts.forEach((p) => {
+      if (p.type !== "literal") pObj[p.type] = p.value;
     });
 
-    // Construir Date UTC
-    const utcDate = new Date(
-      `${dateObj.year}-${dateObj.month}-${dateObj.day}T${dateObj.hour}:${dateObj.minute}:${dateObj.second}Z`,
-    );
+    // What local time did our UTC guess produce in the target timezone?
+    const actualLocalStr =
+      `${pObj.year}-${pObj.month}-${pObj.day}T${pObj.hour}:${pObj.minute}:${pObj.second}Z`;
+    const actualLocal = new Date(actualLocalStr);
 
-    return utcDate.toISOString();
+    // The offset is: actualLocal - guessUTC (in ms)
+    // To get the correct UTC, we subtract this offset from the guess.
+    const offsetMs = actualLocal.getTime() - guessUTC.getTime();
+    const correctedUTC = new Date(guessUTC.getTime() - offsetMs);
+
+    return correctedUTC.toISOString();
   } catch (error) {
-    // Fallback: assume UTC se timezone inválido
-    console.error(`Invalid timezone ${timezone}, falling back to UTC`, error);
-    const fallbackDate = new Date(base);
-    fallbackDate.setDate(fallbackDate.getDate() + day);
-    fallbackDate.setHours(hours, minutes, seconds, 0);
-    return fallbackDate.toISOString();
+    // Fallback: assume UTC if timezone is invalid
+    logger.warn(`Invalid timezone ${timezone}, falling back to UTC`, {
+      error: String(error),
+    });
+    return new Date(targetLocalStr).toISOString();
   }
 }
 

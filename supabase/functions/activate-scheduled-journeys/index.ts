@@ -8,20 +8,8 @@
 import { serve } from "std/http/server.ts";
 import { logger } from "../_shared/logger.ts";
 import { supabase } from "../_shared/supabase.ts";
-import { calculateScheduledTime } from "../_shared/journey-helper.ts";
-
-interface JourneyStep {
-  id: string;
-  step: number;
-  day: number;
-  time: string;
-  timezone: string;
-  integration_id?: string;
-  // Campos para orchestrator (tudo passa pelo LLM)
-  objective: string;
-  context?: Record<string, unknown>;
-  constraints?: string[];
-}
+import { calculateAllStepsSchedule } from "../_shared/journey-helper.ts";
+import type { AgentJourneyStep } from "../_shared/types/index.ts";
 
 serve(async (req) => {
   const startTime = performance.now();
@@ -98,7 +86,7 @@ serve(async (req) => {
           .eq("journey_id", contactJourney.journey_id)
           .order("step", { ascending: true });
 
-        const typedSteps = steps as JourneyStep[] | null;
+        const typedSteps = steps as AgentJourneyStep[] | null;
 
         if (stepsError || !typedSteps || typedSteps.length === 0) {
           throw new Error(
@@ -116,35 +104,47 @@ serve(async (req) => {
           .eq("status", "open")
           .single();
 
-        // 2.3. Criar scheduled_actions baseados no scheduled_start_date
-        const baseDate = new Date(contactJourney.scheduled_start_date);
-        const scheduledActions = typedSteps.map((step: JourneyStep) => {
-          const scheduledFor = calculateScheduledTime(
-            step.day,
-            step.time,
-            step.timezone,
-            baseDate,
-          );
+        // 2.3. Resolver integration_id default do agente (fallback)
+        let defaultIntegrationId: string | null = null;
+        const { data: agentInt } = await supabase
+          .from("agent_integrations")
+          .select("integration_id")
+          .eq("agent_id", contactJourney.agent_id)
+          .limit(1)
+          .single();
+        defaultIntegrationId = agentInt?.integration_id || null;
 
-          return {
-            contact_id: contactJourney.contact_id,
-            agent_id: contactJourney.agent_id,
-            journey_id: contactJourney.journey_id,
-            step_id: step.id,
-            integration_id: step.integration_id || "",
-            deal_id: deal?.id || null,
-            contact_journey_id: contactJourney.id,
-            type: "journey" as const,
-            // Campos para orchestrator (tudo passa pelo LLM)
-            objective: step.objective,
-            context: step.context || {},
-            constraints: step.constraints || null,
-            trigger_source: "journey",
-            status: "pending" as const,
-            scheduled_for: scheduledFor,
-            retry_count: 0,
-          };
-        });
+        // 2.4. Criar scheduled_actions usando calculateAllStepsSchedule
+        // Suporta todos os schedule_modes: absolute, immediate, relative_previous, relative_start
+        const baseDate = new Date(contactJourney.scheduled_start_date);
+        const scheduleResults = calculateAllStepsSchedule(
+          typedSteps,
+          baseDate,
+        );
+
+        const scheduledActions = typedSteps.map(
+          (step: AgentJourneyStep, index: number) => {
+            const scheduleResult = scheduleResults[index];
+
+            return {
+              contact_id: contactJourney.contact_id,
+              agent_id: contactJourney.agent_id,
+              journey_id: contactJourney.journey_id,
+              step_id: step.id,
+              integration_id: step.integration_id || defaultIntegrationId,
+              deal_id: deal?.id || null,
+              contact_journey_id: contactJourney.id,
+              type: "journey" as const,
+              objective: step.objective,
+              context: step.context || {},
+              constraints: step.constraints || null,
+              trigger_source: "journey",
+              status: "pending" as const,
+              scheduled_for: scheduleResult.scheduledFor,
+              retry_count: 0,
+            };
+          },
+        );
 
         const { error: actionsError } = await supabase
           .from("scheduled_actions")
@@ -152,11 +152,12 @@ serve(async (req) => {
 
         if (actionsError) throw actionsError;
 
-        // 2.4. Atualizar contact_journey para "active"
+        // 2.5. Atualizar contact_journey para "active" com started_at correto
         const { error: updateError } = await supabase
           .from("contact_journeys")
           .update({
             status: "active",
+            started_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           })
           .eq("id", contactJourney.id);
@@ -226,7 +227,6 @@ serve(async (req) => {
   } catch (error) {
     const elapsed = Math.round(performance.now() - startTime);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
 
     logger.error("Scheduled journeys activation failed", {
       error: errorMessage,
@@ -237,7 +237,6 @@ serve(async (req) => {
       JSON.stringify({
         success: false,
         error: errorMessage,
-        stack: errorStack,
         elapsed_ms: elapsed,
       }),
       {

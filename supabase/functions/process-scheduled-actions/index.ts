@@ -34,7 +34,29 @@ serve(async (req) => {
 
     logger.info("Starting scheduled actions processor");
 
-    // 1. Buscar actions prontas para executar
+    // 1. Atomically claim actions (pending → processing) to prevent duplicates.
+    // This also filters out actions whose contact_journey is not active.
+    const { data: claimedIds, error: claimError } = await supabase
+      .rpc("claim_scheduled_actions", { max_actions: MAX_ACTIONS_PER_RUN });
+
+    if (claimError) throw claimError;
+
+    if (!claimedIds || claimedIds.length === 0) {
+      logger.info("No scheduled actions to process");
+      return new Response(
+        JSON.stringify({
+          success: true,
+          processed: 0,
+          message: "No actions pending",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // 2. Fetch full action data for claimed IDs
     const { data: actions, error: fetchError } = await supabase
       .from("scheduled_actions")
       .select(`
@@ -56,20 +78,17 @@ serve(async (req) => {
         retry_count,
         contacts(id, name, phone, email, business_id)
       `)
-      .eq("status", "pending")
-      .lte("scheduled_for", new Date().toISOString())
-      .order("scheduled_for", { ascending: true })
-      .limit(MAX_ACTIONS_PER_RUN);
+      .in("id", claimedIds);
 
     if (fetchError) throw fetchError;
 
     if (!actions || actions.length === 0) {
-      logger.info("No scheduled actions to process");
+      logger.warn("Claimed actions but fetch returned empty");
       return new Response(
         JSON.stringify({
           success: true,
           processed: 0,
-          message: "No actions pending",
+          message: "No actions after fetch",
         }),
         {
           status: 200,
@@ -78,7 +97,7 @@ serve(async (req) => {
       );
     }
 
-    logger.info(`Found ${actions.length} actions to process`);
+    logger.info(`Claimed ${actions.length} actions to process`);
 
     // 2. Processar cada action
     const results = {
@@ -221,7 +240,7 @@ serve(async (req) => {
         if (action.contact_journey_id) {
           const { data: newStep, error: stepError } = await supabase
             .rpc("increment_step", {
-              p_journey_id: action.contact_journey_id,
+              journey_id: action.contact_journey_id,
             });
 
           if (stepError) {
@@ -264,7 +283,7 @@ serve(async (req) => {
         const currentRetry = action.retry_count;
 
         if (currentRetry < MAX_RETRIES) {
-          // Agendar retry
+          // Revert to pending with new scheduled_for for retry
           const retryDelay = RETRY_DELAYS_MS[currentRetry] ||
             RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
           const nextRetryTime = new Date(Date.now() + retryDelay).toISOString();
@@ -272,6 +291,7 @@ serve(async (req) => {
           await supabase
             .from("scheduled_actions")
             .update({
+              status: "pending",
               retry_count: currentRetry + 1,
               scheduled_for: nextRetryTime,
               error_message: errorMessage,
@@ -336,7 +356,6 @@ serve(async (req) => {
   } catch (error) {
     const elapsed = Math.round(performance.now() - startTime);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
     logger.error("Scheduled actions processor failed", {
       error: errorMessage,
       data: {
@@ -348,7 +367,6 @@ serve(async (req) => {
       JSON.stringify({
         success: false,
         error: errorMessage,
-        stack: errorStack,
         elapsed_ms: elapsed,
       }),
       {
