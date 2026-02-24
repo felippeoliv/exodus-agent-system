@@ -308,7 +308,8 @@ serve(async (req) => {
             .from("scheduled_actions")
             .update({
               status: "failed",
-              error_message: `Corrupted checkpoint (unrecoverable): ${errorMessage}`,
+              error_message:
+                `Corrupted checkpoint (unrecoverable): ${errorMessage}`,
               updated_at: new Date().toISOString(),
             })
             .eq("id", action.id);
