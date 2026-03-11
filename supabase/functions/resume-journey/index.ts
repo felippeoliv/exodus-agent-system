@@ -3,8 +3,8 @@
 // =============================================================================
 
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
 import { handleCORS } from "../_shared/utils/cors.ts";
 import { validateRequired } from "../_shared/utils/validation.ts";
 import {
@@ -16,7 +16,7 @@ import {
   ErrorCode,
   isAppError,
 } from "../_shared/utils/error-handler.ts";
-import { calculateAllStepsSchedule } from "../_shared/journey-helper.ts";
+import { calculateAllStepsSchedule } from "../_shared/services/journey.service.ts";
 import type { AgentJourneyStep, ScheduleMode } from "../_shared/types/index.ts";
 
 interface ResumeJourneyRequest {

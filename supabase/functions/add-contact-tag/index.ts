@@ -3,12 +3,12 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
+import { logger } from "../_shared/core/logger.ts";
 import {
   addContactTag,
   getContactTags,
   getOrCreateTag,
-} from "../_shared/tags-helper.ts";
+} from "../_shared/services/tags.service.ts";
 
 interface AddContactTagRequest {
   contact_id: string;

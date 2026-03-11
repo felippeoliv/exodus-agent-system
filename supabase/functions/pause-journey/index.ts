@@ -3,8 +3,8 @@
 // =============================================================================
 
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
 import { handleCORS } from "../_shared/utils/cors.ts";
 import {
   createErrorResponse,

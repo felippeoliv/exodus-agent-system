@@ -4,7 +4,7 @@
 // Deploy: 2025-11-07
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
+import { logger } from "../_shared/core/logger.ts";
 
 interface HttpRequestPayload {
   url: string;

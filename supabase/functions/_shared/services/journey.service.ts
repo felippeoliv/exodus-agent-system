@@ -1,5 +1,5 @@
 // =============================================================================
-// JOURNEY HELPER - Utilitários para sistema de journeys
+// JOURNEY SERVICE - Utilitários para sistema de journeys
 // =============================================================================
 
 import type {
@@ -7,7 +7,7 @@ import type {
   JourneyVariableContext,
   ScheduleMode,
 } from "@/types";
-import { logger } from "./logger.ts";
+import { logger } from "../core/logger.ts";
 
 // Tipos locais para metadata (evita dependências circulares)
 type ContactMetadata = Record<string, unknown>;
@@ -17,15 +17,6 @@ type SessionMetadata = Record<string, unknown>;
 /**
  * Resolve variáveis dinâmicas em um template string
  * Sintaxe: {{path.to.value}}
- *
- * Exemplos:
- * - "{{contact.name}}" → "João Silva"
- * - "{{deal.custom_fields.budget}}" → "50000"
- * - "{{env.TWILIO_TOKEN}}" → "abc123xyz"
- *
- * @param template String com variáveis {{...}}
- * @param context Objeto com dados disponíveis (contact, agent, deal, etc)
- * @returns String com variáveis substituídas
  */
 export function resolveVariables(
   template: string,
@@ -42,18 +33,12 @@ export function resolveVariables(
         return undefined;
       }, context as JourneyVariableContext | unknown);
 
-    // Se valor não encontrado, mantém a variável original
     return value !== undefined && value !== null ? String(value) : match;
   });
 }
 
 /**
  * Resolve variáveis em um objeto JSON profundamente
- * Usado para processar action_config antes de chamar tools
- *
- * @param obj Objeto com possíveis variáveis {{...}}
- * @param context Contexto de variáveis
- * @returns Objeto com variáveis resolvidas
  */
 export function resolveObjectVariables(
   obj: Record<string, unknown>,
@@ -89,9 +74,6 @@ export function resolveObjectVariables(
 
 /**
  * Constrói contexto de variáveis a partir de entidades do banco
- *
- * @param params Entidades do banco (contact, agent, etc)
- * @returns Contexto formatado para resolveVariables()
  */
 export function buildVariableContext(params: {
   contact: {
@@ -167,12 +149,6 @@ export function buildVariableContext(params: {
 
 /**
  * Calcula timestamp UTC para agendamento de ação
- *
- * @param day Dias após início da journey (0 = hoje)
- * @param time Horário desejado (ex: "08:00:00")
- * @param timezone IANA timezone (ex: "America/Sao_Paulo")
- * @param baseDate Data/hora de referência (default: now)
- * @returns ISO string UTC
  */
 export function calculateScheduledTime(
   day: number,
@@ -182,9 +158,6 @@ export function calculateScheduledTime(
 ): string {
   const base = baseDate || new Date();
 
-  // Resolve the target calendar date in the desired timezone.
-  // We use Intl to find what date it is "now" (baseDate) in the target timezone,
-  // then add `day` days to that calendar date.
   const baseDateFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",
@@ -209,28 +182,15 @@ export function calculateScheduledTime(
   );
   const targetDay = String(baseCalendarDate.getUTCDate()).padStart(2, "0");
 
-  // Parse time (HH:MM:SS)
   const [hours, minutes, seconds = 0] = time.split(":").map(Number);
-
-  // Strategy: We want to find the UTC instant that corresponds to
-  // "targetYear-targetMonth-targetDay hours:minutes:seconds" in the given timezone.
-  //
-  // We use a binary-search-like approach via Intl.DateTimeFormat:
-  // 1. Start with a UTC guess assuming the local time IS UTC.
-  // 2. Format that guess in the target timezone to see what local time it maps to.
-  // 3. Compute the difference and adjust.
-  //
-  // This correctly handles DST transitions and all IANA timezones.
 
   const targetLocalStr = `${targetYear}-${targetMonth}-${targetDay}T${
     String(hours).padStart(2, "0")
   }:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}Z`;
 
   try {
-    // First guess: treat desired local time as UTC
     const guessUTC = new Date(targetLocalStr);
 
-    // Format the guess in the target timezone to see what local time we get
     const formatter = new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
       year: "numeric",
@@ -248,19 +208,15 @@ export function calculateScheduledTime(
       if (p.type !== "literal") pObj[p.type] = p.value;
     });
 
-    // What local time did our UTC guess produce in the target timezone?
     const actualLocalStr =
       `${pObj.year}-${pObj.month}-${pObj.day}T${pObj.hour}:${pObj.minute}:${pObj.second}Z`;
     const actualLocal = new Date(actualLocalStr);
 
-    // The offset is: actualLocal - guessUTC (in ms)
-    // To get the correct UTC, we subtract this offset from the guess.
     const offsetMs = actualLocal.getTime() - guessUTC.getTime();
     const correctedUTC = new Date(guessUTC.getTime() - offsetMs);
 
     return correctedUTC.toISOString();
   } catch (error) {
-    // Fallback: assume UTC if timezone is invalid
     logger.warn(`Invalid timezone ${timezone}, falling back to UTC`, {
       error: String(error),
     });
@@ -270,11 +226,6 @@ export function calculateScheduledTime(
 
 /**
  * Valida se action_config tem todas as variáveis necessárias
- * Retorna array de variáveis faltantes
- *
- * @param config Objeto action_config
- * @param context Contexto de variáveis disponíveis
- * @returns Array de variáveis não resolvidas (ex: ["deal.value", "contact.email"])
  */
 export function validateVariables(
   config: Record<string, unknown>,
@@ -313,48 +264,27 @@ export function validateVariables(
 
 /**
  * Extrai todas as variáveis usadas em um template
- *
- * @param template String com variáveis {{...}}
- * @returns Array de paths de variáveis (ex: ["contact.name", "deal.value"])
  */
 export function extractVariables(template: string): string[] {
   const matches = template.matchAll(/\{\{([^}]+)\}\}/g);
   return Array.from(matches).map((match) => match[1].trim());
 }
 
-/**
- * Parâmetros para calcular o scheduled_for de um step
- */
+/** Parâmetros para calcular o scheduled_for de um step */
 export interface CalculateStepScheduleParams {
   step: AgentJourneyStep;
   journeyStartDate: Date;
   previousStepScheduledFor?: Date;
 }
 
-/**
- * Resultado do cálculo de agendamento
- */
+/** Resultado do cálculo de agendamento */
 export interface StepScheduleResult {
-  scheduledFor: string; // ISO string UTC
-  isImmediate: boolean; // Se true, pode ser executado inline
+  scheduledFor: string;
+  isImmediate: boolean;
 }
 
 /**
  * Calcula o timestamp de agendamento para um step baseado em seu schedule_mode
- *
- * @param params Parâmetros incluindo step, data de início e step anterior
- * @returns Objeto com scheduledFor (ISO string) e flag isImmediate
- * @throws Error se step relativo não tiver referência anterior
- *
- * @example
- * // Step absoluto (dia 2 às 08:00)
- * calculateStepScheduledTime({ step: { schedule_mode: 'absolute', day: 2, time: '08:00:00' }, journeyStartDate })
- *
- * // Step imediato
- * calculateStepScheduledTime({ step: { schedule_mode: 'immediate' }, journeyStartDate })
- *
- * // Step 30min após anterior
- * calculateStepScheduledTime({ step: { schedule_mode: 'relative_previous', delay_minutes: 30 }, journeyStartDate, previousStepScheduledFor })
  */
 export function calculateStepScheduledTime(
   params: CalculateStepScheduleParams,
@@ -364,7 +294,6 @@ export function calculateStepScheduledTime(
 
   switch (mode) {
     case "immediate": {
-      // Executa imediatamente (agora)
       return {
         scheduledFor: new Date().toISOString(),
         isImmediate: true,
@@ -372,7 +301,6 @@ export function calculateStepScheduledTime(
     }
 
     case "relative_previous": {
-      // Delay relativo ao step anterior
       if (!previousStepScheduledFor) {
         throw new Error(
           `Step ${step.step} has schedule_mode='relative_previous' but no previous step scheduled_for provided`,
@@ -389,7 +317,6 @@ export function calculateStepScheduledTime(
     }
 
     case "relative_start": {
-      // Delay relativo ao início da journey
       const delayMs = (step.delay_minutes || 0) * 60 * 1000;
       const scheduledFor = new Date(journeyStartDate.getTime() + delayMs);
       return {
@@ -400,7 +327,6 @@ export function calculateStepScheduledTime(
 
     case "absolute":
     default: {
-      // Agendamento absoluto (comportamento legado)
       if (step.day === null || step.day === undefined || !step.time) {
         throw new Error(
           `Step ${step.step} has schedule_mode='absolute' but missing day or time`,
@@ -422,11 +348,6 @@ export function calculateStepScheduledTime(
 
 /**
  * Calcula scheduled_for para todos os steps de uma journey
- * Retorna array na mesma ordem dos steps
- *
- * @param steps Lista de steps ordenados por step number
- * @param journeyStartDate Data de início da journey
- * @returns Array de StepScheduleResult na mesma ordem
  */
 export function calculateAllStepsSchedule(
   steps: AgentJourneyStep[],

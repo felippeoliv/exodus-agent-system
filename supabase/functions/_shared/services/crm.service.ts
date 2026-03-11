@@ -1,8 +1,8 @@
 // =============================================================================
-// CRM HELPER - Funções para gerenciar deals com agent_pipelines
+// CRM SERVICE - Funções para gerenciar deals com agent_pipelines
 // =============================================================================
 
-import { supabase } from "./supabase.ts";
+import { supabase } from "../core/supabase.ts";
 import type { Deal } from "@/types";
 
 interface PipelineStage {
@@ -83,7 +83,6 @@ export async function getOrCreateDeal(
 
   if (existingDeal) {
     // Deal já existe, apenas atualiza last_activity_at
-    // (trigger automático do banco já faz isso, mas mantemos redundância)
     await supabase
       .from("deals")
       .update({ last_activity_at: new Date().toISOString() })
@@ -97,7 +96,6 @@ export async function getOrCreateDeal(
 
   if (!defaultPipeline) {
     // Agent não tem pipeline ativo ou default
-    // Isso é ESPERADO para agents de suporte, FAQ, etc
     return null;
   }
 
@@ -132,7 +130,6 @@ export async function getOrCreateDeal(
 
 /**
  * Move deal para outro stage (dentro do mesmo pipeline)
- * Usado pelos tools do agent
  */
 export async function moveDealToStage(dealId: string, stageId: string) {
   const { data, error } = await supabase
@@ -152,14 +149,12 @@ export async function moveDealToStage(dealId: string, stageId: string) {
 
 /**
  * Move deal para outro pipeline
- * Usado quando agent tem múltiplos pipelines (cross-sell)
  */
 export async function moveDealToPipeline(
   dealId: string,
   pipelineId: string,
   stageId?: string,
 ) {
-  // Se não passou stage_id, usa o primeiro stage do novo pipeline
   let targetStageId = stageId;
 
   if (!targetStageId) {

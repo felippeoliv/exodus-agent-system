@@ -1,10 +1,10 @@
 // =============================================================================
-// CONTACT HELPER - Operacoes com contatos
+// CONTACT SERVICE - Operacoes com contatos
 // =============================================================================
 
 import type { Contact } from "../types/index.ts";
-import { supabase } from "../supabase.ts";
-import { logger } from "../logger.ts";
+import { supabase } from "../core/supabase.ts";
+import { logger } from "../core/logger.ts";
 import { normalizePhone } from "../utils/phone.ts";
 
 /** Interface para updates de contato */
@@ -19,12 +19,6 @@ interface ContactUpdates {
  * Busca ou cria contato
  * Atualiza nome/email se mudou
  * SEMPRE normaliza telefone para formato E.164 (+XXXXXXXXXXX)
- *
- * @param businessId UUID do business
- * @param phone Telefone (qualquer formato, sera normalizado)
- * @param name Nome do contato
- * @param email Email (opcional)
- * @returns Contact
  */
 export async function getOrCreateContact(
   businessId: string,
@@ -32,10 +26,8 @@ export async function getOrCreateContact(
   name: string,
   email?: string,
 ): Promise<Contact> {
-  // SEMPRE normaliza telefone para evitar duplicatas
   const normalizedPhone = normalizePhone(phone);
 
-  // Busca existente
   const { data: existingContact } = await supabase
     .from("contacts")
     .select("*")
@@ -44,7 +36,6 @@ export async function getOrCreateContact(
     .single();
 
   if (existingContact) {
-    // Verifica se precisa atualizar
     const updates: ContactUpdates = { updated_at: new Date().toISOString() };
 
     if (existingContact.name !== name) {
@@ -55,7 +46,6 @@ export async function getOrCreateContact(
       updates.email = email;
     }
 
-    // Atualiza se houve mudancas
     if (Object.keys(updates).length > 1) {
       await supabase
         .from("contacts")
@@ -75,7 +65,6 @@ export async function getOrCreateContact(
     return existingContact;
   }
 
-  // Cria novo contato
   const { data: newContact, error } = await supabase
     .from("contacts")
     .insert({
@@ -113,14 +102,6 @@ export async function getOrCreateContact(
  * Busca ou cria contato usando identificador de canal.
  * Para WhatsApp, delega para getOrCreateContact (backward compat).
  * Para outros canais, usa contact_identifiers para lookup.
- *
- * @param businessId UUID do business
- * @param channel Canal de origem (whatsapp, instagram, webchat, email)
- * @param channelId Identificador no canal (phone, instagram_id, email, etc.)
- * @param name Nome do contato
- * @param email Email (opcional)
- * @param integrationId UUID da integration (opcional)
- * @returns Contact
  */
 export async function getOrCreateContactByChannel(
   businessId: string,
@@ -130,12 +111,10 @@ export async function getOrCreateContactByChannel(
   email?: string,
   integrationId?: string,
 ): Promise<Contact> {
-  // WhatsApp: delega para a função original (backward compat)
   if (channel === "whatsapp") {
     return getOrCreateContact(businessId, channelId, name, email);
   }
 
-  // Outros canais: busca via contact_identifiers
   const { data: existingIdentifier } = await supabase
     .from("contact_identifiers")
     .select("contact_id, contacts(*)")
@@ -147,7 +126,6 @@ export async function getOrCreateContactByChannel(
   if (existingIdentifier?.contacts) {
     const contact = existingIdentifier.contacts as unknown as Contact;
 
-    // Atualiza nome/email se mudou
     const updates: ContactUpdates = { updated_at: new Date().toISOString() };
     if (contact.name !== name) updates.name = name;
     if (email && contact.email !== email) updates.email = email;
@@ -172,7 +150,6 @@ export async function getOrCreateContactByChannel(
     return contact;
   }
 
-  // Cria novo contato (sem telefone obrigatório)
   const { data: newContact, error } = await supabase
     .from("contacts")
     .insert({
@@ -192,7 +169,6 @@ export async function getOrCreateContactByChannel(
     throw error;
   }
 
-  // Cria identifier para o canal
   const { error: identifierError } = await supabase
     .from("contact_identifiers")
     .insert({

@@ -13,9 +13,9 @@
 // - Invoca o orchestrator com system_invoke
 
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
-import { getOrCreateDeal } from "../_shared/crm-helper.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
+import { getOrCreateDeal } from "../_shared/services/crm.service.ts";
 import {
   AppError,
   createErrorResponse,

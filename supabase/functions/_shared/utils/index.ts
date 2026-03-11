@@ -77,6 +77,23 @@ export {
   createSuccessResponse,
 } from "./response.ts";
 
+// Retry
+export { withRetry } from "./retry.ts";
+export type { RetryOptions } from "./retry.ts";
+
+// Constants
+export {
+  DEFAULT_MAX_RETRIES,
+  DEFAULT_MEMORY_WINDOW,
+  DEFAULT_MESSAGE_DELAY_SECONDS,
+  DEFAULT_RETRY_DELAY_MS,
+  DEFAULT_SESSION_TIMEOUT_MINUTES,
+  MAX_INLINE_SIZE_BYTES,
+  MAX_MESSAGES_PER_TURN,
+  MAX_POLL_WAIT_MS,
+  SESSION_LOCK_EXPIRY_SECONDS,
+} from "./constants.ts";
+
 // Types
 export type { ErrorResponse, SuccessResponse } from "./response.ts";
 export type { ZodError, ZodSchema } from "./validation.ts";

@@ -13,9 +13,9 @@
 // =============================================================================
 
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
-import { getOrCreateDeal } from "../_shared/crm-helper.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
+import { getOrCreateDeal } from "../_shared/services/crm.service.ts";
 import {
   createErrorResponse,
   createSuccessResponse,
@@ -23,13 +23,13 @@ import {
   handleCORS,
 } from "../_shared/utils/index.ts";
 import type { Agent, MessageContext, Session } from "../_shared/types/index.ts";
-import { getOrCreateContactByChannel } from "../_shared/helpers/contact-helper.ts";
+import { getOrCreateContactByChannel } from "../_shared/services/contact.service.ts";
 import {
   detectAgent,
   getOrCreateSession,
-} from "../_shared/helpers/session-helper.ts";
-import { getIntegrationByHash } from "../_shared/helpers/integration-helper.ts";
-import { activateTypingIndicator } from "../_shared/platforms/index.ts";
+} from "../_shared/services/session.service.ts";
+import { getIntegrationByHash } from "../_shared/services/integration.service.ts";
+import { activateTypingIndicator } from "../_shared/providers/utils/typing.ts";
 
 // Providers - nova arquitetura de adapters
 import {

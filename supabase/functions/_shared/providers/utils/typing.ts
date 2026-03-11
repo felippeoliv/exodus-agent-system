@@ -1,12 +1,12 @@
 // =============================================================================
-// UAZAPI PLATFORM - Operacoes especificas da plataforma UAZApi
+// TYPING INDICATOR - Ativa typing indicator via UAZApi (com debounce Redis)
 // =============================================================================
 
 import { Redis } from "@upstash/redis";
-import { logger } from "../logger.ts";
-import { stripPhonePrefix } from "../utils/phone.ts";
+import { logger } from "../../core/logger.ts";
+import { stripPhonePrefix } from "../../utils/phone.ts";
 
-/** Credenciais mínimas para UAZApi typing */
+/** Credenciais minimas para UAZApi typing */
 interface TypingCredentials {
   url: string;
   token?: string;

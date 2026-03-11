@@ -6,9 +6,9 @@
 // Ativa a journey criando os scheduled_actions
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
-import { calculateAllStepsSchedule } from "../_shared/journey-helper.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
+import { calculateAllStepsSchedule } from "../_shared/services/journey.service.ts";
 import type { AgentJourneyStep } from "../_shared/types/index.ts";
 
 serve(async (req) => {

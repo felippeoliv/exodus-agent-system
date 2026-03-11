@@ -6,8 +6,8 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { saveMemory } from "../_shared/memory-helper.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { saveMemory } from "../_shared/services/memory.service.ts";
 import type {
   ContactMemoryInput,
   ContactMemoryScope,

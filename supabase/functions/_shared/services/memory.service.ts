@@ -1,9 +1,9 @@
 // =============================================================================
-// MEMORY HELPER - Functions to manage contact_memory (long-term memory)
+// MEMORY SERVICE - Functions to manage contact_memory (long-term memory)
 // Follows LangGraph Store pattern with namespace support via scope field
 // =============================================================================
 
-import { supabase } from "./supabase.ts";
+import { supabase } from "../core/supabase.ts";
 import type {
   ContactMemory,
   ContactMemoryInput,
@@ -13,24 +13,15 @@ import type {
 /**
  * Load all memories for a contact
  * Returns both business-scoped (shared) and agent-scoped memories
- *
- * @param contactId - Contact UUID
- * @param businessId - Business UUID
- * @param agentId - Optional agent UUID for agent-scoped memories
- * @param options - Query options
  */
 export async function loadContactMemory(
   contactId: string,
   businessId: string,
   agentId?: string,
   options?: {
-    /** Only load memories with these scopes */
     scopes?: ContactMemoryScope[];
-    /** Maximum number of memories to return (default: 50) */
     limit?: number;
-    /** Exclude expired memories (default: true) */
     excludeExpired?: boolean;
-    /** Only load memories with these keys */
     keys?: string[];
   },
 ): Promise<ContactMemory[]> {
@@ -47,23 +38,18 @@ export async function loadContactMemory(
     .order("updated_at", { ascending: false })
     .limit(limit);
 
-  // Filter by agent_id for agent-scoped memories
   if (agentId && scopes.includes("agent")) {
-    // Get both business-scoped (agent_id is null) and this agent's memories
     query = query.or(`agent_id.is.null,agent_id.eq.${agentId}`);
   } else if (!scopes.includes("agent")) {
-    // Only business-scoped
     query = query.is("agent_id", null);
   }
 
-  // Exclude expired memories
   if (excludeExpired) {
     query = query.or(
       `expires_at.is.null,expires_at.gt.${new Date().toISOString()}`,
     );
   }
 
-  // Filter by specific keys
   if (options?.keys && options.keys.length > 0) {
     query = query.in("key", options.keys);
   }
@@ -100,7 +86,6 @@ export async function getMemory(
   const { data, error } = await query.single();
 
   if (error && error.code !== "PGRST116") {
-    // PGRST116 = no rows returned
     throw error;
   }
 
@@ -115,17 +100,14 @@ export async function saveMemory(
 ): Promise<ContactMemory> {
   const scope = input.scope ?? "business";
 
-  // Validate: agent-scoped requires agent_id
   if (scope === "agent" && !input.agent_id) {
     throw new Error("agent_id is required for agent-scoped memories");
   }
 
-  // Validate: business-scoped should NOT have agent_id
   if (scope === "business" && input.agent_id) {
     throw new Error("agent_id should not be set for business-scoped memories");
   }
 
-  // Calculate expires_at if ttl_minutes is provided
   const expiresAt = input.ttl_minutes
     ? new Date(Date.now() + input.ttl_minutes * 60 * 1000).toISOString()
     : null;

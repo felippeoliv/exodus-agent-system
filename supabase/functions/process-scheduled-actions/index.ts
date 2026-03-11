@@ -9,8 +9,8 @@
 // A sessão é criada automaticamente pelo orchestrator se necessário
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
 
 const MAX_ACTIONS_PER_RUN = 100;
 const MAX_RETRIES = 3;

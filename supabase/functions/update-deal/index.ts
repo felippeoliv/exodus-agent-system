@@ -3,8 +3,8 @@
 // =============================================================================
 
 import { serve } from "std/http/server.ts";
-import { logger } from "../_shared/logger.ts";
-import { supabase } from "../_shared/supabase.ts";
+import { logger } from "../_shared/core/logger.ts";
+import { supabase } from "../_shared/core/supabase.ts";
 
 interface UpdateDealRequest {
   deal_id: string;

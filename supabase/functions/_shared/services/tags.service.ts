@@ -1,8 +1,8 @@
 // =============================================================================
-// TAGS HELPER - Funções para gerenciar tags e contact_tags
+// TAGS SERVICE - Funções para gerenciar tags e contact_tags
 // =============================================================================
 
-import { supabase } from "./supabase.ts";
+import { supabase } from "../core/supabase.ts";
 import type { ContactTag, Tag } from "@/types";
 
 /**
@@ -18,15 +18,13 @@ export async function getOrCreateTag(
     description?: string;
   },
 ): Promise<Tag> {
-  // Gerar slug manualmente para buscar (mesmo algoritmo do trigger)
   const slug = tagName
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Remove acentos
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-");
 
-  // Buscar tag existente
   const { data: existingTag } = await supabase
     .from("tags")
     .select("*")
@@ -38,7 +36,6 @@ export async function getOrCreateTag(
     return existingTag;
   }
 
-  // Criar nova tag
   const { data: newTag, error } = await supabase
     .from("tags")
     .insert({
@@ -74,9 +71,7 @@ export async function addContactTag(
     .select()
     .single();
 
-  // Se já existe, apenas retorna (ON CONFLICT é tratado pelo UNIQUE constraint)
   if (error && error.code === "23505") {
-    // Duplicate key, buscar existente
     const { data: existing } = await supabase
       .from("contact_tags")
       .select("*")
@@ -133,8 +128,6 @@ export async function getContactTags(contactId: string): Promise<Tag[]> {
 
   if (error) throw error;
 
-  // Flatten resultado (contact_tags retorna array de objetos com {tags: Tag[]})
-  // Supabase pode retornar tags como array quando há múltiplas relações
   return (data?.flatMap((item: { tags: Tag | Tag[] }) =>
     Array.isArray(item.tags) ? item.tags : [item.tags]
   ).filter(Boolean) as Tag[]) || [];
@@ -142,7 +135,6 @@ export async function getContactTags(contactId: string): Promise<Tag[]> {
 
 /**
  * Busca contatos que têm determinadas tags
- * @param operator 'AND' (contato tem TODAS as tags) ou 'OR' (contato tem ALGUMA tag)
  */
 export async function findContactsByTags(
   businessId: string,
@@ -150,7 +142,6 @@ export async function findContactsByTags(
   operator: "AND" | "OR" = "OR",
   limit = 100,
 ): Promise<string[]> {
-  // Buscar IDs das tags
   const { data: tags } = await supabase
     .from("tags")
     .select("id")
@@ -162,7 +153,6 @@ export async function findContactsByTags(
   const tagIds = tags.map((t) => t.id);
 
   if (operator === "OR") {
-    // Contatos que têm ALGUMA das tags
     const { data: contactTags } = await supabase
       .from("contact_tags")
       .select("contact_id")
@@ -171,8 +161,6 @@ export async function findContactsByTags(
 
     return [...new Set(contactTags?.map((ct) => ct.contact_id) || [])];
   } else {
-    // Contatos que têm TODAS as tags (AND)
-    // Query mais complexa: contar quantas tags cada contato tem
     const { data: result, error } = await supabase.rpc(
       "find_contacts_with_all_tags",
       {
@@ -183,7 +171,6 @@ export async function findContactsByTags(
     );
 
     if (error) {
-      // Se função não existir, fazer fallback com múltiplas queries
       console.warn("RPC find_contacts_with_all_tags not found, using fallback");
       return await findContactsByTagsFallback(tagIds, limit);
     }
@@ -192,14 +179,10 @@ export async function findContactsByTags(
   }
 }
 
-/**
- * Fallback para buscar contatos com AND sem função SQL
- */
 async function findContactsByTagsFallback(
   tagIds: string[],
   limit: number,
 ): Promise<string[]> {
-  // Buscar contatos da primeira tag
   const { data: firstTagContacts } = await supabase
     .from("contact_tags")
     .select("contact_id")
@@ -207,7 +190,6 @@ async function findContactsByTagsFallback(
 
   if (!firstTagContacts) return [];
 
-  // Para cada contato, verificar se tem todas as outras tags
   const contactIds = firstTagContacts.map((ct) => ct.contact_id);
   const validContacts: string[] = [];
 
@@ -245,7 +227,7 @@ export async function getTagsWithCount(
 }
 
 /**
- * Substitui todas as tags de um contato (remove antigas, adiciona novas)
+ * Substitui todas as tags de um contato
  */
 export async function replaceContactTags(
   contactId: string,
@@ -253,13 +235,11 @@ export async function replaceContactTags(
   tagNames: string[],
   addedBy?: string,
 ): Promise<Tag[]> {
-  // Remover todas as tags atuais
   await supabase
     .from("contact_tags")
     .delete()
     .eq("contact_id", contactId);
 
-  // Adicionar novas tags
   const tags: Tag[] = [];
 
   for (const tagName of tagNames) {

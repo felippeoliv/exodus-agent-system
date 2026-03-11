@@ -1,17 +1,13 @@
 // =============================================================================
-// INTEGRATION HELPER - Operacoes com integracoes
+// INTEGRATION SERVICE - Operacoes com integracoes
 // =============================================================================
 
 import type { Integration } from "../types/index.ts";
-import { supabase } from "../supabase.ts";
+import { supabase } from "../core/supabase.ts";
 import { AppError, ErrorCode } from "../utils/error-handler.ts";
 
 /**
  * Busca integracao ativa por hash de credenciais
- *
- * @param integrationHash Hash SHA-256 das credenciais
- * @returns Integration
- * @throws AppError se nao encontrado ou inativo
  */
 export async function getIntegrationByHash(
   integrationHash: string,

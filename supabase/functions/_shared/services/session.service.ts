@@ -1,17 +1,13 @@
 // =============================================================================
-// SESSION HELPER - Operacoes com sessoes e deteccao de agente
+// SESSION SERVICE - Operacoes com sessoes e deteccao de agente
 // =============================================================================
 
 import type { Agent, Session } from "../types/index.ts";
-import { supabase } from "../supabase.ts";
-import { logger } from "../logger.ts";
+import { supabase } from "../core/supabase.ts";
+import { logger } from "../core/logger.ts";
 
 /**
  * Detecta agente baseado em trigger (keyword ou any)
- *
- * @param integrationId UUID da integracao
- * @param messageText Texto da mensagem
- * @returns Agent ou null se nenhum match
  */
 export async function detectAgent(
   integrationId: string,
@@ -68,12 +64,6 @@ export async function detectAgent(
 
 /**
  * Busca ou cria sessao ativa
- *
- * @param contactId UUID do contato
- * @param agentId UUID do agente
- * @param integrationId UUID da integracao
- * @param businessId UUID do business
- * @returns Session
  */
 export async function getOrCreateSession(
   contactId: string,
@@ -81,7 +71,6 @@ export async function getOrCreateSession(
   integrationId: string,
   businessId: string,
 ): Promise<Session> {
-  // Busca sessao ativa existente
   const { data: existingSession } = await supabase
     .from("sessions")
     .select("*")
@@ -97,7 +86,6 @@ export async function getOrCreateSession(
     return existingSession;
   }
 
-  // Cria nova sessao
   const { data: newSession, error } = await supabase
     .from("sessions")
     .insert({
