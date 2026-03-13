@@ -50,8 +50,8 @@ export async function setTypingIndicator(
 export async function sendToWhatsApp(
   ctx: ToolExecutionContext,
   text: string,
-  type: "text" | "audio" = "text",
-  audioUrl?: string,
+  type: "text" | "audio" | "image" = "text",
+  mediaUrl?: string,
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const { service, credentials } = ctx.platform;
@@ -62,8 +62,8 @@ export async function sendToWhatsApp(
     if (service === "uazapi") {
       const baseUrl = credentials.url || "https://free.uazapi.com";
 
-      if (type === "audio" && audioUrl) {
-        // Envia audio
+      if ((type === "audio" || type === "image") && mediaUrl) {
+        // Envia audio ou imagem
         const response = await fetch(`${baseUrl}/send/media`, {
           method: "POST",
           headers: {
@@ -72,8 +72,9 @@ export async function sendToWhatsApp(
           },
           body: JSON.stringify({
             number: phone.replace(/^\+/, ""),
-            type: "audio",
-            file: audioUrl,
+            type: type === "image" ? "image" : "audio",
+            file: mediaUrl,
+            caption: type === "image" && text ? text : undefined,
           }),
         });
         result = await response.json();
@@ -107,9 +108,9 @@ export async function sendToWhatsApp(
       agent_id: ctx.agentId,
       integration_id: ctx.integrationId,
       direction: "outgoing",
-      type: type === "audio" ? "audio" : "text",
+      type: type === "audio" ? "audio" : type === "image" ? "image" : "text",
       content: text,
-      media_url: audioUrl || null,
+      media_url: mediaUrl || null,
       platform: service,
       platform_message_id: messageId,
       was_transcribed: false,

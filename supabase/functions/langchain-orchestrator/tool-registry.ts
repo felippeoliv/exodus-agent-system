@@ -147,6 +147,32 @@ export const REMOTE_TOOL_DEFINITIONS: Record<
     }),
     endpoint: "/functions/v1/http-request",
   },
+
+  list_products: {
+    description:
+      "Lista produtos disponíveis no catálogo do negócio. Use quando o cliente quiser ver opções de produtos.",
+    schema: z.object({
+      category: z.string().nullable().optional()
+        .describe("Categoria para filtrar. Null para todos."),
+      search: z.string().nullable().optional()
+        .describe("Texto para busca no nome/descrição."),
+    }),
+    endpoint: "/functions/v1/list-products",
+  },
+
+  generate_product_preview: {
+    description:
+      "Gera imagem de preview mostrando um produto aplicado na foto de referência do cliente. Use DEPOIS que o cliente enviar uma foto e escolher um produto. Retorna preview_url — envie via send_message(type='image', media_url=preview_url).",
+    schema: z.object({
+      reference_image_url: z.string().url()
+        .describe("URL da foto de referência enviada pelo cliente"),
+      product_id: z.string()
+        .describe("ID do produto escolhido (obtido via list_products)"),
+      custom_prompt: z.string().nullable().optional()
+        .describe("Instruções adicionais para a geração"),
+    }),
+    endpoint: "/functions/v1/generate-product-preview",
+  },
 };
 
 // Schema para send_message tool (executada localmente, nao via HTTP)
@@ -154,10 +180,13 @@ export const REMOTE_TOOL_DEFINITIONS: Record<
 // https://platform.openai.com/docs/guides/structured-outputs#all-fields-must-be-required
 export const SEND_MESSAGE_SCHEMA = z.object({
   text: z.string().describe(
-    "Texto da mensagem a enviar para o usuario",
+    "Texto da mensagem. Quando type='image', vira legenda da imagem.",
   ),
-  type: z.enum(["text", "audio"]).nullable().optional().describe(
-    "Tipo da mensagem: 'text' (padrao) ou 'audio' (mensagem de voz). So use 'audio' se voice_enabled estiver ativo.",
+  type: z.enum(["text", "audio", "image"]).nullable().optional().describe(
+    "Tipo: 'text' (padrão), 'audio' (voz, só se voice_enabled), 'image' (envia imagem com legenda).",
+  ),
+  media_url: z.string().url().nullable().optional().describe(
+    "URL da imagem. Obrigatório quando type='image'. Use a URL retornada por generate_product_preview.",
   ),
 });
 
@@ -178,7 +207,11 @@ export function createTools(
   // 1. SEND_MESSAGE TOOL - Sempre disponivel (e a tool principal)
   // Usa lock para garantir envio sequencial quando LLM chama multiplas vezes em paralelo
   const sendMessageTool = tool(
-    async (input: { text: string; type?: "text" | "audio" | null }) => {
+    async (input: {
+      text: string;
+      type?: "text" | "audio" | "image" | null;
+      media_url?: string | null;
+    }) => {
       // Aguarda o lock anterior terminar para garantir ordem
       // Quando LLM retorna multiplas tool_calls, elas sao executadas em paralelo
       // Este lock garante que as mensagens sejam enviadas uma por vez
@@ -192,7 +225,7 @@ export function createTools(
         // Aguarda a mensagem anterior terminar de enviar
         await previousLock;
 
-        const { text, type: inputType } = input;
+        const { text, type: inputType, media_url } = input;
         const type = inputType || "text"; // Default to "text" if null/undefined
 
         // Rate limit check
@@ -218,6 +251,19 @@ export function createTools(
           await new Promise((resolve) =>
             setTimeout(resolve, delaySeconds * 1000)
           );
+        }
+
+        // Envia imagem
+        if (type === "image" && media_url) {
+          const result = await sendToWhatsApp(ctx, text, "image", media_url);
+          if (result.success) {
+            ctx.messagesSent++;
+            logger.success("Image sent via tool", {
+              sessionId: ctx.sessionId,
+              data: { messageNumber: ctx.messagesSent, hasCaption: !!text },
+            });
+          }
+          return JSON.stringify(result);
         }
 
         // Valida voice_enabled para audio
