@@ -45,8 +45,7 @@ const GEMINI_MODEL = Deno.env.get("GEMINI_IMAGE_MODEL") ||
   "gemini-2.5-flash-image";
 const GEMINI_TIMEOUT_MS = 50_000;
 
-const DEFAULT_PREVIEW_PROMPT =
-  `You are a professional product visualizer.
+const DEFAULT_PREVIEW_PROMPT = `You are a professional product visualizer.
 Image 1: reference photo from the customer showing their current environment.
 Image 2: a product called "{name}" - {description}.
 Generate a realistic photo showing this product applied/installed in the customer's environment.
@@ -132,8 +131,18 @@ async function callGemini(
     body: JSON.stringify({
       contents: [{
         parts: [
-          { inlineData: { mimeType: referenceImg.mimeType, data: referenceImg.base64 } },
-          { inlineData: { mimeType: productImg.mimeType, data: productImg.base64 } },
+          {
+            inlineData: {
+              mimeType: referenceImg.mimeType,
+              data: referenceImg.base64,
+            },
+          },
+          {
+            inlineData: {
+              mimeType: productImg.mimeType,
+              data: productImg.base64,
+            },
+          },
           { text: prompt },
         ],
       }],
@@ -159,7 +168,11 @@ async function callGemini(
   const parts = result.candidates?.[0]?.content?.parts;
 
   if (!parts?.length) {
-    throw new AppError(ErrorCode.PROCESSING_ERROR, "Gemini returned no content", 500);
+    throw new AppError(
+      ErrorCode.PROCESSING_ERROR,
+      "Gemini returned no content",
+      500,
+    );
   }
 
   const imagePart = parts.find(
@@ -170,7 +183,9 @@ async function callGemini(
     const textPart = parts.find((p: { text?: string }) => p.text);
     throw new AppError(
       ErrorCode.PROCESSING_ERROR,
-      `Gemini did not generate an image: ${(textPart?.text ?? "unknown reason").slice(0, 200)}`,
+      `Gemini did not generate an image: ${
+        (textPart?.text ?? "unknown reason").slice(0, 200)
+      }`,
       500,
     );
   }
@@ -264,7 +279,12 @@ Deno.serve(async (req) => {
     const apiKey = await getGoogleApiKey(body.business_id);
 
     // 4. Chama Gemini
-    const generatedBase64 = await callGemini(referenceImg, productImg, prompt, apiKey);
+    const generatedBase64 = await callGemini(
+      referenceImg,
+      productImg,
+      prompt,
+      apiKey,
+    );
 
     // 5. Upload para Storage
     const previewUrl = await uploadToStorage(
@@ -280,7 +300,11 @@ Deno.serve(async (req) => {
     });
 
     return createSuccessResponse(
-      { preview_url: previewUrl, product_name: product.name, generation_time_ms: elapsed },
+      {
+        preview_url: previewUrl,
+        product_name: product.name,
+        generation_time_ms: elapsed,
+      },
       elapsed,
     );
   } catch (error) {
