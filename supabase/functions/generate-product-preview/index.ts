@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json() as GeneratePreviewRequest;
-    validateRequired(body as Record<string, unknown>, [
+    validateRequired(body as unknown as Record<string, unknown>, [
       "business_id",
       "contact_id",
       "reference_image_url",
