@@ -234,8 +234,8 @@ Deno.serve(async (req) => {
   const start = performance.now();
 
   try {
-    const body: GeneratePreviewRequest = await req.json();
-    validateRequired(body, [
+    const body = await req.json() as GeneratePreviewRequest;
+    validateRequired(body as Record<string, unknown>, [
       "business_id",
       "contact_id",
       "reference_image_url",
@@ -310,9 +310,11 @@ Deno.serve(async (req) => {
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("Generate preview failed", {
-        code: error.code,
-        message: error.message,
-        context: error.context,
+        data: {
+          code: error.code,
+          message: error.message,
+          context: error.context,
+        },
       });
       return createErrorResponse(error.code, error.statusCode, error.message);
     }

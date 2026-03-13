@@ -27,8 +27,8 @@ Deno.serve(async (req) => {
   const start = performance.now();
 
   try {
-    const body: ListProductsRequest = await req.json();
-    validateRequired(body, ["business_id"]);
+    const body = await req.json() as ListProductsRequest;
+    validateRequired(body as Record<string, unknown>, ["business_id"]);
 
     const logCtx = { businessId: body.business_id };
     logger.info("Listing products", logCtx);
@@ -77,8 +77,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("List products failed", {
-        code: error.code,
-        message: error.message,
+        data: { code: error.code, message: error.message },
       });
       return createErrorResponse(error.code, error.statusCode, error.message);
     }
