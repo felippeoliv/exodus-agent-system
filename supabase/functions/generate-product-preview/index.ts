@@ -20,7 +20,7 @@ import {
 // TYPES
 // =============================================================================
 
-interface GeneratePreviewRequest {
+interface GeneratePreviewRequest extends Record<string, unknown> {
   business_id: string;
   contact_id: string;
   reference_image_url: string;
@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json() as GeneratePreviewRequest;
-    validateRequired(body as unknown as Record<string, unknown>, [
+    validateRequired(body, [
       "business_id",
       "contact_id",
       "reference_image_url",

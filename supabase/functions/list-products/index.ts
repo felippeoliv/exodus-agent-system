@@ -14,7 +14,7 @@ import {
   validateRequired,
 } from "../_shared/utils/index.ts";
 
-interface ListProductsRequest {
+interface ListProductsRequest extends Record<string, unknown> {
   business_id: string;
   category?: string | null;
   search?: string | null;
@@ -28,9 +28,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json() as ListProductsRequest;
-    validateRequired(body as unknown as Record<string, unknown>, [
-      "business_id",
-    ]);
+    validateRequired(body, ["business_id"]);
 
     const logCtx = { businessId: body.business_id };
     logger.info("Listing products", logCtx);
