@@ -86,6 +86,21 @@ if (args.env) {
   }
 }
 
+// Defaults para IDs de teste (produção Exodus)
+const testDefaults: Record<string, string> = {
+  TEST_BUSINESS_ID: "5c45ba67-7cad-4a18-b9f7-bfc0eb6c02a5",
+  TEST_AGENT_ID: "a5cdf906-5769-4a91-a9d1-98f5aaedf27d",
+  TEST_INTEGRATION_ID: "ccb434eb-adf4-40cc-85b0-41b3754ca412",
+  TEST_CONTACT_ID: "4b4791d1-fb1a-442f-ba9f-59d4a947c5c1",
+  TEST_CONTACT_PHONE: "+5511994696920",
+};
+
+for (const [key, value] of Object.entries(testDefaults)) {
+  if (!Deno.env.get(key)) {
+    Deno.env.set(key, value);
+  }
+}
+
 // Validar variáveis obrigatórias
 const requiredVars = [
   "SUPABASE_URL",
@@ -121,6 +136,9 @@ const testArgs = [
   "--allow-net",
   "--allow-env",
   "--allow-read",
+  "--no-check",
+  "--config",
+  "supabase/functions/deno.json",
 ];
 
 if (args.filter) {
@@ -128,7 +146,7 @@ if (args.filter) {
 }
 
 if (args.verbose) {
-  testArgs.push("--reporter=verbose");
+  testArgs.push("--reporter=dot");
 }
 
 // Adicionar arquivos de teste
