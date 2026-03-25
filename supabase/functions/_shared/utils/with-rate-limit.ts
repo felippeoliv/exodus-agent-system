@@ -67,9 +67,7 @@ export async function withRateLimit(
 
     if (!ipResult.allowed) {
       logger.warn("Rate limit exceeded (IP)", {
-        ip,
-        remaining: ipResult.remaining,
-        resetIn: ipResult.resetIn,
+        data: { ip, remaining: ipResult.remaining, resetIn: ipResult.resetIn },
       });
 
       return rateLimitedResponse(ipResult.resetIn);
@@ -93,9 +91,11 @@ export async function withRateLimit(
 
       if (!bizResult.allowed) {
         logger.warn("Rate limit exceeded (business)", {
-          businessId,
-          remaining: bizResult.remaining,
-          resetIn: bizResult.resetIn,
+          data: {
+            businessId,
+            remaining: bizResult.remaining,
+            resetIn: bizResult.resetIn,
+          },
         });
 
         return rateLimitedResponse(bizResult.resetIn);

@@ -65,8 +65,8 @@ export async function checkRateLimit(
   } catch (error) {
     // Fail-open: Redis unavailable must not block requests
     logger.warn("Rate limiter Redis error — failing open", {
-      key,
       error: error instanceof Error ? error.message : String(error),
+      data: { key },
     });
 
     return {
