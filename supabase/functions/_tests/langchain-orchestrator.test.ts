@@ -93,7 +93,12 @@ Deno.test("langchain-orchestrator: deve processar pergunta complexa", async () =
     },
   }));
 
-  console.log("Response status:", result.status, "success:", result.data.success);
+  console.log(
+    "Response status:",
+    result.status,
+    "success:",
+    result.data.success,
+  );
 
   assertEquals(result.status, 200);
   assertEquals(result.data.success, true);
@@ -115,7 +120,12 @@ Deno.test("langchain-orchestrator: deve manter contexto entre mensagens", async 
     session: { id: sessionId },
   }));
 
-  console.log("Msg 1 status:", result1.status, "success:", result1.data.success);
+  console.log(
+    "Msg 1 status:",
+    result1.status,
+    "success:",
+    result1.data.success,
+  );
   assertEquals(result1.status, 200);
 
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -134,7 +144,12 @@ Deno.test("langchain-orchestrator: deve manter contexto entre mensagens", async 
     session: { id: sessionId },
   }));
 
-  console.log("Msg 2 status:", result2.status, "success:", result2.data.success);
+  console.log(
+    "Msg 2 status:",
+    result2.status,
+    "success:",
+    result2.data.success,
+  );
   assertEquals(result2.status, 200);
   assertEquals(result2.data.success, true);
 });
@@ -161,7 +176,8 @@ Deno.test("langchain-orchestrator: deve processar pedido de tag", async () => {
   const result = await callOrchestrator(makePayload({
     trigger: {
       type: "incoming_message",
-      message: "Tenho interesse em receber novidades sobre produtos sustentáveis",
+      message:
+        "Tenho interesse em receber novidades sobre produtos sustentáveis",
     },
   }));
 

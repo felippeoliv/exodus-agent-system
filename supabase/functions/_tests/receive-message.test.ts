@@ -3,7 +3,7 @@
 // =============================================================================
 // Testa recebimento de mensagens de diferentes tipos (texto, áudio, imagem, etc)
 
-import { assertEquals, assertExists } from "std-assert";
+import { assertEquals } from "std-assert";
 
 // Configuração
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ||

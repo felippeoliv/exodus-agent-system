@@ -3,11 +3,11 @@
 // =============================================================================
 
 import {
+  assertEquals,
   assertError,
+  assertExists,
   assertSuccess,
   callFunction,
-  assertEquals,
-  assertExists,
   TEST_AGENT_ID,
   TEST_BUSINESS_ID,
   TEST_CONTACT_ID,

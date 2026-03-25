@@ -6,8 +6,6 @@ import {
   assertError,
   assertSuccess,
   callFunction,
-  assertEquals,
-  assertExists,
   TEST_BUSINESS_ID,
   TEST_CONTACT_ID,
 } from "./test-helpers.ts";
@@ -21,7 +19,10 @@ Deno.test("list-products: lista produtos do business", async () => {
     business_id: TEST_BUSINESS_ID,
   });
 
-  console.log("Products count:", (result.data.data as Record<string, unknown>)?.count ?? "N/A");
+  console.log(
+    "Products count:",
+    (result.data.data as Record<string, unknown>)?.count ?? "N/A",
+  );
 
   assertSuccess(result, "list-products");
 });

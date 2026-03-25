@@ -78,7 +78,9 @@ export function assertSuccess(
   assertEquals(
     result.status,
     200,
-    `${functionName}: expected 200, got ${result.status} — ${JSON.stringify(result.data)}`,
+    `${functionName}: expected 200, got ${result.status} — ${
+      JSON.stringify(result.data)
+    }`,
   );
   assertEquals(
     result.data.success,
