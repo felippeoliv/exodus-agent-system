@@ -62,16 +62,20 @@ Deno.test("validatePhone: rejeita telefone inválido", () => {
 
 Deno.test("normalizePhone: normaliza telefone brasileiro", () => {
   assertEquals(normalizePhone("+55 11 99999-9999"), "+5511999999999");
-  // BUG: DDDs starting with 1 (11-19) don't get country code added
-  // normalizePhone("(11) 99999-9999") returns "+11999999999" instead of "+5511999999999"
-  // See: _shared/utils/phone.ts:49 — !cleaned.startsWith("1") catches BR DDDs
-  assertEquals(normalizePhone("(11) 99999-9999"), "+11999999999"); // Known bug
-  assertEquals(normalizePhone("11999999999"), "+11999999999"); // Known bug
-  // DDDs not starting with 1 work correctly:
+  // DDDs starting with 1 (11-19) must get country code added
+  assertEquals(normalizePhone("(11) 99999-9999"), "+5511999999999");
+  assertEquals(normalizePhone("11999999999"), "+5511999999999");
+  // DDDs not starting with 1 also work correctly
   assertEquals(normalizePhone("21999999999"), "+5521999999999");
+  // 10-digit (fixo): DDD (2) + numero (8)
+  assertEquals(normalizePhone("1234567890"), "+551234567890");
+  // Already has country code (13 digits): just add +
+  assertEquals(normalizePhone("5511999999999"), "+5511999999999");
 });
 
-Deno.test("normalizePhone: preserva telefone internacional", () => {
+Deno.test("normalizePhone: preserva telefone com + ja existente", () => {
+  // Already has + — return as-is (don't touch)
+  assertEquals(normalizePhone("+1234567890"), "+1234567890");
   assertEquals(normalizePhone("+1 234 567 8901"), "+12345678901");
 });
 

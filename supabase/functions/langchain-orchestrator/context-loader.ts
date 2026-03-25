@@ -1,5 +1,3 @@
-// deno-lint-ignore-file no-explicit-any
-
 import { logger } from "../_shared/core/logger.ts";
 import { supabase } from "../_shared/core/supabase.ts";
 import type {
@@ -9,6 +7,52 @@ import type {
   TransferableAgent,
   TriggerInfo,
 } from "./types.ts";
+
+// =============================================================================
+// INTERNAL TYPES (Supabase response shapes)
+// =============================================================================
+
+interface ContactTagRow {
+  tag: { name: string } | null;
+}
+
+interface ContactRow {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  status: string;
+  custom_fields: Record<string, unknown> | null;
+  created_at: string;
+  contact_tags: ContactTagRow[];
+}
+
+interface MemoryRow {
+  key: string;
+  value: unknown;
+  scope: "business" | "agent";
+  confidence: number;
+  source: string;
+}
+
+interface AgentPipelineRow {
+  pipeline_id: string;
+}
+
+interface DealRow {
+  id: string;
+  status: string;
+  qualification_status: string;
+  qualification_summary: string | null;
+  stage: { name: string } | null;
+  pipeline: { name: string } | null;
+}
+
+interface MessageRow {
+  direction: string;
+  content: string;
+  created_at: string;
+}
 
 // =============================================================================
 // HELPERS
@@ -111,48 +155,88 @@ export async function loadContactContext(
   agentId: string,
   includeHistory = true,
 ): Promise<ContactContext | null> {
-  try {
-    // 1. Load contact with tags
-    const { data: contact, error: contactError } = await supabase
-      .from("contacts")
-      .select(`
-        id, name, phone, email, status, custom_fields, created_at,
-        contact_tags(tag:tags(name))
-      `)
-      .eq("id", contactId)
-      .single();
+  const totalStart = performance.now();
 
-    if (contactError || !contact) {
+  try {
+    // -------------------------------------------------------------------------
+    // BATCH 1: Run all independent queries in parallel.
+    //   - contact + tags   (needs contactId)
+    //   - contact memory   (needs contactId + agentId)
+    //   - agent pipeline   (needs agentId only — no dependency on contact)
+    //   - recent messages  (needs contactId + agentId, independent of pipeline)
+    // -------------------------------------------------------------------------
+    const batchOneStart = performance.now();
+
+    const [
+      contactResult,
+      memoriesResult,
+      pipelineResult,
+      messagesResult,
+    ] = await Promise.all([
+      supabase
+        .from("contacts")
+        .select(`
+          id, name, phone, email, status, custom_fields, created_at,
+          contact_tags(tag:tags(name))
+        `)
+        .eq("id", contactId)
+        .single<ContactRow>(),
+
+      supabase
+        .from("contact_memory")
+        .select("key, value, scope, confidence, source")
+        .eq("contact_id", contactId)
+        .or(`agent_id.is.null,agent_id.eq.${agentId}`)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+        .order("updated_at", { ascending: false })
+        .limit(30),
+
+      supabase
+        .from("agent_pipelines")
+        .select("pipeline_id")
+        .eq("agent_id", agentId)
+        .eq("is_active", true)
+        .limit(1)
+        .single<AgentPipelineRow>(),
+
+      includeHistory
+        ? supabase
+          .from("messages")
+          .select("direction, content, created_at")
+          .eq("contact_id", contactId)
+          .eq("agent_id", agentId)
+          .order("created_at", { ascending: false })
+          .limit(10)
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    const batchOneMs = Math.round(performance.now() - batchOneStart);
+
+    // Validate contact (required — everything else is optional)
+    if (contactResult.error || !contactResult.data) {
       logger.warn("Contact not found", { data: { contactId } });
       return null;
     }
 
+    const contact = contactResult.data;
+
     // Extract tag names
     const tags = (contact.contact_tags || [])
-      .map((ct: any) => ct.tag?.name)
-      .filter(Boolean);
+      .map((ct) => ct.tag?.name)
+      .filter((name): name is string => !!name);
 
-    // 2. Load contact memories (business + agent scoped)
-    const { data: contactMemories } = await supabase
-      .from("contact_memory")
-      .select("key, value, scope, confidence, source")
-      .eq("contact_id", contactId)
-      .or(`agent_id.is.null,agent_id.eq.${agentId}`)
-      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-      .order("updated_at", { ascending: false })
-      .limit(30);
+    const contactMemories = (memoriesResult.data || []) as MemoryRow[];
+    const agentPipeline = pipelineResult.data as AgentPipelineRow | null;
+    const rawMessages = (messagesResult.data || []) as MessageRow[];
 
-    // 3. Load open deal (if agent uses CRM)
+    // -------------------------------------------------------------------------
+    // BATCH 2: Load deal — only if agent has a pipeline (depends on batch 1).
+    // -------------------------------------------------------------------------
     let deal: ContactContext["deal"] | undefined;
-    const { data: agentPipeline } = await supabase
-      .from("agent_pipelines")
-      .select("pipeline_id")
-      .eq("agent_id", agentId)
-      .eq("is_active", true)
-      .limit(1)
-      .single();
 
     if (agentPipeline) {
+      const batchTwoStart = performance.now();
+
       const { data: openDeal } = await supabase
         .from("deals")
         .select(`
@@ -165,33 +249,29 @@ export async function loadContactContext(
         .eq("status", "open")
         .order("created_at", { ascending: false })
         .limit(1)
-        .single();
+        .single<DealRow>();
+
+      const batchTwoMs = Math.round(performance.now() - batchTwoStart);
+
+      logger.debug("Context batch 2 (deal) completed", {
+        data: { contactId, durationMs: batchTwoMs, hasDeal: !!openDeal },
+      });
 
       if (openDeal) {
         deal = {
           id: openDeal.id,
           status: openDeal.status,
-          stage_name: (openDeal.stage as any)?.name || "",
-          pipeline_name: (openDeal.pipeline as any)?.name || "",
+          stage_name: openDeal.stage?.name ?? "",
+          pipeline_name: openDeal.pipeline?.name ?? "",
           qualification_status: openDeal.qualification_status,
           qualification_summary: openDeal.qualification_summary,
         };
       }
     }
 
-    // 4. Load recent messages (last 10)
-    let recentMessages: ContactContext["recent_messages"] = [];
-    if (includeHistory) {
-      const { data: messages } = await supabase
-        .from("messages")
-        .select("direction, content, created_at")
-        .eq("contact_id", contactId)
-        .eq("agent_id", agentId)
-        .order("created_at", { ascending: false })
-        .limit(10);
-
-      recentMessages = (messages || []).reverse();
-    }
+    const recentMessages: ContactContext["recent_messages"] = includeHistory
+      ? rawMessages.reverse()
+      : [];
 
     const result: ContactContext = {
       contact: {
@@ -200,11 +280,11 @@ export async function loadContactContext(
         phone: contact.phone,
         email: contact.email,
         status: contact.status,
-        custom_fields: contact.custom_fields || {},
+        custom_fields: contact.custom_fields ?? {},
         created_at: contact.created_at,
       },
       tags,
-      memory: (contactMemories || []).map((m: any) => ({
+      memory: contactMemories.map((m) => ({
         key: m.key,
         value: m.value,
         scope: m.scope,
@@ -215,14 +295,18 @@ export async function loadContactContext(
       recent_messages: recentMessages,
     };
 
+    const totalMs = Math.round(performance.now() - totalStart);
+
     logger.debug("Contact context loaded", {
       data: {
         contactId,
         hasName: !!contact.name,
         tagsCount: tags.length,
-        memoryCount: contactMemories?.length || 0,
+        memoryCount: contactMemories.length,
         hasDeal: !!deal,
         messagesCount: recentMessages.length,
+        batchOneMs,
+        totalMs,
       },
     });
 

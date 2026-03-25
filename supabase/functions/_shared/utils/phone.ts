@@ -40,15 +40,15 @@ export function normalizePhone(
     return cleaned;
   }
 
-  // 4. Adiciona codigo do pais para numeros brasileiros curtos
-  // 10 digitos = DDD (2) + numero fixo (8)
-  // 11 digitos = DDD (2) + numero celular (9)
+  // 4. Adiciona codigo do pais para numeros curtos (sem codigo de pais)
+  // 10-11 digitos = numero local brasileiro (DDD + numero)
+  //   10 digitos = DDD (2) + numero fixo (8)
+  //   11 digitos = DDD (2) + numero celular (9)
+  // 12-13 digitos = ja tem codigo de pais (ex: 55 + DDD + numero)
+  // A verificacao por comprimento e mais confiavel do que checar o prefixo,
+  // pois DDDs brasileiros podem comecar com qualquer digito (inclusive 1x como 11-19)
   if (cleaned.length === 10 || cleaned.length === 11) {
-    // Verifica se nao comeca com codigo de pais conhecido
-    // (numeros brasileiros nao comecam com 1, 2, 3, etc que sao codigos de pais)
-    if (!cleaned.startsWith("1")) {
-      cleaned = defaultCountryCode + cleaned;
-    }
+    cleaned = defaultCountryCode + cleaned;
   }
 
   // 5. SEMPRE adiciona + no inicio

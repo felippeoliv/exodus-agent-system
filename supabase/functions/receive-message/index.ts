@@ -21,6 +21,7 @@ import {
   createSuccessResponse,
   ErrorCode,
   handleCORS,
+  withRateLimit,
 } from "../_shared/utils/index.ts";
 import type { Agent, MessageContext, Session } from "../_shared/types/index.ts";
 import { getOrCreateContactByChannel } from "../_shared/services/contact.service.ts";
@@ -48,6 +49,14 @@ Deno.serve(async (req) => {
   // CORS - usar helper
   const corsResponse = handleCORS(req);
   if (corsResponse) return corsResponse;
+
+  // Rate limiting — 60 req/min per IP, 500 req/min per business
+  const rateLimited = await withRateLimit(req, {
+    perIp: 60,
+    perBusiness: 500,
+    windowSeconds: 60,
+  });
+  if (rateLimited) return rateLimited;
 
   const start = performance.now();
 

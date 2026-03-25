@@ -94,6 +94,19 @@ export {
   SESSION_LOCK_EXPIRY_SECONDS,
 } from "./constants.ts";
 
+// Rate limiting
+export { checkRateLimit } from "./rate-limiter.ts";
+export type { RateLimitResult } from "./rate-limiter.ts";
+
+export { withRateLimit } from "./with-rate-limit.ts";
+export type { RateLimitOptions } from "./with-rate-limit.ts";
+
 // Types
 export type { ErrorResponse, SuccessResponse } from "./response.ts";
 export type { ZodError, ZodSchema } from "./validation.ts";
+
+// SSRF prevention
+export { isAllowedMediaDomain, validateMediaUrl } from "./url-validator.ts";
+export type { UrlValidationResult } from "./url-validator.ts";
+export { safeFetch } from "./safe-fetch.ts";
+export type { SafeFetchOptions } from "./safe-fetch.ts";

@@ -358,7 +358,8 @@ export function normalizePhone(
   }
 
   // Se nao tem codigo de pais, adiciona o padrao (Brasil)
-  if (cleaned.length <= 11) {
+  // 10-11 digitos = numero local (DDD + numero); 12+ digitos = ja tem codigo de pais
+  if (cleaned.length === 10 || cleaned.length === 11) {
     cleaned = defaultCountryCode + cleaned;
   }
 

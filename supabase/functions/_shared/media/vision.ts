@@ -1,5 +1,6 @@
 import { logger } from "../core/logger.ts";
 import type { LogContext } from "../core/logger.ts";
+import { safeFetch } from "../utils/safe-fetch.ts";
 
 /**
  * Analisa imagem usando GPT-4o Vision API
@@ -13,7 +14,10 @@ export async function analyzeImage(
   try {
     logger.info("Analyzing image", logCtx);
 
-    const imageResponse = await fetch(imageUrl);
+    // SSRF-safe: validates URL before fetching
+    const imageResponse = await safeFetch(imageUrl, {
+      maxSizeBytes: 20 * 1024 * 1024,
+    });
     if (!imageResponse.ok) {
       throw new Error(`Failed to fetch image: ${imageResponse.status}`);
     }
@@ -90,7 +94,10 @@ export async function uploadToGemini(
   try {
     logger.info("Uploading to Gemini", { ...logCtx, data: { mimeType } });
 
-    const fileResponse = await fetch(fileUrl);
+    // SSRF-safe: validates URL before fetching
+    const fileResponse = await safeFetch(fileUrl, {
+      maxSizeBytes: 50 * 1024 * 1024,
+    });
     if (!fileResponse.ok) {
       throw new Error(`Failed to fetch file: ${fileResponse.status}`);
     }

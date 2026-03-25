@@ -1,6 +1,7 @@
 import { logger } from "../core/logger.ts";
 import { supabase } from "../core/supabase.ts";
 import type { LogContext } from "../core/logger.ts";
+import { safeFetch } from "../utils/safe-fetch.ts";
 
 /**
  * Faz upload de midia para o Supabase Storage e retorna URL publica permanente
@@ -20,8 +21,10 @@ export async function uploadToSupabaseStorage(
       data: { mimeType },
     });
 
-    // Baixa o arquivo
-    const response = await fetch(fileUrl);
+    // Baixa o arquivo (SSRF-safe: validates URL before fetching)
+    const response = await safeFetch(fileUrl, {
+      maxSizeBytes: 50 * 1024 * 1024,
+    });
     if (!response.ok) {
       throw new Error(`Failed to fetch file: ${response.status}`);
     }

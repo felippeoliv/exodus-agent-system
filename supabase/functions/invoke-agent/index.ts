@@ -23,6 +23,7 @@ import {
   ErrorCode,
   handleCORS,
   validate,
+  withRateLimit,
   z,
 } from "../_shared/utils/index.ts";
 
@@ -84,6 +85,14 @@ Deno.serve(async (req) => {
   // CORS - usar helper
   const corsResponse = handleCORS(req);
   if (corsResponse) return corsResponse;
+
+  // Rate limiting — 60 req/min per IP, 500 req/min per business
+  const rateLimited = await withRateLimit(req, {
+    perIp: 60,
+    perBusiness: 500,
+    windowSeconds: 60,
+  });
+  if (rateLimited) return rateLimited;
 
   const start = performance.now();
 

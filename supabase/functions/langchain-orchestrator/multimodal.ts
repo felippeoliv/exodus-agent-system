@@ -1,4 +1,5 @@
 import { logger } from "../_shared/core/logger.ts";
+import { safeFetch } from "../_shared/utils/safe-fetch.ts";
 import type { MediaPart, MediaType } from "./types.ts";
 
 // =============================================================================
@@ -31,8 +32,10 @@ export async function uploadToGeminiFiles(
       data: { mimeType },
     });
 
-    // 1. Baixa o arquivo
-    const fileResponse = await fetch(fileUrl);
+    // 1. Baixa o arquivo (SSRF-safe: validates URL before fetching)
+    const fileResponse = await safeFetch(fileUrl, {
+      maxSizeBytes: 50 * 1024 * 1024,
+    });
     if (!fileResponse.ok) {
       throw new Error(`Failed to fetch file: ${fileResponse.status}`);
     }
@@ -125,7 +128,8 @@ export async function urlToBase64(
   mimeType?: string,
 ): Promise<{ base64: string; mimeType: string; size: number } | null> {
   try {
-    const response = await fetch(url);
+    // SSRF-safe: validates URL before fetching
+    const response = await safeFetch(url, { maxSizeBytes: 50 * 1024 * 1024 });
     if (!response.ok) return null;
 
     const buffer = await response.arrayBuffer();
