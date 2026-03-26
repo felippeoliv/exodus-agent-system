@@ -375,7 +375,11 @@ serve(async (req) => {
       },
     );
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = error instanceof Error
+      ? error.message
+      : (typeof error === "object" && error !== null && "message" in error)
+      ? String((error as Record<string, unknown>).message)
+      : JSON.stringify(error);
     logger.error("Failed to start journey", { error: errorMessage });
 
     return new Response(
